@@ -1,0 +1,14 @@
+node_modules
+dist
+.vercel
+.env.local
+*.local
+.DS_Store
+*.tsbuildinfo
+node_modules.nosync
+
+__pycache__/
+.venv/
+.env
+.env.*
+!.env.example

@@ -1,0 +1,31 @@
+.bi-page { --bi-ink:#172845; --bi-line:#dbe4f0; --bi-tint:#f4f7fc; display:grid; gap:12px; max-width:1120px; }
+.bi-header > a,.bi-draft-link { color:#284b7c; font-weight:700; font-size:13px; }
+.bi-header > a:hover,.bi-draft-link:hover { text-decoration:underline; }
+.bi-header h1 { color:#122240; font-size:clamp(26px,3vw,36px); letter-spacing:-.04em; line-height:1.15; margin-top:6px; }
+.bi-header p { margin-top:4px; color:#52617a; font-size:13px; }
+.bi-upload { border-color:var(--bi-line); }
+.bi-upload-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px; }
+.bi-upload-heading h2 { color:#122240; font-size:16px; font-weight:750; }
+.bi-upload-heading select { width:auto; }
+.bi-help { margin-top:8px; color:#52617a; font-size:12px; }
+.bi-help summary,.bi-draft-list summary { cursor:pointer; color:#2a4871; font-weight:650; }
+.bi-notice { border-radius:9px; background:#e9f1ff; color:#133662; padding:9px 12px; font-size:13px; }
+.bi-table { container-type:inline-size; }
+.bi-table td { overflow-wrap:anywhere; }
+.bi-table .bi-draft-list { white-space:normal; }
+.bi-draft-list li { margin-top:5px; }
+@container (max-width:560px) { .bi-table .bi-secondary { display:none; } .bi-table :is(th,td) { padding-inline:7px; } }
+.bi-review {
+  width:min(730px,calc(100% - 16px)); max-height:calc(100dvh - 24px); margin:auto; overflow:auto;
+  padding:0; background:#fff; color:#172845; border:1px solid #dbe4f0; border-radius:15px; box-shadow:0 20px 65px #1326444a;
+}
+.bi-review::backdrop { background:#10213f64; }
+.bi-review-head,.bi-review-footer { display:flex; align-items:center; justify-content:space-between; gap:9px; padding:12px 15px; background:#fff; position:sticky; z-index:1; }
+.bi-review-head { top:0; border-bottom:1px solid #dbe4f0; overflow-wrap:anywhere; }
+.bi-review-footer { bottom:0; border-top:1px solid #dbe4f0; font-size:12px; color:#52617a; }
+.bi-review-footer .ui-button-primary { background:#152a50; border-color:#152a50; color:#fff; }
+.bi-review-body { padding:12px 15px; }
+.bi-candidate { padding:10px; margin-bottom:8px; border-radius:9px; border:1px solid #dbe4f0; background:#f5f8fd; }
+.bi-candidate > summary { cursor:pointer; font-weight:700; overflow-wrap:anywhere; }
+.bi-candidate > summary small,.bi-check { margin-inline-start:6px; color:#813d11; }
+.bi-candidate > label { margin:8px 0; }

@@ -1,0 +1,285 @@
+@import 'tailwindcss';
+
+/**
+ * `dark:` is class-gated, and nothing in this console sets the class.
+ *
+ * The admin is light-only — there is no dark theme and no toggle. Tailwind's
+ * default `dark:` variant follows `prefers-color-scheme`, so vendored
+ * third-party components that ship dark variants (see
+ * components/ui/file-upload.tsx) rendered dark inside a light page on any
+ * machine set to dark, which is most of them. Gating on a class nothing adds
+ * makes those variants inert without editing the vendored file.
+ *
+ * If a dark theme is ever wanted, add `.dark` to <html> and these variants
+ * start working as written.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Typography (2026-11-01): the face is Poppins, at the client's request.
+   * It is wider and heavier than Inter, so body text is 300 (see the base
+   * layer below), the lightest Poppins that still reads well at 13px. Earlier note: Inter was installed and imported in main.tsx but
+   * never named here, so every page fell back to the system stack. Light
+   * body text needs the real face — system fonts don't all ship a 300. */
+  --font-sans: Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Tightened with the rest of the letter spacing (was Tailwind's 0.025em). */
+  --tracking-wide: 0.01em;
+
+  /* Full consumer look (client, 2026-09-25) — the navy/teal theme app-web
+   * ships, carried into the back office. Values are written by
+   * ../design-tokens/sync.mjs from design-tokens/colors.json: edit there.
+   * Brief: ../docs/2026-09-25-theme-rollout-brief.md.
+   *
+   * Grounds: off-white page, white panels (the slate grounds are retired).
+   * `background-warm` is the hover/track/skeleton step. */
+  --color-background-warm: #f4f5f8;
+  --color-background-base: #fbfbfb;
+  --color-surface-white: #fbfbfb;
+  --color-surface-card: #ffffff;
+
+  /* Primary: navy. Every button, link, save/send and the focus ring. White
+   * on primary is 11.27:1. Navy is never a selected-state fill (design-qa
+   * #12) — navy acts, blue selects. */
+  --color-primary: #1b3a6b;
+  --color-primary-hover: #18335f;
+  --color-primary-pressed: #152d54;
+  --color-primary-soft: #e8ebf0;
+  --color-on-primary: #ffffff;
+  --color-focus: #1b3a6b;
+
+  --color-error-red: #b91c1c;
+  --color-brand-navy: #1b3a6b;
+
+  --color-text-primary: #141b34;
+  --color-text-secondary: #5a6180;
+  --color-text-tertiary: #666d7a;
+  --color-text-on-dark: #ffffff;
+  --color-border-default: #dbdee6;
+  --color-border-strong: #c6ceda;
+  --color-border-divider: #ececec;
+
+  /* Accessible blue selection (white on it is 6.4:1), with a check so it never relies on color alone. */
+  --color-selected: #2e5fa3;
+  --color-on-selected: #ffffff;
+  /* Checkboxes, radios, toggles. */
+  --color-control-on: #2e5fa3;
+  /* Drop lines, drag targets, the open/checked tile ring. */
+  --color-indicator: #2e5fa3;
+  /* Active navigation, as on the web app's rail (2026-10-30): orange icon,
+   * accent-ink label, no plate. Never an action colour — design-qa #10. */
+  --color-accent: #f2762e;
+  --color-accent-ink: #be4d0c;
+  --color-accent-soft: #fef8f5;
+
+  /* Small-caps section and field labels (the `eyebrow` utility). */
+  --color-eyebrow: #be4d0c;
+  /* Plate behind a single decorative icon. Buttons are not wells. */
+  --color-icon-well: #eef3fa;
+  --color-icon-well-ink: #2e5fa3;
+  /* Good / done / ready. */
+  --color-positive: #e7f8f8;
+  --color-positive-ink: #056664;
+
+  /* Content lifecycle chips, always with their word. Review keeps amber
+   * (warning semantics); the rest sit in the teal/navy family. */
+  --color-status-draft-fill: #f4f5f8;
+  --color-status-draft-text: #152d54;
+  --color-status-draft-dot: #98a6bc;
+  --color-status-review-fill: #fef3c7;
+  --color-status-review-text: #92400e;
+  --color-status-review-dot: #d97706;
+  --color-status-approved-fill: #e7f8f8;
+  --color-status-approved-text: #056664;
+  --color-status-approved-dot: #089e9a;
+  --color-status-published-fill: #e8ebf0;
+  --color-status-published-text: #1b3a6b;
+  --color-status-published-dot: #1b3a6b;
+  --color-status-unpublished-fill: #ffffff;
+  --color-status-unpublished-text: #5a6180;
+  --color-status-unpublished-dot: #9ca3af;
+
+  /* 1rem, matching app-web (D-9 revised 2026-09-07). Not wired into the
+   * `rounded-*` scale — Tailwind's own rounded-2xl already equals 1rem —
+   * this is the value the `.panel` utility below builds on. */
+  --radius: 1rem;
+  --admin-row-height: 44px;
+  /* 256px (2026-09-07), matching the Figma "Web Version" admin shell (node
+   * 99:10879) exactly — was 232px. */
+  --admin-sidebar-width: 256px;
+
+  /* Ported from app-web/src/styles/tokens.css. `--shadow-card` was retired
+   * from panels (spec §4 — panels are border-only now) and has been removed;
+   * `--shadow-raised` is for anything that floats above the page (a bottom
+   * sheet, a popover, the mobile sidebar drawer). Never hand-roll a second
+   * shadow value. */
+  --shadow-raised: 0 4px 18px 0 #141b340d;
+
+  /* Image studio: a variant fades up as it lands, staggered per tile by an
+   * inline animation-delay. Motion only — no colour lives here. */
+  --animate-reveal: reveal 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Micro-interactions (2026-10-30). Short, ease-out, and only ever on the
+   * thing that just changed: a badge settling, a confirmation landing, a
+   * figure arriving. Nothing loops and nothing moves on its own. */
+  --animate-pop: pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.82);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  --animate-fade-up: fade-up 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Reduced motion: every transition and animation collapses to an instant
+ * change. State still changes — it just does not travel. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Section and field eyebrows: dark orange on the page ground
+ * (2026-09-25, matching app-web's utility). */
+@utility eyebrow {
+  color: var(--color-eyebrow);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* D-9 revised 2026-09-07: admin is flat *plus* the two ported elevations
+ * above — not shadow-free anymore, but still not ad-hoc. design-qa #4 holds
+ * the line between "the app-web look" and "someone's own box-shadow". */
+body {
+  background: var(--color-background-base);
+  color: var(--color-text-primary);
+}
+
+/* Typography (2026-09-15): body text is Inter Light and everything is set a
+ * little tighter. Weight and spacing are inherited, so any text without its
+ * own weight class reads as body. Elements that are never body text get
+ * their weight back here; a `font-*` or `tracking-*` class still wins
+ * because utilities sit above the base layer. */
+@layer base {
+  body {
+    font-weight: 300;
+    letter-spacing: -0.005em;
+  }
+  h1, h2, h3, h4, h5, h6, button, label, legend, th, dt, strong, b, select, summary {
+    font-weight: 500;
+  }
+}
+
+/* MapLibre owns the map transform. Styling stays on the inner button so its
+ * selected-state animation never competes with the library's positioning. */
+.audience-map-marker-root {
+  display: grid;
+  place-items: center;
+}
+
+.audience-map-marker {
+  display: grid;
+  width: var(--audience-marker-size);
+  height: var(--audience-marker-size);
+  min-width: 28px;
+  min-height: 28px;
+  place-items: center;
+  border: 2px solid var(--color-surface-card);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-selected) 80%, transparent);
+  color: var(--color-on-selected);
+  box-shadow: var(--shadow-raised);
+  cursor: pointer;
+  font: inherit;
+  outline: none;
+  transition: transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1), background-color 180ms ease;
+}
+
+.audience-map-marker:hover,
+.audience-map-marker[aria-pressed='true'] {
+  background: var(--color-selected);
+  transform: scale(1.13);
+}
+
+.audience-map-marker:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.audience-map-marker-value {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.maplibregl-map,
+.maplibregl-ctrl button {
+  font-family: inherit;
+}
+
+.maplibregl-ctrl-group {
+  border: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-raised);
+}
+
+.maplibregl-canvas:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+
+@font-face {
+  font-family: 'Studio Manrope';
+  src: url('/fonts/studio-manrope.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* AI Image Studio: cool neutral surrounds keep the true-white canvas visible. */
+:root {
+  --font-studio: "Studio Manrope", "Inter Variable", system-ui, sans-serif;
+  --color-studio-canvas: #f4f5f7;
+  --color-studio-ink: #0f172a;
+  --color-studio-border: #e2e8f0;
+  --color-studio-blue: #2563eb;
+  --color-studio-surface: #ffffff;
+  --color-studio-muted: #475569;
+  --color-studio-subtle: #f1f5f9;
+  --color-studio-control-border: #cbd5e1;
+  --color-studio-defect: #ef4444;
+  --color-studio-defect-tint: #fee2e2;
+}
