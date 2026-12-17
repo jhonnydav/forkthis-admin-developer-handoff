@@ -15,9 +15,9 @@ import {
   type ContentStat,
 } from '@/lib/metrics/content'
 import { KIND_LABEL, KIND_ROUTE, restaurantNameFor, titleFor } from '@/lib/contentDisplay'
-import { Chip } from '@/components/ui'
+import { Chip, Panel } from '@/components/ui'
 import { plural } from '@/lib/plain'
-import { RankChart } from '@/components/chart/RankChart'
+import { CountColumns } from '@/components/chart/CountColumns'
 import { FilterBar, PageHeader, ScopeNote } from '@/components/chart/FilterBar'
 import { ChartFrame, fmtCount, fmtPct } from '@/components/chart/primitives'
 import { zeroResultRate, zeroResultSearches } from '@/lib/metrics/ai'
@@ -25,6 +25,8 @@ import { unseenLiveItems } from '@/lib/metrics/readout'
 import { StatTile } from '@/components/chart/StatTile'
 import { restaurantSearches } from '@/lib/metrics/restaurantSearches'
 import { Donut } from '@/components/chart/Donut'
+import { ContentLeaders, DemoAnalytics } from '@/components/chart/DashboardHighlights'
+import { contentLeaders } from '@/lib/metrics/analyticsHighlights'
 import { InsightDialog } from '@/components/chart/InsightDialog'
 import { MissingSearches } from '@/components/chart/MissingSearches'
 import { CHART_PALETTE, CHART_SEQUENTIAL } from '@/theme/tokens'
@@ -86,8 +88,12 @@ export function ContentPerformance() {
   /** The headline strip: four figures a catalogue owner checks before looking
    * at any ranking. All read the same filtered population as the panels below
    * them, so narrowing the page narrows these too. */
-  const reach = useMemo(() => contentReach(pop, range), [pop, range])
-  const bySource = useMemo(() => contentBySource(pop, range), [pop, range])
+  const contentIds = useMemo(() => new Set(items.map(i => i.id)), [items])
+  const reach = useMemo(() => contentReach(pop, range, contentIds), [pop, range, contentIds])
+  // Default leaders show the live catalogue. An explicit status selection may
+  // surface a formerly live item's historical sample activity.
+  const leaders = useMemo(() => contentLeaders(pop, filters.status ? items : items.filter(i => i.status === 'published'), range), [pop, items, range, filters.status])
+  const bySource = useMemo(() => contentBySource(pop, range, contentIds), [pop, range, contentIds])
   const kpis = useMemo(() => {
     const live = items.filter((i) => i.status === 'published' && i.kind !== 'restaurant').length
     return {
@@ -99,6 +105,7 @@ export function ContentPerformance() {
 
   const maxViews = Math.max(1, ...reach.map((r) => r.views))
   const bestSource = bySource.filter((r) => r.savedPct !== null).sort((a, b) => (b.savedPct ?? 0) - (a.savedPct ?? 0))[0]
+  const bestSaveKind = reach.filter(r => r.saveRatePct !== null).sort((a, b) => (b.saveRatePct ?? 0) - (a.saveRatePct ?? 0))[0]
   const dash = (n: number | null): string => (n === null ? '–' : fmtPct(n, 0))
   const reachColumns: Column<(typeof reach)[number]>[] = [
     { key: 'kind', header: 'Content', render: (r) => r.label },
@@ -118,10 +125,11 @@ export function ContentPerformance() {
     <div>
       <PageHeader
         title="Content analytics"
-        description="Which recipes and fast hacks people like, which they ignore, and what they look for that is not there yet."
+        description="Opens, saves and unmet searches."
         controls={<FilterBar families={['audience', 'catalogue']} />}
       />
 
+      <div className="mb-3"><DemoAnalytics /></div>
       <SectionNav
         items={[
           ['summary', 'Summary'],
@@ -131,22 +139,28 @@ export function ContentPerformance() {
         ]}
       />
 
-      <div id="summary" className="mb-10 grid scroll-mt-32 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-        <StatTile label="Live in the app" value={fmtCount(kpis.live)} sub="Recipes and fast hacks people can see" />
-        <StatTile label="Dish opens" value={fmtCount(reach.reduce((n, r) => n + r.views, 0))} sub={`${fmtCount(reach.reduce((n, r) => n + r.viewers, 0))} people opened at least one`} />
-        <StatTile
-          label="Never opened"
-          value={fmtCount(kpis.unseen)}
-          sub={kpis.unseen === 0 ? 'Every live item was opened' : 'Live items nobody opened'}
-        />
-        <StatTile
-          label="Searches that found nothing"
-          value={fmtPct(kpis.emptyRate)}
-          sub="Share of everything people searched for"
-        />
-      </div>
+      <section id="summary" aria-label="Content highlights" className="mb-8 scroll-mt-32 space-y-4">
+        <ContentLeaders data={leaders} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatTile label="Dish opens" value={fmtCount(reach.reduce((sum, row) => sum + row.views, 0))} sub="Recipes and fast hacks in this view" />
+          <StatTile label="Live items with no opens" value={fmtCount(kpis.unseen)} sub={`Of ${fmtCount(kpis.live)} published recipes and fast hacks`} />
+          <StatTile label="No-result searches" value={fmtPct(kpis.emptyRate)} sub="Share of all searches in this audience" />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Panel padding="md" className="min-w-0">
+            <h3 className="text-xs font-semibold text-positive-ink">Strongest save rate</h3>
+            {bestSaveKind ? <p className="mt-2 text-sm text-text-secondary"><strong className="text-brand-navy">{bestSaveKind.label} · {fmtPct(bestSaveKind.saveRatePct ?? 0, 0)}</strong> ({fmtCount(bestSaveKind.savers)} of {fmtCount(bestSaveKind.viewers)} viewers saved)</p> : <p className="mt-2 text-sm text-text-secondary">Not enough viewers to compare.</p>}
+          </Panel>
+          <Panel padding="md" className="min-w-0">
+            <h3 className="text-xs font-semibold text-status-review-text">Needs a look</h3>
+            {bottom[0] ? <p className="mt-2 text-sm text-text-secondary">
+              <Link to={`/content/${KIND_ROUTE[bottom[0].kind]}/${bottom[0].id}`} className="font-semibold text-brand-navy underline-offset-2 hover:underline">{bottom[0].title}</Link> · {fmtCount(bottom[0].views)} opens, {fmtCount(bottom[0].saves)} saves. Below its type’s midpoint.
+            </p> : <p className="mt-2 text-sm text-text-secondary">No item flagged in the comparable groups.</p>}
+          </Panel>
+        </div>
+      </section>
 
-      <Section id="readers" title="Who reads and saves" description="How many people open a recipe or fast hack, how many save one, and which traffic sources bring the people who do." actions={<SectionLink to="/users">See where people come from</SectionLink>}>
+      <Section id="readers" title="Who reads and saves" actions={<SectionLink to="/users">See where people come from</SectionLink>}>
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <ChartFrame
             emphasis="lead"
@@ -180,7 +194,7 @@ export function ContentPerformance() {
         </div>
       </Section>
 
-      <Section id="working" title="What is working" description="The recipes and fast hacks people open and save most, and the live items they overlook.">
+      <Section id="working" title="What is working" >
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="text-[13px] font-semibold text-text-primary">Show</span>
         <div className="flex gap-1" role="group" aria-label="Rank by">
@@ -200,7 +214,7 @@ export function ContentPerformance() {
               ? `${topRecipes[0].title} leads with ${plural(topRecipes[0][rankBy], rankBy === 'views' ? 'view' : 'save')}.`
               : undefined
           }
-          note="Select a recipe to open it."
+
         >
           <SimpleRanking stats={topRecipes} measure={rankBy} />
         </ChartFrame>
@@ -214,7 +228,7 @@ export function ContentPerformance() {
               ? `${topHacks[0].title} leads with ${plural(topHacks[0][rankBy], rankBy === 'views' ? 'view' : 'save')}.`
               : undefined
           }
-          note="Select a fast hack to open it."
+
         >
           <SimpleRanking stats={topHacks} measure={rankBy} />
         </ChartFrame>
@@ -244,12 +258,12 @@ export function ContentPerformance() {
 
       </Section>
 
-      <Section id="missing" title="What is missing" description="What people search for, and where the catalogue is thin.">
+      <Section id="missing" title="What is missing" >
 
       <div className="mb-4">
         <ChartFrame
           title="Searches that found nothing"
-          note="Search terms are ranked by how often they returned no results. Select one to turn it into a content draft."
+          note="Counts are no-result searches in the selected period."
         >
           <MissingSearches
             searches={zeroResults}
@@ -263,9 +277,9 @@ export function ContentPerformance() {
         <ChartFrame
           actions={<ScopeNote>Catalogue</ScopeNote>}
           title="Fast hacks per restaurant"
-          note="Choose a restaurant to see its fast hacks. Restaurants with no hacks are included."
+          note="Counts include restaurants with no fast hacks."
         >
-          {restaurants.length ? <><RankChart slices={restaurants} onSelect={(restaurant) => setDialog({ kind: 'restaurants', label: restaurant.label })} /><Button variant="plain" type="button" className="mt-4 rounded-lg px-3 py-2 text-[13px] font-semibold text-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-focus" onClick={() => setDialog({ kind: 'restaurants' })}>View all restaurants</Button></> : <p className="py-6 text-[13px] text-text-secondary">No restaurants match these filters.</p>}
+          {restaurants.length ? <><CountColumns rows={restaurants} label="Fast hacks per restaurant" unit={{ singular: 'fast hack', plural: 'fast hacks' }} onSelect={(restaurant) => setDialog({ kind: 'restaurants', label: restaurant.label })} /><Button variant="plain" type="button" className="mt-4 rounded-lg px-3 py-2 text-[13px] font-semibold text-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-focus" onClick={() => setDialog({ kind: 'restaurants' })}>View all restaurants</Button></> : <p className="py-6 text-[13px] text-text-secondary">No restaurants match these filters.</p>}
         </ChartFrame>
       </div>
       </Section>

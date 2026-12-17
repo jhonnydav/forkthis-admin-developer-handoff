@@ -28,6 +28,16 @@ describe('Overview (plain-words summary)', () => {
     ).toBeInTheDocument()
   })
 
+  it('labels sample analytics and shows the stage and denominator behind the biggest drop', () => {
+    renderOverview()
+    expect(screen.getByText('Sample analytics')).toBeInTheDocument()
+    expect(screen.getByText('Total users')).toBeInTheDocument()
+    const drop = screen.getByRole('region', { name: 'Biggest drop-off' })
+    expect(drop).toHaveTextContent(/Before: Saved a dish/)
+    expect(drop).toHaveTextContent(/301 of 576 visits/)
+    expect(screen.getByRole('heading', { name: 'Top restaurant by hack opens' })).toBeInTheDocument()
+  })
+
   it('shows four plain signs, each with a verdict word and no jargon targets', () => {
     renderOverview()
     for (const t of [

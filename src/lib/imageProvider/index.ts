@@ -2,12 +2,17 @@ import { httpProvider } from '@/lib/imageProvider/http'
 import { mockProvider } from '@/lib/imageProvider/mock'
 import type { ImageProvider } from '@/lib/imageProvider/types'
 
-/** The real provider is opt-in. Generated fixtures are only enabled in tests. */
+/**
+ * The single selection point.
+ *
+ * Mock unless `VITE_IMAGE_API_URL` is set, so switching to a real provider
+ * is one environment variable and no code change. Keeping the choice in one
+ * function is what makes that claim true — a second `import.meta.env` read
+ * somewhere else is how a build ends up half-switched.
+ */
 export function providerFor(): ImageProvider {
   const url = import.meta.env.VITE_IMAGE_API_URL
-  if (typeof url === 'string' && url.trim().length > 0) return httpProvider(url)
-  if (import.meta.env.MODE === 'test') return mockProvider
-  return { id: 'unconfigured', billable: false, async generate() { throw new Error('Connect an image provider before generating photos.') } }
+  return typeof url === 'string' && url.length > 0 ? httpProvider(url) : mockProvider
 }
 
 export { mockProvider }

@@ -96,7 +96,7 @@ export const FAMILY_OF: Record<FilterKey, FilterFamily> = {
 }
 
 export const FILTER_LABEL: Record<FilterKey, string> = {
-  platform: 'Platform',
+  platform: 'Devices',
   country: 'Country',
   entryPoint: 'Entry point',
   onboarding: 'Set-up',

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QuickActions } from '@/layout/QuickActions'
 
 describe('QuickActions', () => {
-  it('keeps the repeat jobs one click away as plain links', () => {
+  it('links image generation straight to the studio', () => {
     render(
       <MemoryRouter>
         <QuickActions />
@@ -15,9 +15,6 @@ describe('QuickActions', () => {
       screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]),
     )
     expect(list).toBeInTheDocument()
-    expect(hrefs['Generate images']).toBe('/images/generate')
-    expect(hrefs['Upload an image']).toBe('/media')
-    expect(hrefs['Bulk import']).toBe('/content/import')
-    expect(hrefs['Add a restaurant']).toBe('/content/restaurants/new')
+    expect(hrefs['Generate images']).toBe('/content')
   })
 })

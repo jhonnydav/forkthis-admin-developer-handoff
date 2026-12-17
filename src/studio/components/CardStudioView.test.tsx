@@ -1,0 +1,176 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import CardStudioView from './CardStudioView'
+import { comparisonError, orderDraft } from './FastHackOrderStep'
+import type { ConsumerCard } from '../types'
+
+const { studioFetch } = vi.hoisted(() => ({ studioFetch: vi.fn() }))
+vi.mock('../demoApi', () => ({ STUDIO_DEMO: true, studioFetch }))
+const base: ConsumerCard = {
+  id: 'old-card', card_type: 'food_hack', title: 'Chicken bowl', subtitle: 'Old description', chain_or_prep: 'Chipotle',
+  image_url: '/img/create/carnitas-bowl.webp', dietary_tags: [], steps: ['Ask for the dressing on the side'],
+  ingredients: [{ id: 'chicken', name: 'Chicken', unit_label: '120 g', grams: 120, calories: 220, protein_g: 31, carbs_g: 0, fat_g: 4, fiber_g: 0, source: 'manual' }],
+  totals: { calories: 220, protein_g: 31, carbs_g: 0, fat_g: 4, fiber_g: 0 },
+}
+const settings = { libraryItems: [], catalog: [], catalogStatus: 'ready' as const, onToast: vi.fn(), onOpenImageStudio: vi.fn() }
+const progress = () => within(screen.getByRole('navigation', { name: 'Creation progress' }))
+const selectedStep = (name: string) => expect(progress().getByRole('button', { name: new RegExp(name, 'i') })).toHaveAttribute('aria-current', 'step')
+const savedBody = () => JSON.parse(studioFetch.mock.calls.find(([, opt]) => opt?.method === 'POST')?.[1].body ?? '{}')
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  studioFetch.mockReset()
+  studioFetch.mockImplementation(async (_url: string, opts: { body: string }) => Response.json({ card: JSON.parse(opts.body) }))
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('Fast Hack and Recipe authoring sequence', () => {
+  it('preserves legacy instructions while adding accessible order metadata, comparison and photo approval', async () => {
+    const user = userEvent.setup()
+    render(<CardStudioView {...settings} selectedCard={base} />)
+    expect(screen.getByRole('heading', { name: 'Fast Food Hack details' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Location' })).toHaveValue('Chipotle')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    selectedStep('start your order')
+    expect(screen.getByLabelText('Order name')).toHaveValue('Chicken bowl')
+    expect(screen.getByLabelText('Order instruction 1')).toHaveValue(base.steps[0])
+    await user.click(screen.getByRole('button', { name: 'Add modification to include' }))
+    expect(screen.getByLabelText('Add item 1')).toHaveFocus()
+    await user.keyboard('Black beans')
+    await user.click(screen.getByRole('button', { name: 'Remove modification from the usual order' }))
+    expect(screen.getByLabelText('Remove item 1')).toHaveFocus()
+    await user.keyboard('Sour cream')
+    await user.type(screen.getByRole('textbox', { name: 'Order tip' }), 'Ask for the regular bowl size.')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    selectedStep('compared to the usual')
+    await user.type(screen.getByLabelText('Why it works'), 'Beans add fiber.{Enter}Protein comes from chicken.')
+    await user.type(screen.getByLabelText('Goal benefits'), 'More fiber per serving.')
+    await user.type(screen.getByLabelText('Usual order name'), 'Regular bowl')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/leave all three blank/)
+    await user.type(screen.getByLabelText('Usual order calories (kcal)'), '350')
+    await user.type(screen.getByLabelText('Usual order protein (g)'), '40')
+    expect(screen.getByText(/130 kcal less; 9 g less protein/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    selectedStep('ingredients & macros')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    selectedStep('dish photo')
+    expect(screen.getByRole('button', { name: 'Generate image' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Approve & save' }))
+    expect(await screen.findByText('Card saved in this browser.')).toBeInTheDocument()
+    expect(savedBody()).toMatchObject({
+      id: 'old-card', steps: base.steps, totals: base.totals,
+      why_it_works: ['Beans add fiber.', 'Protein comes from chicken.'], goal_benefits: ['More fiber per serving.'],
+      fast_hack_order: { order_name: 'Chicken bowl', additions: ['Black beans'], removals: ['Sour cream'], order_tip: 'Ask for the regular bowl size.',
+        comparison: { name: 'Regular bowl', calories: 350, protein_g: 40 } },
+    })
+  }, 15000)
+
+  it('keeps the recipe order and sends no Fast Hack-only fields', async () => {
+    const user = userEvent.setup()
+    render(<CardStudioView {...settings} selectedCard={{ ...base, card_type: 'recipe', why_it_works: ['Uses pantry staples.'], goal_benefits: ['Adds fiber.'] }} />)
+    expect(screen.getByRole('heading', { name: 'Recipe details' })).toBeInTheDocument()
+    expect(progress().getAllByRole('button')).toHaveLength(4)
+    expect(screen.getByLabelText('Why it works')).toHaveValue('Uses pantry staples.')
+    expect(screen.getByLabelText('Goal benefits')).toHaveValue('Adds fiber.')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    selectedStep('dish photo')
+    await user.click(progress().getByRole('button', { name: /Instructions/ }))
+    expect(screen.getByLabelText('Step 1')).toHaveValue(base.steps[0])
+    await user.click(screen.getByRole('button', { name: 'Approve & save' }))
+    expect(await screen.findByText('Card saved in this browser.')).toBeInTheDocument()
+    expect(savedBody()).not.toHaveProperty('fast_hack_order')
+    expect(savedBody().steps).toEqual(base.steps)
+    expect(savedBody().why_it_works).toEqual(['Uses pantry staples.'])
+    expect(savedBody().goal_benefits).toEqual(['Adds fiber.'])
+  })
+
+  it('allows an unknown usual order but rejects partial or implausible values; photo selection returns to the right step', async () => {
+    expect(comparisonError(orderDraft())).toBeNull()
+    expect(comparisonError({ ...orderDraft(), usualName: 'Regular', usualCalories: '-1', usualProtein: '0' })).toMatch(/Enter valid calories/)
+    const view = render(<CardStudioView {...settings} selectedCard={base} />)
+    view.rerender(<CardStudioView {...settings} selectedCard={base} selectedPhoto={{ image_url: '/img/create/crispy-chicken.webp', nonce: 1 }} />)
+    expect(await screen.findByRole('button', { name: 'Generate image' })).toBeInTheDocument()
+    selectedStep('dish photo')
+  })
+})
+
+
+describe('Search and reuse saved content as a template', () => {
+  it('finds a Fast Hack by ingredient and creates an independent copy including the order, photo, and editorial fields', async () => {
+    const user = userEvent.setup();
+    const source: ConsumerCard = {
+      ...structuredClone(base),
+      fast_hack_order: {
+        order_name: 'Café chicken bowl', additions: ['Black beans'], removals: ['Sour cream'], order_tip: 'Keep the sauce apart.',
+        comparison: { name: 'Regular bowl', calories: 355, protein_g: 24 },
+      },
+      why_it_works: ['Extra greens are filling.'],
+      goal_benefits: ['More protein.'],
+    };
+    const before = structuredClone(source);
+    render(<CardStudioView {...settings} catalog={[source]} />);
+    const search = screen.getByRole('searchbox', { name: 'Search recipes and Fast Hacks' });
+    await user.type(search, 'CAFE Chipotle');
+    const choice = screen.getByRole('button', { name: 'Use Chicken bowl as a template' });
+    choice.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByLabelText('Dish Name')).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Location' })).toHaveValue(source.chain_or_prep);
+    expect(studioFetch).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText('Dish Name'));
+    await user.type(screen.getByLabelText('Dish Name'), 'Independent copy');
+    await user.click(progress().getByRole('button', { name: /start your order/i }));
+    expect(screen.getByLabelText('Order name')).toHaveValue('Café chicken bowl');
+    expect(screen.getByLabelText('Add item 1')).toHaveValue('Black beans');
+    expect(screen.getByLabelText('Remove item 1')).toHaveValue('Sour cream');
+    await user.click(progress().getByRole('button', { name: /compared to the usual/i }));
+    expect(screen.getByLabelText('Why it works')).toHaveValue(source.why_it_works![0]);
+    expect(screen.getByLabelText('Goal benefits')).toHaveValue(source.goal_benefits![0]);
+    expect(screen.getByLabelText('Usual order name')).toHaveValue('Regular bowl');
+    await user.click(progress().getByRole('button', { name: /dish photo/i }));
+    expect(screen.getByAltText('Independent copy dish photo')).toHaveAttribute('src', source.image_url);
+    await user.click(screen.getByRole('button', { name: 'Approve & save' }));
+    expect(await screen.findByText('Card saved in this browser.')).toBeInTheDocument();
+    expect(savedBody()).toMatchObject({
+      id: null, title: 'Independent copy', ingredients: before.ingredients, totals: before.totals,
+      fast_hack_order: before.fast_hack_order, steps: before.steps, why_it_works: before.why_it_works,
+      goal_benefits: before.goal_benefits, image_url: before.image_url,
+    });
+    expect(source).toEqual(before);
+  });
+
+  it('prefers a saved recipe over its duplicate quick starter and keeps quick starters accessible', async () => {
+    const user = userEvent.setup();
+    const recipe: ConsumerCard = {
+      ...base, id: 'existing-salmon', title: 'Lemon Herb Salmon', card_type: 'recipe',
+      dietary_tags: ['Gluten-Free'], why_it_works: ['Uses one pan.'], fast_hack_order: null,
+    };
+    render(<CardStudioView {...settings} catalog={[recipe]} />);
+    const search = screen.getByRole('searchbox');
+    await user.type(search, 'no-such-dish');
+    expect(screen.getByRole('status')).toHaveTextContent('No matches.');
+    expect(screen.getByRole('heading', { name: 'Quick templates' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Clear template search' }));
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue('');
+    await user.type(search, 'lemon salmon');
+    const matches = screen.getByRole('list', { name: 'Matching templates' });
+    expect(within(matches).getAllByRole('button')).toHaveLength(1);
+    await user.click(within(matches).getByRole('button', { name: 'Use Lemon Herb Salmon as a template' }));
+    expect(screen.getByRole('heading', { name: 'Recipe details' })).toBeVisible();
+    expect(screen.getByLabelText('Why it works')).toHaveValue('Uses one pan.');
+  });
+
+  it('still searches quick templates when the saved catalog is unavailable', async () => {
+    const user = userEvent.setup();
+    render(<CardStudioView {...settings} catalogStatus="unavailable" />);
+    await user.type(screen.getByRole('searchbox'), 'overnight oats');
+    expect(screen.getByRole('status')).toHaveTextContent('Saved workbench cards are unavailable.');
+    await user.click(screen.getByRole('button', { name: 'Use Overnight Oats & Apple as a template' }));
+    expect(screen.getByLabelText('Dish Name')).toHaveValue('Overnight Oats & Apple');
+    expect(studioFetch).not.toHaveBeenCalled();
+  });
+});

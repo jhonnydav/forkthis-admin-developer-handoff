@@ -11,27 +11,25 @@ import { useContentItems } from '@/state/contentStore'
 import { useAssets } from '@/state/assetStore'
 import { imageQueue, requiredImageGaps } from '@/lib/imageQueue'
 import { pilotReadout, type ReadoutQuestion, type Verdict } from '@/lib/metrics/readout'
-import { pipelineCounts, staleInReview, topContent } from '@/lib/metrics/content'
+import { pipelineCounts, staleInReview } from '@/lib/metrics/content'
 import { zeroResultSearches } from '@/lib/metrics/ai'
 import { tracking } from '@/data/tracking'
 import { trackingFor } from '@/lib/metrics/tracking'
 import { trendSentence, plural } from '@/lib/plain'
-import { activeUsersIn, dauSeries, newSignups } from '@/lib/metrics/users'
+import { activeUsersIn, dauSeries } from '@/lib/metrics/users'
 import { delta, rangeLength } from '@/lib/metrics/window'
 import { LineChart } from '@/components/chart/LineChart'
 import { AnimatedFigure } from '@/components/chart/AnimatedFigure'
-import { DeltaChip } from '@/components/chart/StatTile'
+import { DeltaChip, StatTile } from '@/components/chart/StatTile'
 import { WaitingStrip, type Attention } from '@/screens/overview/WaitingStrip'
-import { AreaCard } from '@/screens/overview/AreaCard'
 import { pageViews } from '@/data/pages'
-import { acquisitionRows, contentReach } from '@/lib/metrics/acquisition'
 import { journeysOf, visitFunnel } from '@/lib/metrics/journeys'
 import { pageViewsFor, staysIn } from '@/lib/metrics/pages'
-import { unseenLiveItems } from '@/lib/metrics/readout'
-import { zeroResultRate } from '@/lib/metrics/ai'
-import { fmtCount, fmtPct } from '@/components/chart/primitives'
+import { fmtCount } from '@/components/chart/primitives'
 import { ChartFrame, shortDate } from '@/components/chart/primitives'
 import { FilterBar } from '@/components/chart/FilterBar'
+import { ContentLeaders, DemoAnalytics, VisitDropCard } from '@/components/chart/DashboardHighlights'
+import { contentLeaders, largestVisitDrop, registeredThrough } from '@/lib/metrics/analyticsHighlights'
 
 /**
  * §7.1 A-02 — the overview, written for someone who is not an analyst.
@@ -61,17 +59,17 @@ const SIGNS: Record<
   },
   setUp: {
     title: 'Finished setting up',
-    caption: () => 'of new people complete the sign-up questions',
+    caption: () => 'of new sign-ups',
     help: 'The first questions people answer when they join.',
   },
   comeBack: {
     title: 'Coming back',
-    caption: () => 'return the week after they join',
+    caption: () => 'return the following week',
     help: 'A good sign that the app is useful.',
   },
   track: {
     title: 'Logging their food',
-    caption: () => 'of active people log what they eat',
+    caption: () => 'of active people log meals',
     help: 'Logging is the habit the app is built around.',
   },
 }
@@ -190,19 +188,9 @@ export function Overview() {
   const views = useMemo(() => pageViewsFor(pageViews, pop), [pop])
   const stays = useMemo(() => staysIn(pop, views, range), [pop, views, range])
   const funnel = useMemo(() => visitFunnel(pop, journeysOf(stays)), [pop, stays])
-  const sources = useMemo(() => acquisitionRows(pop, views, range, 'source'), [pop, views, range])
-  const reach = useMemo(() => contentReach(pop, range), [pop, range])
-  const signupsNow = newSignups(pop, range)
-  const worstStep = funnel.reduce<(typeof funnel)[number] | null>(
-    (acc, step) => (step.dropOffPct !== null && step.dropOffPct > (acc?.dropOffPct ?? -1) ? step : acc),
-    null,
-  )
-  const topSource = sources[0]
-  const neverOpened = unseenLiveItems(pop, items, range)
-  const emptyRate = zeroResultRate(pop, range)
-  const dishOpens = reach.reduce((n, r) => n + r.views, 0)
-  const topRecipe = useMemo(() => topContent(pop, items.filter((i) => i.kind === 'recipe' && i.status === 'published'), range, 'views', 1)[0], [pop, items, range])
-  const topHack = useMemo(() => topContent(pop, items.filter((i) => i.kind === 'hack' && i.status === 'published'), range, 'views', 1)[0], [pop, items, range])
+  const drop = largestVisitDrop(funnel)
+  const leaders = useMemo(() => contentLeaders(pop, items.filter(i => i.status === 'published'), range), [pop, items, range])
+  const total = registeredThrough(pop, range)
 
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
   const timer = useRef<number | undefined>(undefined)
@@ -228,6 +216,7 @@ export function Overview() {
       <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-[28px] font-medium leading-tight tracking-[-0.045em] text-brand-navy">Overview</h1>
+          <DemoAnalytics />
           <span className={clsx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold', healthTone)}>
             <span aria-hidden>{act > 0 ? '!' : watch > 0 ? '●' : '✓'}</span>
             {headline}
@@ -235,6 +224,12 @@ export function Overview() {
         </div>
         <FilterBar compact families={['audience']} />
       </header>
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <StatTile label="Total users" value={fmtCount(total)} sub="Registered through the end of this period" href="/users" />
+        <StatTile label="Active people" value={fmtCount(activeNow)} sub="Unique people who visited in this period" href="/users" />
+        <VisitDropCard drop={drop} />
+      </div>
 
       <WaitingStrip items={attention} />
 
@@ -316,64 +311,13 @@ export function Overview() {
         </Panel>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <h2 className="text-[20px] font-extrabold tracking-[-0.02em] text-brand-navy">The detail behind these figures</h2>
-        <p className="text-[13px] text-text-secondary">Each card opens the full analysis.</p>
-      </div>
-      <div className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <AreaCard
-          title="People"
-          icon="usersGrowth"
-          to="/users"
-          linkLabel="Open People"
-          headline={
-            topSource
-              ? `${fmtCount(activeNow)} people used the app. Most visits came from ${topSource.label}${worstStep ? `, and the biggest drop is before “${worstStep.label}”.` : '.'}`
-              : `${fmtCount(activeNow)} people used the app in the last ${days} days.`
-          }
-          trend={active}
-          trendLabel={`Daily, last ${days} days`}
-          metrics={[
-            { label: 'Active people', value: fmtCount(activeNow), delta: delta(activeNow, activeUsersIn(pop, range, 1)) },
-            { label: 'New people', value: fmtCount(signupsNow), delta: delta(signupsNow, newSignups(pop, range, 1)) },
-            { label: 'Visits', value: fmtCount(stays.length > 0 ? new Set(stays.map((x) => x.sessionId)).size : 0) },
-          ]}
-          highlights={[
-            ...(topSource
-              ? [{ label: `${topSource.label} brings the most visits`, detail: `${fmtPct(topSource.sessionShare, 0)} of all visits. See which sources lead to a saved dish.`, to: '/users' }]
-              : []),
-            ...(worstStep
-              ? [{ label: `${fmtPct(worstStep.dropOffPct ?? 0, 0)} stop before “${worstStep.label}”`, detail: 'The biggest drop in a visit. Check what comes just before it.', to: '/users' }]
-              : []),
-            { label: 'Who they are and what they log', detail: 'Countries, devices, goals and the meals people record.', to: '/users' },
-          ]}
-        />
-        <AreaCard
-          title="Content"
-          icon="contentPerformance"
-          to="/performance"
-          linkLabel="Open Content analytics"
-          headline={
-            reach.every((r) => r.saveRatePct !== null)
-              ? `${fmtPct(reach[0].saveRatePct ?? 0, 0)} of people who open a recipe save one, and ${fmtPct(reach[1].saveRatePct ?? 0, 0)} for fast hacks.`
-              : 'Which recipes and fast hacks people open, save and look for.'
-          }
-          metrics={[
-            { label: 'Live in the app', value: fmtCount(live.recipes + live.hacks) },
-            { label: 'Dish opens', value: fmtCount(dishOpens) },
-            { label: 'Searches with no result', value: fmtPct(emptyRate, 0) },
-          ]}
-          highlights={[
-            ...(topRecipe ? [{ label: `${topRecipe.title} leads recipes`, detail: `${fmtCount(topRecipe.views)} opens. See what it has that others lack.`, to: '/performance' }] : []),
-            ...(topHack ? [{ label: `${topHack.title} leads fast hacks`, detail: `${fmtCount(topHack.views)} opens in this period.`, to: '/performance' }] : []),
-            neverOpened > 0
-              ? { label: `${fmtCount(neverOpened)} live items were never opened`, detail: 'Check their photo and title, or retire them.', to: '/performance' }
-              : emptySearches[0]
-                ? { label: `People searched “${emptySearches[0].label}”`, detail: 'Nothing matched. Writing it would answer a real request.', to: `/content/hacks/new?title=${encodeURIComponent(emptySearches[0].label)}` }
-                : { label: 'Nothing is going unanswered', detail: 'Every search found something.', to: '/performance' },
-          ]}
-        />
-      </div>
+      <section className="mb-8" aria-labelledby="overview-content-title">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="overview-content-title" className="text-xl font-bold text-brand-navy">Most used content</h2>
+          <Link to="/performance" className="text-sm font-semibold text-primary underline-offset-2 hover:underline">Content analytics →</Link>
+        </div>
+        <ContentLeaders data={leaders} />
+      </section>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border-divider pt-4">
         <Button

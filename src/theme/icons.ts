@@ -1,6 +1,6 @@
 import {
   Home09Icon, UserGroupIcon, Analytics01Icon, ChartBarBigIcon,
-  FolderLibraryIcon, InboxIcon,
+  FolderLibraryIcon, InboxIcon, HeadsetIcon,
   Notification01Icon, AiChat01Icon, Settings02Icon,
   Search01Icon, Logout04Icon, RestaurantIcon, MenuRestaurantIcon,
   ListViewIcon, UploadCircle02Icon, CheckmarkCircle02Icon, Task02Icon,
@@ -24,6 +24,7 @@ export const AppIcons = {
   contentManagement: FolderLibraryIcon,
   notifications: Notification01Icon,
   reviewQueue: InboxIcon,
+  support: HeadsetIcon,
   aiInsights: AiChat01Icon,
   settings: Settings02Icon,
   search: Search01Icon,

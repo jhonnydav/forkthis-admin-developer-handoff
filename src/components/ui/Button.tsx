@@ -21,7 +21,7 @@ export function buttonClass({ variant = 'primary', size = 'md', className }: {
 } = {}): string {
   if (variant === 'plain') return clsx('ui-action', className)
   return twMerge(clsx(
-    'ui-action ui-button-' + variant + ' inline-flex shrink-0 items-center justify-center rounded-xl font-semibold transition-[background-color,filter,transform] duration-150 outline-none active:scale-[0.97] motion-reduce:transform-none',
+    'ui-action ui-button-' + variant + ' inline-flex shrink-0 items-center justify-center rounded-full font-semibold transition-[background-color,filter,transform] duration-150 outline-none active:scale-[0.97] motion-reduce:transform-none',
     'focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2',
     'disabled:pointer-events-none disabled:opacity-50', VARIANT[variant], SIZE[size], className,
   ))

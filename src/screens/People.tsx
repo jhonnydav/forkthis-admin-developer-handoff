@@ -1,5 +1,10 @@
 import { useMemo } from 'react'
 import { population } from '@/data/population'
+import { pageViews } from '@/data/pages'
+import { staysIn, pageViewsFor } from '@/lib/metrics/pages'
+import { journeysOf, visitFunnel } from '@/lib/metrics/journeys'
+import { largestVisitDrop, registeredThrough } from '@/lib/metrics/analyticsHighlights'
+import { DemoAnalytics, VisitDropCard } from '@/components/chart/DashboardHighlights'
 import { tracking } from '@/data/tracking'
 import { useFilters } from '@/state/filtersStore'
 import { filterPopulation } from '@/lib/metrics/filter'
@@ -36,6 +41,8 @@ export function People() {
   const pop = useMemo(() => filterPopulation(population, filters), [filters])
   const track = useMemo(() => trackingFor(tracking, pop), [pop])
 
+  const drop = useMemo(() => largestVisitDrop(visitFunnel(pop, journeysOf(staysIn(pop, pageViewsFor(pageViews, pop), range)))), [pop, range])
+  const total = registeredThrough(pop, range)
   const dailyActive = useMemo(() => dauSeries(pop, range), [pop, range])
   const dailyActivePrev = useMemo(() => dauSeries(pop, range, 1), [pop, range])
   const activation = useMemo(() => activationFunnel(pop), [pop])
@@ -61,14 +68,20 @@ export function People() {
     <div>
       <PageHeader
         title="People"
-        description="Who is joining, how often they visit, which main page they use and what they log."
+        description="Audience, page usage and logging."
         controls={<FilterBar families={['audience']} />}
       />
 
+      <div className="mb-3"><DemoAnalytics /></div>
+      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+        <StatTile label="Total users" value={fmtCount(total)} sub="Registered through the end of this period" />
+        <StatTile label="Active people" value={fmtCount(activeNow)} sub="Unique people who visited in this period" />
+        <VisitDropCard drop={drop} />
+      </div>
       <SectionNav
         items={[
           ['summary', 'Summary'],
-          ['pages', 'HackThis and CookThis'],
+          ['pages', 'Page usage'],
           ['audience', 'Who they are'],
           ['behaviour', 'What they log'],
         ]}
@@ -80,12 +93,8 @@ export function People() {
         <PageUse pop={pop} track={track} range={range} />
       </div>
 
-      <Section id="audience" title="Who they are" description="Where people are, what they use and whether they come back.">
-        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-          <StatTile label="Returning people" value={fmtCount(audience.returning)} sub="Active people who joined before this period" />
-          <StatTile label="Guest users" value="Not tracked" sub="Guest visits are not recorded in this data." />
-          <StatTile label="App downloads" value="Not tracked" sub="Not reported by the app stores yet." />
-        </div>
+      <Section id="audience" title="Who they are" >
+
 
         <div className="mb-4">
           <ChartFrame title="Where people use the app" note="Country totals come from active profiles. City locations are approximate.">
@@ -130,7 +139,7 @@ export function People() {
         </ChartFrame>
       </Section>
 
-      <Section id="behaviour" title="What they log" description="The meals people record, and where those meals start." actions={<SectionLink to="/performance">See which content they use</SectionLink>}>
+      <Section id="behaviour" title="What they log" actions={<SectionLink to="/performance">See which content they use</SectionLink>}>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <ChartFrame
             title="What people log"

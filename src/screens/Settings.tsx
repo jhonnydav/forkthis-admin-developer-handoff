@@ -1,190 +1,134 @@
-import { Notice } from '@/components/ui/Feedback'
-import { Button } from "@/components/ui/Button"
-import { useEffect, useRef, useState } from 'react'
-import { useBlocker } from 'react-router-dom'
-import { HugeiconsIcon } from '@hugeicons/react'
-import { EmptyState } from '@/components/ui'
-import { useContentItems } from '@/state/contentStore'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Dialog, EmptyState, Input } from '@/components/ui'
+import { Button } from '@/components/ui/Button'
+import { addAdminAllergen, demoPasswordError, removeAdminAllergen, saveAdminDisplayName, useAdminPreferences } from '@/state/adminPreferences'
 import { getRole, useRole } from '@/state/session'
-import { NotPermittedError, getSettings, updateSettings, useSettings, type Settings as StoredSettings } from '@/state/settingsStore'
-import { AppIcons } from '@/theme/icons'
-import { LeaveDialog } from '@/screens/editor/LeaveDialog'
-import { draftFrom, isDirty, patchFrom, sameRules, type Draft } from '@/screens/settings/draft'
-import { ImageSettings } from '@/screens/settings/ImageSettings'
-import { NewContent } from '@/screens/settings/NewContent'
-import { PublishingRules } from '@/screens/settings/PublishingRules'
-import { SettingsHeader } from '@/screens/settings/SettingsHeader'
-import { SettingsRail } from '@/screens/settings/SettingsRail'
 
-/** Local edits plus the stored settings they were made against. */
-type Edits = { base: StoredSettings; draft: Draft }
+const fieldStyle = 'bg-white'
+type Feedback = { type: 'error' | 'status'; message: string }
 
-/**
- * A-15, narrow scope (2026-09-15): only the settings that still drive
- * behaviour — required to publish, default category, image house style —
- * with the image model shown read-only. Accounts, the assistant and the
- * budget alert stay removed and are never written from here.
- *
- * Nothing is applied until Save, so a half-edited rule list never gates
- * anyone's submit in the meantime.
- */
+function Panel({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
+  return <section aria-labelledby={id} className="rounded-2xl border border-border-default bg-white p-5 sm:p-6">
+    <h2 id={id} className="text-lg font-bold tracking-tight text-text-primary">{title}</h2>
+    <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-text-secondary">{description}</p>
+    <div className="mt-5">{children}</div>
+  </section>
+}
+function Message({ id, feedback }: { id?: string; feedback: Feedback | null }) {
+  if (!feedback) return null
+  return <p id={id} role={feedback.type === 'error' ? 'alert' : 'status'} className={'my-2 text-sm font-medium ' + (feedback.type === 'error' ? 'text-error-red' : 'text-text-primary')}>{feedback.message}</p>
+}
+
+function DemoPassword({ onClose, onComplete }: { onClose: () => void; onComplete: () => void }) {
+  const newPassword = useRef<HTMLInputElement>(null)
+  const confirmation = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<Feedback | null>(null)
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (getRole() !== 'admin') return onClose()
+    const result = demoPasswordError(newPassword.current?.value ?? '', confirmation.current?.value ?? '')
+    if (result) {
+      setError({ type: 'error', message: result })
+      if (result === 'The passwords don’t match.') confirmation.current?.focus()
+      else newPassword.current?.focus()
+      return
+    }
+    e.currentTarget.reset()
+    onComplete()
+  }
+  return <Dialog aria-labelledby="password-title" aria-describedby="password-help" onDismiss={onClose}
+    className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border-default bg-white p-6 shadow-raised backdrop:bg-slate-950/40">
+    <h2 id="password-title" className="text-xl font-bold text-text-primary">Change password</h2>
+    <p id="password-help" className="mt-2 text-sm leading-relaxed text-text-secondary">Demo only. Use a sample password you don’t use anywhere else. Nothing is saved and sign-in won’t change.</p>
+    <form autoComplete="off" className="mt-5 grid gap-4" onSubmit={submit} noValidate>
+      <div>
+        <label htmlFor="demo-new-password" className="mb-1.5 block text-sm font-semibold text-text-primary">New password</label>
+        <Input id="demo-new-password" type="password" autoComplete="new-password" aria-describedby="demo-password-requirements" maxLength={128} ref={newPassword} className={fieldStyle} />
+        <p id="demo-password-requirements" className="mt-1.5 text-xs text-text-secondary">Use at least 12 characters.</p>
+      </div>
+      <div>
+        <label htmlFor="demo-confirm-password" className="mb-1.5 block text-sm font-semibold text-text-primary">Confirm password</label>
+        <Input id="demo-confirm-password" type="password" autoComplete="new-password" maxLength={128} ref={confirmation} className={fieldStyle} />
+      </div>
+      <Message feedback={error} />
+      <div className="flex flex-wrap justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit">Test change</Button></div>
+    </form>
+  </Dialog>
+}
+
 export function Settings() {
   const role = useRole()
-  const settings = useSettings()
-  const items = useContentItems()
-  const [edits, setEdits] = useState<Edits | null>(null)
-  const [banner, setBanner] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-
-  const dirty = edits !== null && isDirty(edits.draft, settings)
-  /**
-   * Derived, not synced by an effect. Dirty edits always win. Clean edits
-   * (e.g. whitespace-only, which is not a change) are kept only while the
-   * store is what they were made against — so typing a space is not undone,
-   * but a store change made while they are clean replaces them.
-   */
-  const draft = edits && (dirty || edits.base === settings) ? edits.draft : draftFrom(settings)
-  const isAdmin = role === 'admin'
-
-  /** The blocker, Cmd+S and the leave dialog read refs: they act at event
-   * time, after this screen's own Save may already have committed. The store
-   * is read directly for the same reason. */
-  const editsRef = useRef(edits)
-  useEffect(() => {
-    editsRef.current = edits
-  }, [edits])
-  // Only an admin has anything to lose: switching "Viewing as" to editor hides
-  // the form, so its edits must not hold navigation hostage.
-  const dirtyNow = () =>
-    getRole() === 'admin' && editsRef.current !== null && isDirty(editsRef.current.draft, getSettings())
-
-  const blocker = useBlocker(dirtyNow)
-  const savedTimer = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(savedTimer.current), [])
-
-  /** Reload and tab close, which the router never sees. */
-  useEffect(() => {
-    if (!dirty || !isAdmin) return
-    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', onBeforeUnload)
-    return () => window.removeEventListener('beforeunload', onBeforeUnload)
-  }, [dirty, isAdmin])
-
-  const update = (patch: Partial<Draft>) => setEdits({ base: settings, draft: { ...draft, ...patch } })
-
-  /** Only the three keys; `updateSettings` still refuses a non-admin, and
-   * that refusal is shown rather than swallowed. */
-  const save = (): boolean => {
-    const current = editsRef.current
-    if (!current) return true
-    try {
-      updateSettings(role, patchFrom(current.draft))
-    } catch (e) {
-      if (e instanceof NotPermittedError) {
-        setBanner(`Not saved — ${e.message}.`)
-        return false
-      }
-      throw e
-    }
-    editsRef.current = null
-    setEdits(null)
-    setBanner(null)
-    setSaved(true)
-    // One timer at a time, so a second save gets its full two seconds.
-    window.clearTimeout(savedTimer.current)
-    savedTimer.current = window.setTimeout(() => setSaved(false), 2000)
-    return true
+  const { displayName, allergens } = useAdminPreferences()
+  const [nameEdit, setNameEdit] = useState<string | null>(null)
+  const [allergen, setAllergen] = useState('')
+  const [nameFeedback, setNameFeedback] = useState<Feedback | null>(null)
+  const [allergenFeedback, setAllergenFeedback] = useState<Feedback | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
+  const [passwordFeedback, setPasswordFeedback] = useState<Feedback | null>(null)
+  const allergenInput = useRef<HTMLInputElement>(null)
+  function saveName(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const result = saveAdminDisplayName(role, nameEdit ?? displayName)
+    if (result.ok) setNameEdit(null)
+    setNameFeedback(result.ok ? { type: 'status', message: 'Name saved in this browser.' } : { type: 'error', message: result.message })
   }
-
-  const discard = () => {
-    editsRef.current = null
-    setEdits(null)
-    setBanner(null)
+  function addAllergen(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const result = addAdminAllergen(role, allergen)
+    if (result.ok) setAllergen('')
+    setAllergenFeedback(result.ok ? { type: 'status', message: 'Allergen added.' } : { type: 'error', message: result.message })
+    allergenInput.current?.focus()
   }
-
-  const saveRef = useRef(save)
-  useEffect(() => {
-    saveRef.current = save
-  })
-  /** Cmd/Ctrl+S. Kept off the browser's "Save page" on this screen even when
-   * there is nothing to save. */
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's') return
-      e.preventDefault()
-      const current = editsRef.current
-      if (current && isDirty(current.draft, getSettings())) saveRef.current()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-
-  const toggleRule = (key: string) => {
-    const on = draft.requiredForPublish.includes(key)
-    update({ requiredForPublish: on ? draft.requiredForPublish.filter((k) => k !== key) : [...draft.requiredForPublish, key] })
+  function removeAllergen(name: string) {
+    const result = removeAdminAllergen(role, name)
+    setAllergenFeedback(result.ok ? { type: 'status', message: name + ' removed.' } : { type: 'error', message: result.message })
+    if (result.ok) allergenInput.current?.focus()
   }
-
-  return (
-    <div>
-      <SettingsHeader canEdit={isAdmin} dirty={dirty} savedJustNow={saved} onDiscard={discard} onSave={save} />
-
-      {blocker.state === 'blocked' && (
-        <LeaveDialog
-          noun="settings"
-          title="Save changes to settings?"
-          description="Your changes to settings aren’t saved yet."
-          onStay={() => blocker.reset?.()}
-          onDiscard={() => {
-            discard()
-            blocker.proceed?.()
-          }}
-          onSaveAndLeave={() => {
-            if (save()) blocker.proceed?.()
-            else blocker.reset?.()
-          }}
-        />
-      )}
-
-      {banner && (
-        <Notice tone="error"
-
-          className="mt-4 flex max-w-[960px] items-start gap-2 rounded-xl border border-border-strong bg-surface-card px-4 py-3 text-[13px] font-semibold text-text-primary"
-        >
-          <HugeiconsIcon icon={AppIcons.alert} size={16} strokeWidth={1.8} aria-hidden className="mt-px shrink-0" />
-          <p className="min-w-0 flex-1">{banner}</p>
-          <Button variant="plain"
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => setBanner(null)}
-            className="shrink-0 rounded-md p-0.5 text-text-secondary outline-none hover:bg-background-warm focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            <HugeiconsIcon icon={AppIcons.close} size={14} strokeWidth={1.8} aria-hidden />
-          </Button>
-        </Notice>
-      )}
-
-      {isAdmin ? (
-        <div className="mt-6 grid gap-6 xl:grid-cols-[180px_minmax(0,760px)]">
-          <SettingsRail rulesChanged={!sameRules(draft.requiredForPublish, settings.requiredForPublish)} />
-          <div className="flex min-w-0 max-w-[760px] flex-col gap-4">
-            <PublishingRules
-              required={draft.requiredForPublish}
-              stored={settings.requiredForPublish}
-              items={items}
-              onToggle={toggleRule}
-              onRemove={(key) => update({ requiredForPublish: draft.requiredForPublish.filter((k) => k !== key) })}
-            />
-            <NewContent category={draft.defaultCategory} onChange={(defaultCategory) => update({ defaultCategory })} />
-            <ImageSettings
-              houseStyle={draft.imageHouseStyle}
-              imageModel={settings.imageModel}
-              onChange={(imageHouseStyle) => update({ imageHouseStyle })}
-            />
-          </div>
-        </div>
-      ) : (
-        <EmptyState kind="permission" icon="lock" title="Settings are admin-only" description="Ask an admin to change publishing rules, the default category or the image house style." className="mt-6 max-w-[760px]" />
-      )}
-    </div>
-  )
+  return <div className="mx-auto max-w-[880px]">
+    <header className="mb-6"><h1 className="text-3xl font-bold tracking-tight text-text-primary">Settings</h1>
+      <p className="mt-2 text-sm text-text-secondary">Manage your profile and custom allergens.</p></header>
+    {role !== 'admin' ? <EmptyState kind="permission" icon="lock" title="Settings are admin-only" description="An admin can manage their profile and the workspace’s custom allergens." /> :
+      <div className="grid gap-4">
+        <Panel id="profile-heading" title="Your profile" description="Set the name shown in your admin account menu. Changes are saved in this browser.">
+          <form onSubmit={saveName} noValidate>
+            <label htmlFor="admin-display-name" className="mb-1.5 block text-sm font-semibold text-text-primary">Display name</label>
+            <div className="flex flex-col items-start gap-2 sm:flex-row">
+              <Input id="admin-display-name" className={fieldStyle + ' max-w-md'} autoComplete="name" maxLength={60}
+                aria-invalid={nameFeedback?.type === 'error' || undefined} aria-describedby={nameFeedback ? 'name-feedback' : undefined}
+                value={nameEdit ?? displayName} onChange={(e) => { setNameEdit(e.target.value); setNameFeedback(null) }} />
+              <Button type="submit" className="min-h-11" disabled={nameEdit === null || nameEdit.trim() === displayName}>Save name</Button>
+            </div>
+            <Message id="name-feedback" feedback={nameFeedback} />
+          </form>
+        </Panel>
+        <Panel id="password-heading" title="Password" description="This demo isn’t connected to a sign-in provider. You can try the password change flow without changing your login.">
+          <Button variant="secondary" className="min-h-11" onClick={() => { setPasswordFeedback(null); setShowPassword(true) }}>Change password</Button>
+          <Message feedback={passwordFeedback} />
+          {showPassword && <DemoPassword onClose={() => setShowPassword(false)} onComplete={() => {
+            setShowPassword(false)
+            setPasswordFeedback({ type: 'status', message: 'Demo check passed. No password was changed or saved.' })
+          }} />}
+        </Panel>
+        <Panel id="allergen-heading" title="Custom allergens" description="Keep a local list of additional allergens for this demo. This list doesn’t change published recipes or food labels.">
+          <form onSubmit={addAllergen} noValidate>
+            <label htmlFor="custom-allergen" className="mb-1.5 block text-sm font-semibold text-text-primary">Allergen name</label>
+            <div className="flex flex-col items-start gap-2 sm:flex-row">
+              <Input id="custom-allergen" ref={allergenInput} className={fieldStyle + ' max-w-md'} placeholder="e.g., Lupin" maxLength={48} value={allergen}
+                aria-invalid={allergenFeedback?.type === 'error' || undefined} aria-describedby={allergenFeedback ? 'allergen-feedback' : undefined}
+                onChange={(e) => { setAllergen(e.target.value); setAllergenFeedback(null) }} />
+              <Button type="submit" className="min-h-11">Add allergen</Button>
+            </div>
+            <Message id="allergen-feedback" feedback={allergenFeedback} />
+          </form>
+          {allergens.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-border-default px-4 py-4 text-sm text-text-secondary">No custom allergens yet.</p> : (
+            <ul aria-label="Custom allergen list" className="mt-5 divide-y divide-border-default rounded-xl border border-border-default">
+              {allergens.map((name) => <li key={name} className="flex items-center justify-between gap-3 px-4 py-2">
+                <span className="min-w-0 break-words text-sm font-medium text-text-primary">{name}</span>
+                <Button variant="ghost" aria-label={'Remove ' + name} onClick={() => removeAllergen(name)}>Remove</Button>
+              </li>)}
+            </ul>
+          )}
+        </Panel>
+      </div>}
+  </div>
 }

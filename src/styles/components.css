@@ -41,14 +41,14 @@
 }
 :where(.sw-root,.studio-catalogue,.studio-presets,.content-catalogue,[data-ui-skin=studio]) {
   --ui-action: var(--color-studio-ink);
-  --ui-action-hover: var(--color-studio-muted);
-  --ui-focus: var(--color-studio-blue);
+  --ui-action-hover: var(--color-primary-hover);
+  --ui-focus: var(--color-focus);
   --ui-ink: var(--color-studio-ink);
   --ui-muted: var(--color-studio-muted);
   --ui-surface: var(--color-studio-surface);
   --ui-subtle: var(--color-studio-canvas);
   --ui-border: var(--color-studio-border);
-  --ui-control-border: var(--color-studio-muted);
+  --ui-control-border: var(--color-studio-control-border);
   --ui-selected: var(--color-studio-blue);
 }
 @layer base {

@@ -167,10 +167,10 @@ const KIND_OF = (contentId: string): 'recipe' | 'hack' | null =>
   contentId.startsWith('content_recipe_') ? 'recipe' : contentId.startsWith('content_hack_') ? 'hack' : null
 
 /** For recipes and fast hacks: how many people opened one, and how many of those saved one. */
-export function contentReach(p: Population, range: Range): ContentReach[] {
+export function contentReach(p: Population, range: Range, allowed?: ReadonlySet<string>): ContentReach[] {
   const acc = { recipe: { views: 0, saves: 0, viewers: new Set<string>(), savers: new Set<string>() }, hack: { views: 0, saves: 0, viewers: new Set<string>(), savers: new Set<string>() } }
   for (const e of p.events) {
-    if (!e.contentId || !withinWindow(e.at, range, 0)) continue
+    if (!e.contentId || !withinWindow(e.at, range, 0) || (allowed && !allowed.has(e.contentId))) continue
     const kind = KIND_OF(e.contentId)
     if (!kind) continue
     if (e.kind === 'view') { acc[kind].views++; acc[kind].viewers.add(e.userId) }
@@ -186,11 +186,11 @@ export function contentReach(p: Population, range: Range): ContentReach[] {
 export type SourceContentRow = { label: string; visits: number; opened: number; saved: number; openedPct: number | null; savedPct: number | null }
 
 /** For each traffic source: of its visits, how many opened a dish, and of those how many saved one. */
-export function contentBySource(p: Population, range: Range): SourceContentRow[] {
+export function contentBySource(p: Population, range: Range, allowed?: ReadonlySet<string>): SourceContentRow[] {
   const opened = new Set<string>()
   const saved = new Set<string>()
   for (const e of p.events) {
-    if (!withinWindow(e.at, range, 0) || !e.contentId || !KIND_OF(e.contentId)) continue
+    if (!withinWindow(e.at, range, 0) || !e.contentId || !KIND_OF(e.contentId) || (allowed && !allowed.has(e.contentId))) continue
     if (e.kind === 'view') opened.add(e.sessionId)
     if (e.kind === 'save') saved.add(e.sessionId)
   }

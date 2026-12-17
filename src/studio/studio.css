@@ -1,0 +1,193 @@
+/* ForkStudio styles, imported from jhonnydav/forkthis-studio. Page-level rules
+ * are scoped to .forkthis-studio so they do not restyle the rest of the admin. */
+.forkthis-studio {
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-weight: 400;
+  letter-spacing: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.checkerboard-bg {
+  background-image:
+    linear-gradient(45deg, var(--color-border-default) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--color-border-default) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--color-border-default) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--color-border-default) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+  background-color: var(--color-background-warm);
+}
+
+.studio-canvas-bg {
+  background: var(--color-surface-white);
+}
+
+.studio-lightbox-shadow {
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-primary) 4%, transparent),
+    0 14px 36px -10px color-mix(in srgb, var(--color-primary) 9%, transparent);
+}
+
+.studio-composer-shadow {
+  box-shadow:
+    0 4px 14px -2px color-mix(in srgb, var(--color-primary) 5%, transparent),
+    0 20px 44px -12px color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+@keyframes studioShimmer {
+  0% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0.5;
+  }
+}
+
+.animate-studio-shimmer {
+  animation: studioShimmer 2s ease-in-out infinite;
+}
+
+@keyframes ig-morph {
+  0% {
+    -webkit-mask-size: 52% 46%, 40% 40%;
+    mask-size: 52% 46%, 40% 40%;
+    -webkit-mask-position: 16% 20%, 30% 32%;
+    mask-position: 16% 20%, 30% 32%;
+  }
+  25% {
+    -webkit-mask-size: 46% 58%, 44% 38%;
+    mask-size: 46% 58%, 44% 38%;
+    -webkit-mask-position: 84% 16%, 66% 30%;
+    mask-position: 84% 16%, 66% 30%;
+  }
+  50% {
+    -webkit-mask-size: 60% 44%, 38% 46%;
+    mask-size: 60% 44%, 38% 46%;
+    -webkit-mask-position: 82% 84%, 62% 68%;
+    mask-position: 82% 84%, 62% 68%;
+  }
+  75% {
+    -webkit-mask-size: 48% 54%, 46% 40%;
+    mask-size: 48% 54%, 46% 40%;
+    -webkit-mask-position: 14% 82%, 34% 66%;
+    mask-position: 14% 82%, 34% 66%;
+  }
+  100% {
+    -webkit-mask-size: 52% 46%, 40% 40%;
+    mask-size: 52% 46%, 40% 40%;
+    -webkit-mask-position: 16% 20%, 30% 32%;
+    mask-position: 16% 20%, 30% 32%;
+  }
+}
+
+@keyframes ig-breathe {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes ig-shine {
+  0%, 18% {
+    background-position: 100% 0;
+  }
+  82%, 100% {
+    background-position: 0% 0;
+  }
+}
+
+.igWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 380px;
+}
+
+.igCanvas {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  border-radius: 24px;
+  background: var(--color-background-warm);
+  border: 1px solid var(--color-border-default);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 14px;
+}
+
+.igDots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--color-primary) 16%, transparent) 1px, transparent 1px);
+  background-size: 14px 14px;
+  -webkit-mask-image:
+    radial-gradient(ellipse at center, #000 0%, transparent 72%),
+    radial-gradient(ellipse at center, #000 0%, transparent 72%);
+  mask-image:
+    radial-gradient(ellipse at center, #000 0%, transparent 72%),
+    radial-gradient(ellipse at center, #000 0%, transparent 72%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: ig-morph 6s ease-in-out infinite;
+}
+
+.igGlow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 55%),
+    radial-gradient(circle at 75% 70%, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 55%);
+  animation: ig-breathe 3s ease-in-out infinite;
+}
+
+.igRes {
+  position: relative;
+  z-index: 1;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--color-border-default);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.igMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.igLabel {
+  font-size: 12px;
+  font-weight: 700;
+  background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-accent-ink) 50%, var(--color-primary) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ig-shine 2.4s linear infinite;
+}
+
+.igPrompt {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

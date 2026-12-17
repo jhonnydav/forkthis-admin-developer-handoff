@@ -24,7 +24,7 @@ import { ChartFrame, fmtCount, fmtPct, shortDate } from '@/components/chart/prim
 /**
  * Tracking — the part of the web app people come back for.
  *
- * The web app's "Track This!" area lets people log meals, water, weight,
+ * The web app's "LogThis!" area lets people log meals, water, weight,
  * activity and medication, and write their own recipes. None of that existed
  * when the console was first built, so none of it was measured; this page is
  * where it is. Same sample-data rules as the rest of the console.

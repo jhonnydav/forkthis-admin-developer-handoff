@@ -1,185 +1,114 @@
 import { act } from 'react'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { MemoryRouter } from 'react-router-dom'
 import { Settings } from '@/screens/Settings'
-import { resetContentStoreForTests } from '@/state/contentStore'
-import { DEFAULT_SETTINGS, getSettings, resetSettingsForTests } from '@/state/settingsStore'
+import { AccountMenu } from '@/layout/TopBar'
+import { ADMIN_PREFERENCES_KEY, addAdminAllergen, saveAdminDisplayName } from '@/state/adminPreferences'
+import { getSettings, resetSettingsForTests } from '@/state/settingsStore'
 import { setRole } from '@/state/session'
 
-/** `useBlocker` needs a data router, so this renders through one. */
-function renderSettings() {
-  const router = createMemoryRouter(
-    [
-      { path: '/settings', element: <Settings /> },
-      { path: '/', element: <p>Home</p> },
-    ],
-    { initialEntries: ['/settings'] },
-  )
-  render(<RouterProvider router={router} />)
-  return router
-}
-
-const saveButton = () => screen.getByRole('button', { name: 'Save' })
-const protein = () => screen.getByRole('checkbox', { name: 'Protein' })
-
 beforeEach(() => {
-  resetContentStoreForTests()
+  localStorage.removeItem(ADMIN_PREFERENCES_KEY)
+  window.dispatchEvent(new StorageEvent('storage', { key: ADMIN_PREFERENCES_KEY }))
   resetSettingsForTests()
   setRole('admin')
 })
+afterEach(() => vi.restoreAllMocks())
 
-describe('Settings', () => {
-  it('shows an admin the three sections, saved and with nothing to save', () => {
-    renderSettings()
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
-    for (const name of ['Publishing rules', 'New content', 'Images']) {
+describe('Focused Admin Settings', () => {
+  it('shows only the three requested sections, and denies non-admin access', () => {
+    render(<Settings />)
+    for (const name of ['Your profile', 'Password', 'Custom allergens']) {
       expect(screen.getByRole('region', { name })).toBeInTheDocument()
     }
-    expect(screen.getByText('Saved')).toBeInTheDocument()
-    expect(saveButton()).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled()
-    expect(screen.getByText('Not set up yet')).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Always required for Fast hack' })).getByText('Pro tip')).toBeInTheDocument()
-  })
-
-  it('shows an editor that settings are admin-only, with no form', () => {
-    setRole('editor')
-    renderSettings()
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+    expect(screen.queryByText('Publishing rules')).not.toBeInTheDocument()
+    act(() => setRole('editor'))
     expect(screen.getByText('Settings are admin-only')).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(saveAdminDisplayName('admin', 'Invalid permission').ok).toBe(false)
   })
 
-  it('toggling a rule marks unsaved changes and shows its impact; Discard restores it', async () => {
-    renderSettings()
-    expect(screen.queryByRole('status')).toBeNull()
-    await userEvent.click(protein())
-    expect(protein()).toBeChecked()
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(/affected|would be|fewer/)
-
-    await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
-    expect(protein()).not.toBeChecked()
-    expect(screen.queryByText('Unsaved changes')).toBeNull()
-    expect(screen.queryByRole('status')).toBeNull()
-    expect(getSettings().requiredForPublish).toEqual(DEFAULT_SETTINGS.requiredForPublish)
+  it('validates and saves the display name; the header updates, and existing settings are untouched', async () => {
+    const user = userEvent.setup()
+    const oldSettings = getSettings()
+    render(<MemoryRouter><AccountMenu /><Settings /></MemoryRouter>)
+    const field = screen.getByRole('textbox', { name: 'Display name' })
+    await user.clear(field)
+    await user.type(field, '!')
+    await user.click(screen.getByRole('button', { name: 'Save name' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('2–60 characters')
+    await user.clear(field)
+    await user.type(field, '  Selam  Tesfaye  ')
+    await user.click(screen.getByRole('button', { name: 'Save name' }))
+    expect(field).toHaveValue('Selam Tesfaye')
+    expect(screen.getByText('Selam Tesfaye')).toBeInTheDocument()
+    expect(screen.getByText('Name saved in this browser.')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(ADMIN_PREFERENCES_KEY) ?? '')).toEqual({ displayName: 'Selam Tesfaye', allergens: [] })
+    expect(getSettings()).toBe(oldSettings)
   })
 
-  it('Save stores the rules in canonical order and says so', async () => {
-    renderSettings()
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Category' }))
-    await userEvent.click(protein())
-    await userEvent.click(saveButton())
-    expect(getSettings().requiredForPublish).toEqual(['title', 'description', 'image', 'calories', 'protein', 'category'])
-    expect(screen.getByText('Saved just now')).toBeInTheDocument()
-    expect(saveButton()).toBeDisabled()
+  it('checks missing and case-folded duplicate allergens, then adds and removes a persisted name', async () => {
+    const user = userEvent.setup()
+    render(<Settings />)
+    const field = screen.getByRole('textbox', { name: 'Allergen name' })
+    const add = screen.getByRole('button', { name: 'Add allergen' })
+    await user.click(add)
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an allergen name.')
+    await user.type(field, '  Lupin  ')
+    await user.click(add)
+    const list = screen.getByRole('list', { name: 'Custom allergen list' })
+    expect(within(list).getByText('Lupin')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(ADMIN_PREFERENCES_KEY) ?? '').allergens).toEqual(['Lupin'])
+    await user.type(field, 'LUPIN')
+    await user.click(add)
+    expect(screen.getByRole('alert')).toHaveTextContent('already on the list')
+    await user.click(within(list).getByRole('button', { name: 'Remove Lupin' }))
+    expect(screen.getByText('No custom allergens yet.')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(ADMIN_PREFERENCES_KEY) ?? '').allergens).toEqual([])
   })
 
-  it('saves the default category, touching only the edited keys', async () => {
-    renderSettings()
-    const radio = screen.getByRole('radio', { name: 'Breakfast' })
-    await userEvent.click(radio)
-    expect(radio).toHaveAttribute('aria-checked', 'true')
-    await userEvent.click(saveButton())
-    const { defaultCategory, ...rest } = getSettings()
-    const { defaultCategory: _before, ...restBefore } = DEFAULT_SETTINGS
-    expect(defaultCategory).toBe('breakfast')
-    expect(rest).toEqual(restBefore)
+  it('reacts to another tab writing settings while ignoring invalid saved values', () => {
+    render(<Settings />)
+    act(() => {
+      localStorage.setItem(ADMIN_PREFERENCES_KEY, JSON.stringify({ displayName: 'Alex Rivera', allergens: ['Lupin', 'lupin', 16, '', '<fake>'] }))
+      window.dispatchEvent(new StorageEvent('storage', { key: ADMIN_PREFERENCES_KEY }))
+    })
+    expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Alex Rivera')
+    expect(within(screen.getByRole('list', { name: 'Custom allergen list' })).getAllByRole('listitem')).toHaveLength(1)
   })
 
-  it('a whitespace-only house style change is not a change; Save trims', async () => {
-    renderSettings()
-    const box = screen.getByRole('textbox', { name: 'Image house style' })
-    await userEvent.type(box, '   ')
-    expect(box).toHaveValue(`${DEFAULT_SETTINGS.imageHouseStyle}   `)
-    expect(screen.queryByText('Unsaved changes')).toBeNull()
-    expect(saveButton()).toBeDisabled()
-
-    await userEvent.clear(box)
-    await userEvent.type(box, '  Close up, daylight.  ')
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
-    await userEvent.click(saveButton())
-    expect(getSettings().imageHouseStyle).toBe('Close up, daylight.')
+  it('does not claim a save or show unsaved entries when browser storage fails', () => {
+    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Blocked') })
+    expect(addAdminAllergen('admin', 'Lupin')).toEqual({ ok: false, message: 'This browser couldn’t save the change. Check that local storage is available, then try again.' })
+    blocked.mockRestore()
+    render(<Settings />)
+    expect(screen.getByText('No custom allergens yet.')).toBeInTheDocument()
   })
 
-  it('lists an unknown stored rule; Remove then Save drops it', async () => {
-    resetSettingsForTests({ ...DEFAULT_SETTINGS, requiredForPublish: ['title', 'bogus_field'] })
-    renderSettings()
-    expect(screen.getByText('bogus_field')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Remove bogus_field' }))
-    expect(screen.queryByText('bogus_field')).toBeNull()
-    await userEvent.click(saveButton())
-    expect(getSettings().requiredForPublish).toEqual(['title'])
-  })
-
-  it('keeps an unknown stored rule through an unrelated save', async () => {
-    resetSettingsForTests({ ...DEFAULT_SETTINGS, requiredForPublish: ['bogus_field', 'title'] })
-    renderSettings()
-    await userEvent.click(protein())
-    await userEvent.click(saveButton())
-    expect(getSettings().requiredForPublish).toEqual(['title', 'protein', 'bogus_field'])
-  })
-
-  it('leaving while dirty asks first: Stay stays, Discard proceeds', async () => {
-    const router = renderSettings()
-    await userEvent.click(protein())
-
-    await act(() => router.navigate('/'))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Save changes to settings?' })
-    expect(within(dialog).getByRole('button', { name: 'Stay here' })).toHaveFocus()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Stay here' }))
-    expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(router.state.location.pathname).toBe('/settings')
-    expect(protein()).toBeChecked()
-
-    await act(() => router.navigate('/'))
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard changes' }))
-    expect(router.state.location.pathname).toBe('/')
-    expect(getSettings().requiredForPublish).toEqual(DEFAULT_SETTINGS.requiredForPublish)
-  })
-
-  it('leaving after Save does not ask', async () => {
-    const router = renderSettings()
-    await userEvent.click(protein())
-    await userEvent.click(saveButton())
-    await act(() => router.navigate('/'))
-    expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(router.state.location.pathname).toBe('/')
-  })
-
-  it('does not hold navigation once the role switches to editor', async () => {
-    const router = renderSettings()
-    await userEvent.click(protein())
-    // The form is gone for an editor, so nothing on screen could be saved.
-    act(() => setRole('editor'))
-    await act(() => router.navigate('/'))
-    expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(router.state.location.pathname).toBe('/')
-  })
-
-  it('Cmd/Ctrl+S saves', async () => {
-    renderSettings()
-    await userEvent.click(protein())
-    await userEvent.keyboard('{Meta>}s{/Meta}')
-    expect(getSettings().requiredForPublish).toContain('protein')
-    expect(screen.getByText('Saved just now')).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Fat' }))
-    await userEvent.keyboard('{Control>}s{/Control}')
-    expect(getSettings().requiredForPublish).toContain('fat')
-  })
-
-  it('a refusal from the store shows in the banner and keeps the edit', async () => {
-    renderSettings()
-    await userEvent.click(protein())
-    // The role changes under an open, dirty page (sidebar "Viewing as").
-    act(() => setRole('editor'))
-    await userEvent.keyboard('{Control>}s{/Control}')
-    expect(screen.getByRole('alert')).toHaveTextContent('Only an admin can change settings')
-    expect(getSettings().requiredForPublish).not.toContain('protein')
+  it('validates a demo password interaction without storing or sending either field', async () => {
+    const user = userEvent.setup()
+    const writes = vi.spyOn(Storage.prototype, 'setItem')
+    render(<Settings />)
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+    const dialog = screen.getByRole('dialog', { name: 'Change password' })
+    const form = within(dialog)
+    expect(form.getByText(/Demo only/)).toBeInTheDocument()
+    const submit = form.getByRole('button', { name: 'Test change' })
+    await user.click(submit)
+    expect(form.getByRole('alert')).toHaveTextContent('at least 12 characters')
+    fireEvent.change(form.getByLabelText('New password'), { target: { value: 'Sample-password-123' } })
+    fireEvent.change(form.getByLabelText('Confirm password'), { target: { value: 'Wrong-password-123' } })
+    await user.click(submit)
+    expect(form.getByRole('alert')).toHaveTextContent('don’t match')
+    fireEvent.change(form.getByLabelText('Confirm password'), { target: { value: 'Sample-password-123' } })
+    await user.click(submit)
+    expect(screen.getByText('Demo check passed. No password was changed or saved.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(writes).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(screen.getByLabelText('New password')).toHaveValue('')
+    expect(screen.getByLabelText('Confirm password')).toHaveValue('')
   })
 })

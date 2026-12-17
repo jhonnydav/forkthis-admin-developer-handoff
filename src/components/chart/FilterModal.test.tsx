@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { FilterBar } from '@/components/chart/FilterBar'
-import { getFilters, resetFiltersForTests } from '@/state/filtersStore'
+import { getFilters, resetFiltersForTests, toSearchParams } from '@/state/filtersStore'
 
 beforeEach(() => resetFiltersForTests())
 
@@ -19,12 +19,16 @@ describe('Filters modal', () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
     const dialog = screen.getByRole('dialog', { name: 'Filters' })
+    expect(within(dialog).getByRole('combobox', { name: 'Entry point' })).toBeInTheDocument()
 
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Platform' }), 'ios')
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Devices' }), 'ios')
     expect(getFilters().platform).toBeNull()
 
     await userEvent.click(within(dialog).getByRole('button', { name: /^Apply/ }))
     expect(getFilters().platform).toBe('ios')
+    expect(toSearchParams(getFilters()).get('platform')).toBe('ios')
+    expect(toSearchParams(getFilters()).has('devices')).toBe(false)
+    expect(screen.getByTitle('Clear devices filter')).toHaveTextContent('Devices')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

@@ -1,0 +1,156 @@
+{
+  "studio_settings": {
+    "lighting": "Commercial high-key food photography lighting (5500K), soft diffuse top key light, subtle fill light, zero harsh micro-shadows, soft grounded ambient occlusion contact shadow directly beneath container",
+    "background": "Pure clean #FFFFFF seamless studio white background, infinite white backdrop, absolute white border edges",
+    "shot_fidelity": "Hyper-realistic commercial food photography, crisp food textures, glistening natural juices, calibrated single-serving portions, high detail"
+  },
+  "camera_plates": {
+    "eye_level_0deg": {
+      "angle_name": "Eye-Level Side View (0°)",
+      "prompt_segment": "Shot directly from front eye-level angle (0-degree horizontal profile). Horizontal alignment showing elevation and side layering.",
+      "plate_ref_file": "plate_eye_level_0deg.png"
+    },
+    "overhead_90deg": {
+      "angle_name": "Overhead Bird's-Eye (90°)",
+      "prompt_segment": "Shot directly from overhead flat-lay perspective (strict 90-degree bird's-eye view). Flat horizontal framing looking directly down.",
+      "plate_ref_file": "plate_overhead_90deg.png"
+    }
+  },
+  "home_cook_plates": {
+    "ceramic_plate": "Standard matte white 10.5-inch rimmed ceramic coupe dinner plate",
+    "bowl_ceramic": "Wide shallow matte white stoneware ceramic macro and protein bowl",
+    "skillet_serve": "Rustic black cast iron mini skillet resting on a clean protective white surface"
+  },
+  "restaurants": {
+    "chipotle": {
+      "display_name": "Chipotle Style",
+      "cuisine_type": "Mexican & Bowls",
+      "packaging_type": "Unbranded raw pressed aluminum foil burrito bowl with rolled rim edge, unbleached brown compostable paper lid placed nearby",
+      "packaging_material": "Molded unbleached fiber & pressed aluminum rim",
+      "packaging_color_signature": "Natural tan fiber & silver foil",
+      "default_camera_angle": "overhead_90deg",
+      "negative_prompt": "logos, Chipotle branding, printed trademarks, text, stickers, branded bags",
+      "style_instructions": "Signature rough-mashed guacamole textures, visible cilantro flecks, roasted corn salsa bits, shredded cheese melt, fresh natural fast-casual assembly."
+    },
+    "chickfila": {
+      "display_name": "Chick-fil-A Style",
+      "cuisine_type": "Chicken",
+      "packaging_type": "Generic white unprinted wax-lined paper sandwich pouch bag, unbranded generic red-and-white checkered greaseproof liner inside a clean generic box",
+      "packaging_material": "Foil-insulated unprinted paper pouch & greaseproof liner",
+      "packaging_color_signature": "Crisp white paper & subtle red-white check",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "Chick-fil-A logo, CFA script, trademarks, cow mascots, branded sauce tubs",
+      "style_instructions": "Golden pressure-cooked peanut oil crisping, fine breading crumbles, buttery toasted brioche bun sheen, two uniform green dill pickle slices."
+    },
+    "popeyes": {
+      "display_name": "Popeyes Style",
+      "cuisine_type": "Chicken",
+      "packaging_type": "Unprinted plain bright orange wax paper wrap, generic kraft cardboard rectangular boat",
+      "packaging_material": "Textured kraft cardstock & plain orange wax wrap",
+      "packaging_color_signature": "Warm kraft brown & unprinted orange wax",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "Popeyes Louisiana Kitchen logo, branded signatures, printed packaging texts",
+      "style_instructions": "Extremely jagged, high-shattering flaky buttermilk batter crust, deep golden-brown fry color, thick spicy orange-hued mayo drizzle, brioche bun."
+    },
+    "jerseymikes": {
+      "display_name": "Jersey Mike's Style",
+      "cuisine_type": "Subs & Sandwiches",
+      "packaging_type": "Unbranded plain butcher paper wrapping sheet, partially unrolled, held with generic tape",
+      "packaging_material": "Unbranded matte white butcher paper",
+      "packaging_color_signature": "Clean matte white",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "Jersey Mike's lettering, JM logo, sub numbering stamps, branding",
+      "style_instructions": "Micro-thin ribbon sliced cold cuts stacked high, shredded iceberg lettuce drenched in red wine vinegar and olive oil, visible dried oregano dust."
+    },
+    "fast_food_wrap": {
+      "display_name": "Standard QSR Wrap",
+      "cuisine_type": "Subs & Sandwiches",
+      "packaging_type": "Neutral plain white greaseproof paper wrap folded halfway to expose cross-section",
+      "packaging_material": "Plain white greaseproof deli parchment",
+      "packaging_color_signature": "Matte white parchment",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "logos, franchise labels, promotional writing, graphic designs",
+      "style_instructions": "Tightly rolled steamed flour tortilla with diagonal slice showing cross-sectional architecture of sliced meats, cheeses, and sauces."
+    },
+    "tacobell": {
+      "display_name": "Taco Bell Style",
+      "cuisine_type": "Mexican & Bowls",
+      "packaging_type": "Generic plain white wax paper fold wrap, neutral unprinted cardboard taco cradle",
+      "packaging_material": "Plain wax paper & unbleached cardboard cradle",
+      "packaging_color_signature": "White wax & natural kraft",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "Taco Bell bell logo, purple patterns, printed wrappers, branded packets",
+      "style_instructions": "Crisp yellow corn shell or soft grilled flour wrap, seasoned beef aggregate texture, fine shreds of cheddar cheese, cool diced tomatoes, shredded lettuce."
+    },
+    "pandaexpress": {
+      "display_name": "Panda Express Style",
+      "cuisine_type": "Asian",
+      "packaging_type": "Plain white unprinted wire-handled paper takeout folding pail (Chinese takeout box) and generic deep red melamine platter",
+      "packaging_material": "Folded white paperboard takeout pail",
+      "packaging_color_signature": "Pure white paperboard",
+      "default_camera_angle": "overhead_90deg",
+      "negative_prompt": "Panda logo, Panda Express branding, panda bear silhouettes, red print",
+      "style_instructions": "High-gloss wok glaze, deep caramelized citrus sauces, chili pepper flakes, wok-charred edges on chow mein and proteins."
+    },
+    "jimmyjohns": {
+      "display_name": "Jimmy John's Style",
+      "cuisine_type": "Subs & Sandwiches",
+      "packaging_type": "Unbranded matte white butcher paper wrapping cylinder sliced squarely in half",
+      "packaging_material": "Matte white butcher wrap paper",
+      "packaging_color_signature": "Neutral white",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "Jimmy John's typography, JJ logo, black-and-white trademark graphics",
+      "style_instructions": "Crisp white baguette bread with crust blister crackle, dense tight roll cross-section, abundant thin cucumber slices, shaved meats, clean paper-wrapped sub presentation."
+    },
+    "arbys": {
+      "display_name": "Arby's Style",
+      "cuisine_type": "Burgers",
+      "packaging_type": "Unbranded metallic silver foil pouch wrap with unprinted matte white cardboard serving collar",
+      "packaging_material": "Metallic silver foil wrap & white cardstock collar",
+      "packaging_color_signature": "Silver foil & matte white",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "Arby's hat logo, Arby's branding, red text graphics, branded wrappers",
+      "style_instructions": "Ultra-thin shaved, multi-layered warm roast beef ribbon sheets, glistening cheddar sauce cascading downward, toasted onion or sesame seed bun."
+    },
+    "mcdonalds": {
+      "display_name": "McDonald's Style",
+      "cuisine_type": "Burgers",
+      "packaging_type": "Open unbranded rigid plain kraft cardboard burger clamshell container",
+      "packaging_material": "Rigid unbleached kraft cardstock",
+      "packaging_color_signature": "Natural warm kraft brown",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "McDonald's arches, logos, printed trademarks, text, stickers, branded wrappers",
+      "style_instructions": "Individual sesame seed clarity, clean melted cheese corners, crisp lettuce lift, soft grounded studio shadow."
+    },
+    "innout": {
+      "display_name": "In-N-Out Style",
+      "cuisine_type": "Burgers",
+      "packaging_type": "Classic unbranded open-face white wax paper fold sleeve resting inside a plain white cardboard boat",
+      "packaging_material": "Greaseproof white wax paper & plain cardstock boat",
+      "packaging_color_signature": "Crisp white",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "In-N-Out palm trees, crossed palm logo, red text, branded paper",
+      "style_instructions": "Toasted sponge-dough bun cross-section, crisp hand-leafed iceberg lettuce, thick vine-ripened tomato slice, glossy spread."
+    },
+    "subway": {
+      "display_name": "Subway Style",
+      "cuisine_type": "Subs & Sandwiches",
+      "packaging_type": "Unbranded white deli-paper wrap bed on a neutral unprinted tray",
+      "packaging_material": "Unprinted white deli butcher paper",
+      "packaging_color_signature": "Clean white",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "Subway logo, yellow-green stripes, S-arrow emblems, text",
+      "style_instructions": "Scored Italian herbs and cheese bread texture, distinct individual vegetable folds, layered sliced deli meats."
+    },
+    "wendys": {
+      "display_name": "Wendy's Style",
+      "cuisine_type": "Burgers",
+      "packaging_type": "Unbranded plain white foil-lined square burger wrap resting on a pure #FFFFFF white studio background",
+      "packaging_material": "Unprinted foil-laminated white paper wrap",
+      "packaging_color_signature": "Crisp white & silver foil interior",
+      "default_camera_angle": "eye_level_0deg",
+      "negative_prompt": "Wendy's logo, red-and-white stripes, cameo emblem, text, branded wrappers",
+      "style_instructions": "Square seared beef patty overhang, melted American cheese corners, crisp leaf lettuce, thick tomato slice, toasted premium bun."
+    }
+  }
+}

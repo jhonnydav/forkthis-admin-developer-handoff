@@ -11,6 +11,8 @@ let files = 0
 let controls = 0
 for (const file of walk('src').filter(path => path.endsWith('.tsx') && !path.endsWith('.test.tsx'))) {
   if (vendored.has(file)) continue
+  // ForkStudio has its own control layer.
+  if (file.startsWith('src/studio/')) continue
   const source = readFileSync(file, 'utf8')
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   files++

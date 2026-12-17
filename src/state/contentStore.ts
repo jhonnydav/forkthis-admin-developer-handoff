@@ -27,9 +27,9 @@ function readInitial(): ContentItem[] {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored) return JSON.parse(stored) as ContentItem[]
   } catch {
-    /* fall through to an empty workspace outside tests */
+    /* fall through to the seed */
   }
-  return import.meta.env.MODE === 'test' ? initialContentItems() : []
+  return initialContentItems()
 }
 
 let items: ContentItem[] = readInitial()

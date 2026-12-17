@@ -53,9 +53,9 @@ describe('AdminShell', () => {
 
   it('puts one Create content link on the rail without duplicating quick-add cards', () => {
     renderShell()
-    expect(screen.getByRole('link', { name: 'Create content' })).toHaveAttribute('href', '/create')
+    expect(screen.getByRole('link', { name: 'Create content' })).toHaveAttribute('href', '/content')
     expect(screen.getByRole('region', { name: 'Quick actions' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Content' })).toHaveAttribute('href', '/content/recipes')
+    expect(screen.getByRole('link', { name: 'Content' })).toHaveAttribute('href', '/content')
     expect(screen.queryByRole('link', { name: 'Image queue' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Design system' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'New recipe' })).toBeNull()

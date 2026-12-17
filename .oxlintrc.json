@@ -6,6 +6,8 @@
   },
   "ignorePatterns": [
     "dist",
+    "src/studio",
+    "studio-service",
     "node_modules",
     "src/components/ui/file-upload.tsx"
   ]

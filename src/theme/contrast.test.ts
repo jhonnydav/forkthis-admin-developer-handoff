@@ -24,8 +24,6 @@ const AA_PAIRS: [string, string, string][] = [
   ['secondary on hover', COLORS.textSecondary, COLORS.backgroundWarm],
   ['tertiary on panel', COLORS.textTertiary, COLORS.surfaceCard],
   ['tertiary on ground', COLORS.textTertiary, COLORS.backgroundBase],
-  // 2026-09-25: gray-500 was 4.43 on the hover wash; admin's tertiary is the
-  // slightly deeper inkTertiary (#666D7A) so hovered table rows keep AA.
   ['tertiary on hover', COLORS.textTertiary, COLORS.backgroundWarm],
   // Primary: every action, link and the focus ring.
   ['white on primary', COLORS.onPrimary, COLORS.primary],
@@ -39,7 +37,11 @@ const AA_PAIRS: [string, string, string][] = [
   ['brand navy headings on ground', COLORS.brandNavy, COLORS.backgroundBase],
   ['primary on hover (secondary button)', COLORS.primary, COLORS.backgroundWarm],
   ['focus on ground', COLORS.focus, COLORS.backgroundBase],
-  // Accent roles that carry text.
+  // Accent roles that carry text. Exact orange is decorative on light surfaces.
+  ['accent ink on canvas', COLORS.accentInk, COLORS.backgroundBase],
+  ['accent ink on panel', COLORS.accentInk, COLORS.surfaceCard],
+  ['accent ink on accent soft', COLORS.accentInk, COLORS.accentSoft],
+  ['brand orange on navy', COLORS.accent, COLORS.brandNavy],
   ['eyebrow on panel', COLORS.eyebrow, COLORS.surfaceCard],
   ['eyebrow on ground', COLORS.eyebrow, COLORS.backgroundBase],
   ['icon-well ink on well', COLORS.iconWellInk, COLORS.iconWell],
@@ -76,15 +78,16 @@ describe('full consumer look contrast', () => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3)
   })
 
-  it('keeps the navy primary and off-white ground the client chose', () => {
-    expect(COLORS.primary).toBe('#1B3A6B')
-    expect(COLORS.backgroundBase).toBe('#FBFBFB')
+  it('keeps the exact logo-suite colors and white panels', () => {
+    expect(COLORS.primary).toBe('#131F38')
+    expect(COLORS.backgroundBase).toBe('#FFFFFF')
+    expect(COLORS.brandCream).toBe('#FEF5E6')
     expect(COLORS.surfaceCard).toBe('#FFFFFF')
-    expect(contrast(COLORS.onPrimary, COLORS.primary)).toBeCloseTo(11.27, 1)
+    expect(COLORS.accent).toBe('#F47B1A')
   })
 
   it('keeps blue selections readable', () => {
-    expect(COLORS.selected).toBe('#2E5FA3')
+    expect(COLORS.selected).toBe('#314A71')
     expect(COLORS.onSelected).toBe('#FFFFFF')
     expect(contrast(COLORS.onSelected, COLORS.selected)).toBeGreaterThanOrEqual(4.5)
   })

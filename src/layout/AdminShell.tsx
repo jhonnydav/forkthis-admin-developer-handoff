@@ -52,8 +52,9 @@ const GROUPS: Group[] = [
   {
     label: 'Manage',
     items: [
-      { to: '/content/recipes', label: 'Content', icon: 'contentManagement', also: ['/content', '/create', '/studio', '/media', '/presets', '/images'] },
+      { to: '/content', label: 'Content', icon: 'contentManagement', also: ['/content', '/create', '/studio', '/media', '/presets', '/images'] },
       { to: '/review', label: 'Review', icon: 'reviewQueue', badge: 'in_review' },
+      { to: '/support', label: 'Support', icon: 'support' },
       { to: '/settings', label: 'Settings', icon: 'settings', adminOnly: true },
     ],
   },
@@ -119,7 +120,7 @@ export function AdminShell() {
         </Link>
 
         <Link
-          to="/create"
+          to="/content"
           onClick={() => setNavOpen(false)}
           className="group mx-3 mb-5 flex min-h-11 items-center gap-2.5 rounded-xl bg-primary pl-2 pr-4 text-sm font-semibold text-on-primary outline-none transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
         >

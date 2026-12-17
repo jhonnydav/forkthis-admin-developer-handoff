@@ -4,7 +4,7 @@ import { tracking } from '@/data/tracking'
 import { pageViews } from '@/data/pages'
 import { APP_PAGES } from '@/models/pages'
 import { EMPTY_FILTERS, filterPopulation } from '@/lib/metrics/filter'
-import { areaAudience, areaSeries, pageSummary, pageViewsFor, reachBy, reachOf, staysIn, timeSlices, viewToLog } from '@/lib/metrics/pages'
+import { areaAudience, areaSeries, pageSummary, pageViewsFor, reachBy, reachOf, staysIn, timeSlices, viewToLog, type Stay } from '@/lib/metrics/pages'
 import { trackingFor } from '@/lib/metrics/tracking'
 import { preset } from '@/lib/metrics/window'
 
@@ -34,6 +34,21 @@ describe('page metrics', () => {
     expect(rows.map((r) => r.stays)).toEqual([...rows.map((r) => r.stays)].sort((a, b) => b - a))
     expect(rows.reduce((sum, r) => sum + r.timeShare, 0)).toBeCloseTo(100, 5)
     expect(timeSlices(stays).reduce((sum, s) => sum + s.value, 0)).toBe(stays.reduce((sum, s) => sum + s.seconds, 0))
+  })
+
+  it('counts distinct people across repeat visits without treating overlapping pages as a pie', () => {
+    const view = (userId: string, sessionId: string, page: Stay['page']): Stay =>
+      ({ userId, sessionId, page, at: '2026-09-01T10:00:00Z', seconds: 9 })
+    const visits = [
+      view('a', 'a1', 'hackthis'), view('a', 'a1', 'hackthis'), view('a', 'a2', 'hackthis'),
+      view('b', 'b1', 'hackthis'), view('a', 'a2', 'cookthis'), view('c', 'c1', 'home'),
+    ]
+    const rows = pageSummary(visits)
+    expect(rows.find(row => row.page === 'hackthis')).toMatchObject({ stays: 4, people: 2 })
+    expect(rows.find(row => row.page === 'cookthis')).toMatchObject({ stays: 1, people: 1 })
+    expect(rows.find(row => row.page === 'saved')).toMatchObject({ stays: 0, people: 0 })
+    expect(reachOf(visits).active.size).toBe(3)
+    expect(rows.reduce((sum, row) => sum + row.people, 0)).toBe(4)
   })
 
   it('splits active people into only-hack, only-cook, both and neither without losing anyone', () => {

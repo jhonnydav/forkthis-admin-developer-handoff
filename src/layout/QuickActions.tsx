@@ -6,10 +6,7 @@ type Entry = { to: string; label: string; icon: IconName }
 
 /** The jobs an editor repeats most, after the two they start from "Create content". */
 const ENTRIES: Entry[] = [
-  { to: '/images/generate', label: 'Generate images', icon: 'generate' },
-  { to: '/media', label: 'Upload an image', icon: 'import' },
-  { to: '/content/import', label: 'Bulk import', icon: 'task' },
-  { to: '/content/restaurants/new', label: 'Add a restaurant', icon: 'restaurant' },
+  { to: '/content', label: 'Generate images', icon: 'generate' },
 ]
 
 /**

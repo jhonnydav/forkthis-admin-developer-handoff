@@ -6,6 +6,7 @@ import { AppIcons } from '@/theme/icons'
 import { useContentItems } from '@/state/contentStore'
 import { KIND_LABEL, KIND_ROUTE, titleFor } from '@/lib/contentDisplay'
 import { signOut } from '@/state/session'
+import { useAdminPreferences } from '@/state/adminPreferences'
 import { Button } from '@/components/ui'
 import { Breadcrumbs } from '@/layout/Breadcrumbs'
 import { NotificationCentre } from '@/layout/NotificationCentre'
@@ -13,7 +14,6 @@ import { NotificationCentre } from '@/layout/NotificationCentre'
 /** Demo identity — this build has no accounts, so there is no real name or
  * email to show. Reuses app-web's own placeholder so the two read as one
  * product's demo persona. */
-const DEMO_NAME = 'Alex Morgan'
 const DEMO_EMAIL = 'alex.morgan@forkthis.app'
 
 const PILL =
@@ -124,6 +124,7 @@ export function JumpSearch() {
 }
 
 export function AccountMenu() {
+  const { displayName } = useAdminPreferences()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -154,7 +155,7 @@ export function AccountMenu() {
           <HugeiconsIcon icon={AppIcons.user} size={16} strokeWidth={1.8} />
         </span>
         <span className="hidden max-w-[8rem] truncate text-[13px] font-medium text-text-primary md:inline">
-          {DEMO_NAME}
+          {displayName}
         </span>
       </Button>
       {open && (
@@ -162,7 +163,7 @@ export function AccountMenu() {
           role="menu"
           className="absolute right-0 top-12 z-40 w-64 animate-pop rounded-2xl border border-border-default bg-surface-card p-3 shadow-raised"
         >
-          <p className="truncate text-[13px] font-bold text-text-primary">{DEMO_NAME}</p>
+          <p className="truncate text-[13px] font-bold text-text-primary">{displayName}</p>
           <p className="truncate text-[11px] text-text-secondary">{DEMO_EMAIL}</p>
           <Button variant="secondary" className="mt-3 w-full" icon="signOut" onClick={signOut}>
             Sign out

@@ -11,6 +11,16 @@ import { preset } from '@/lib/metrics/window'
 beforeEach(() => resetFiltersForTests())
 
 describe('content insights', () => {
+  it('shows labeled demo leaders, strongest conversion evidence and weaker content evidence', () => {
+    render(<MemoryRouter><ContentPerformance /></MemoryRouter>)
+    expect(screen.getByText('Sample analytics')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Most opened recipe' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Most opened fast hack' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Top restaurant by hack opens' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Strongest save rate' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Needs a look' })).toBeInTheDocument()
+    expect(screen.getByText(/viewers saved/)).toBeInTheDocument()
+  })
   it('switches the content charts between views and saves while keeping item links', async () => {
     const user = userEvent.setup()
     render(<MemoryRouter><ContentPerformance /></MemoryRouter>)

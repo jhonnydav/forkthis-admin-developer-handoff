@@ -11,40 +11,30 @@
  */
 
 export const COLORS = {
-  /**
-   * Full consumer look (client, 2026-09-25): off-white page, white panels —
-   * the slate grounds are retired. `backgroundWarm` is the hover/track/
-   * skeleton step (navy-50) and must read against both page and panel.
-   *
-   * Values in this block are written by ../design-tokens/sync.mjs from
-   * design-tokens/colors.json — edit there, not here. Brief:
-   * ../docs/2026-09-25-theme-rollout-brief.md.
-   */
-  backgroundWarm: '#F4F5F8',
-  backgroundBase: '#FBFBFB',
-  surfaceWhite: '#FBFBFB',
+  // White canvas; the legacy warm role is a light neutral for hover and loading.
+  backgroundWarm: '#F4F6F9',
+  backgroundBase: '#FFFFFF',
+  surfaceWhite: '#FFFFFF',
   surfaceCard: '#FFFFFF',
 
-  /**
-   * Primary: navy. Every action — buttons, links, save/send — and the focus
-   * ring. White on it is 11.27:1. Orange no longer means action here: the
-   * console has no Melo, so it carries no orange at all outside the
-   * analytics `CHART_PALETTE`'s third categorical slot (design-qa #10).
-   */
-  primary: '#1B3A6B',
-  primaryHover: '#18335F',
-  primaryPressed: '#152D54',
-  primarySoft: '#E8EBF0',
+  // Navy carries primary actions and focus. Orange accents never replace text contrast.
+  primary: '#131F38',
+  primaryHover: '#253B5C',
+  primaryPressed: '#0D172B',
+  primarySoft: '#E9EDF4',
   onPrimary: '#FFFFFF',
-  focus: '#1B3A6B',
+  focus: '#131F38',
 
   errorRed: '#B91C1C',
-  brandNavy: '#1B3A6B',
-  brandCream: '#FBFBFB',
+  brandNavy: '#131F38',
+  brandCream: '#FEF5E6',
+  accent: '#F47B1A',
+  accentInk: '#9C410B',
+  accentSoft: '#FFF0E2',
 
-  textPrimary: '#141B34',
-  textSecondary: '#5A6180',
-  textTertiary: '#666D7A',
+  textPrimary: '#131F38',
+  textSecondary: '#4E5C72',
+  textTertiary: '#5E687A',
   textOnDark: '#FFFFFF',
   textNeutral500: '#6B7280',
   textNeutral600: '#4B5563',
@@ -53,27 +43,27 @@ export const COLORS = {
   borderStrong: '#C6CEDA',
   borderDivider: '#ECECEC',
 
-  /** Blue selection (2026-12-11: the admin palette is blue, white and orange). White on it is 6.4:1. */
-  selected: '#2E5FA3',
+  // Slate blue selects; the brand navy remains the primary-action fill.
+  selected: '#314A71',
   onSelected: '#FFFFFF',
-  controlOn: '#2E5FA3',
-  indicator: '#2E5FA3',
-  eyebrow: '#BE4D0C',
-  iconWell: '#EEF3FA',
-  iconWellInk: '#2E5FA3',
+  controlOn: '#314A71',
+  indicator: '#314A71',
+  eyebrow: '#9C410B',
+  iconWell: '#E9EDF4',
+  iconWellInk: '#314A71',
   positive: '#E7F8F8',
   positiveInk: '#056664',
 
   statusLow: '#EF4444',
-  statusOk: '#1B3A6B',
+  statusOk: '#131F38',
   statusGood: '#22A45D',
   statusOver: '#E08A1E',
 
   // Admin-only: status-pill fills for the content lifecycle (§6/§9).
   // Tinted fills, never shadows. Review keeps amber (warning semantics);
   // the rest moved into the teal/navy family on 2026-09-25.
-  statusDraftFill: '#F4F5F8',
-  statusDraftText: '#152D54',
+  statusDraftFill: '#F3F0EC',
+  statusDraftText: '#253B5C',
   statusDraftDot: '#98A6BC',
   statusReviewFill: '#FEF3C7',
   statusReviewText: '#92400E',
@@ -81,11 +71,11 @@ export const COLORS = {
   statusApprovedFill: '#E7F8F8',
   statusApprovedText: '#056664',
   statusApprovedDot: '#089E9A',
-  statusPublishedFill: '#E8EBF0',
-  statusPublishedText: '#1B3A6B',
-  statusPublishedDot: '#1B3A6B',
+  statusPublishedFill: '#E9EDF4',
+  statusPublishedText: '#131F38',
+  statusPublishedDot: '#131F38',
   statusUnpublishedFill: '#FFFFFF',
-  statusUnpublishedText: '#5A6180',
+  statusUnpublishedText: '#4E5C72',
   statusUnpublishedDot: '#9CA3AF',
 } as const
 
@@ -106,7 +96,7 @@ export const SEMANTIC = {
  * for, the way app-web's own `SHADOWS` does. Never a second shadow value.
  */
 export const SHADOWS = {
-  raised: '0 4px 18px 0 #141B340D',
+  raised: '0 4px 18px 0 #131F380D',
 } as const
 
 /** Chart colours draw only from this ramp (§8, §9 — QA-gated). */
@@ -147,7 +137,7 @@ export const SHADOWS = {
  */
 export const CHART_PALETTE = [
   '#B94708', // burnt orange — the primary data hue
-  '#1B3A6B', // navy — the second hue
+  COLORS.brandNavy, // navy — the second hue
   '#6C9AD6', // light blue
   '#F0A468', // light orange
 ] as const

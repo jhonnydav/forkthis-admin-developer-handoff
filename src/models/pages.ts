@@ -20,7 +20,7 @@ export const PAGE_LABEL: Record<AppPage, string> = {
   home: 'Home',
   hackthis: 'HackThis (fast hacks)',
   cookthis: 'CookThis (recipes)',
-  trackthis: 'TrackThis (logging)',
+  trackthis: 'LogThis!',
   search: 'Search',
   assistant: 'Assistant',
   saved: 'Saved',
