@@ -129,8 +129,8 @@ describe("Image Studio selected-photo flow", () => {
     render(<ForkThisStudioPage />);
     await user.click(screen.getAllByRole("button", { name: "Image Studio" })[0]);
     await user.click(screen.getByRole("button", { name: "Chat history" }));
-    const history = screen.getByRole("dialog", { name: "Chat history" });
-    expect(within(history).getByText("Your conversations")).toBeInTheDocument();
+    const history = screen.getByRole("complementary", { name: "Chat history" });
+    expect(within(history).getByLabelText("Search conversations")).toBeInTheDocument();
     await user.click(within(history).getByRole("button", { name: /Chicken rice bowl/i }));
     expect(screen.getByRole("button", { name: "Preview selected image" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Preview selected image" }));

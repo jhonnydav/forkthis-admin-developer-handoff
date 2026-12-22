@@ -18,7 +18,6 @@ import {
   FileCsv,
   MagnifyingGlass,
   ClockCounterClockwise,
-  ArrowLeft,
 } from "@phosphor-icons/react";
 import { AiPromptComposer } from "@/studio/ui/ai-prompt-composer";
 import AiResponseStream, {
@@ -199,6 +198,12 @@ export default function ForkThisStudioPage() {
   const feedBottomRef = useRef<HTMLDivElement>(null);
   const imageStudioDialog = useRef<HTMLDivElement>(null);
   const imageStudioClose = useRef<HTMLButtonElement>(null);
+  const historySidebar = useRef<HTMLElement>(null);
+  const historySearchInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (showHistory) historySearchInput.current?.focus();
+  }, [showHistory]);
 
   useEffect(() => {
     if (activeDrawer !== "image_studio") return;
@@ -249,12 +254,13 @@ export default function ForkThisStudioPage() {
       if (e.key === "Escape" && !e.defaultPrevented) {
         if (showSaveModal) setShowSaveModal(false);
         else if (showApiModal) setShowApiModal(false);
+        else if (activeDrawer === "image_studio" && showHistory) setShowHistory(false);
         else setActiveDrawer(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeDrawer, showSaveModal, showApiModal, showRestaurantPrompts]);
+  }, [activeDrawer, showSaveModal, showApiModal, showRestaurantPrompts, showHistory]);
 
   // Load saved models from localStorage
   useEffect(() => {
@@ -862,7 +868,7 @@ export default function ForkThisStudioPage() {
         </div>
       </div>
 
-      {/* IMAGE STUDIO CENTERED MODAL */}
+      {/* Full-screen Image Studio */}
       {activeDrawer === "image_studio" && (
         <div
           ref={imageStudioDialog}
@@ -872,7 +878,8 @@ export default function ForkThisStudioPage() {
           onKeyDown={e => {
             if (e.key !== "Tab" || showSaveModal || showApiModal) return;
             if ((e.target as HTMLElement).closest('[role="dialog"]') !== imageStudioDialog.current) return;
-            const controls = [...e.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href]")]
+            const scope = showHistory && window.matchMedia("(max-width: 767px)").matches ? historySidebar.current : e.currentTarget;
+            const controls = [...(scope ?? e.currentTarget).querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href]")]
               .filter(node => node.getClientRects().length > 0);
             const first = controls[0], last = controls.at(-1);
             if ((e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) {
@@ -880,12 +887,26 @@ export default function ForkThisStudioPage() {
               (e.shiftKey ? last : first)?.focus();
             }
           }}
-          className="fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-40 flex h-dvh w-screen overflow-hidden bg-white"
         >
+          {showHistory && <button type="button" aria-label="Close chat history" onClick={() => setShowHistory(false)} className="fixed inset-0 z-10 bg-slate-900/35 md:hidden" />}
+          <aside ref={historySidebar} aria-label="Chat history" className={`${showHistory ? "flex" : "hidden"} absolute inset-y-0 left-0 z-20 w-[min(86vw,300px)] flex-col border-r border-slate-200 bg-[#f8f9fa] shadow-xl md:relative md:z-auto md:flex md:w-[280px] md:shrink-0 md:shadow-none`}>
+            <div className="flex items-center justify-between gap-2 px-5 pb-4 pt-5"><div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-white text-primary shadow-sm"><ClockCounterClockwise size={19} aria-hidden="true" /></span><div><p className="text-sm font-semibold text-brand-navy">Chat history</p><p className="text-xs text-slate-500">Image Studio</p></div></div><button type="button" aria-label="Close chat history" onClick={() => setShowHistory(false)} className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-200 md:hidden"><X size={17} /></button></div>
+            <div className="px-4"><button type="button" disabled={isGenerating} onClick={resetImageConversation} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-40"><Plus size={16} aria-hidden="true" /> New chat</button>
+              <label className="relative mt-4 block"><span className="sr-only">Search conversations</span><MagnifyingGlass size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input ref={historySearchInput} type="search" value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="Search conversations" className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-brand-navy placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" /></label></div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
+              {historyStorageError && <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Browser history storage could not be read or is full. New conversations may not be saved.</p>}
+              {conversations.length === 0 ? <div className="px-2 py-5 text-sm leading-relaxed text-slate-500">Your image conversations will appear here.</div> : historyGroups.length === 0 ? <div className="px-2 py-5 text-sm text-slate-500">No matching conversations. <button type="button" onClick={() => setHistorySearch("")} className="font-semibold text-primary underline">Clear search</button></div> : historyGroups.map(group => <section key={group.label} aria-label={group.label} className="mb-5"><h3 className="mb-2 px-2 text-xs font-semibold text-slate-500">{group.label}</h3><div className="space-y-1">{group.items.map(item => {
+                const lastTurn = item.turns.at(-1);
+                const lastMessage = lastTurn?.editMessages?.at(-1)?.instruction || lastTurn?.userPrompt || "Image conversation";
+                return <button key={item.id} type="button" disabled={isGenerating} onClick={() => openSavedConversation(item)} aria-current={item.id === conversationId ? "true" : undefined} className={`group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40 ${item.id === conversationId ? "bg-white shadow-sm ring-1 ring-slate-200" : "hover:bg-white"}`}>
+                  <img src={`${API_BASE}${item.activeAsset?.image_url ?? lastTurn?.primaryAsset.image_url ?? ''}`} alt="" className="size-11 shrink-0 rounded-lg bg-white object-cover" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-brand-navy">{item.title}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{lastMessage}</span></span>
+                </button>;
+              })}</div></section>)}
+            </div><p className="border-t border-slate-200 px-5 py-4 text-xs leading-relaxed text-slate-500">Saved in this browser only. Image links may expire.</p>
+          </aside>
           <div
-            className={`w-full max-w-[85rem] h-dvh sm:h-[calc(100dvh-2rem)] rounded-none sm:rounded-3xl relative flex flex-col overflow-hidden shadow-2xl border border-slate-200 ${
-              !hasSubmittedBrief ? "studio-canvas-bg" : "bg-white"
-            }`}
+            className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${!hasSubmittedBrief ? "studio-canvas-bg" : "bg-white"}`}
           >
             <div className="shrink-0 px-5 py-3 bg-white border-b border-border-default flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -896,9 +917,8 @@ export default function ForkThisStudioPage() {
               </div>
               <div className="flex items-center gap-2">
               <button type="button" onClick={() => setShowRestaurantPrompts(true)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50">Restaurant prompts</button>
-              <button type="button" disabled={isGenerating} onClick={() => setShowHistory(true)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50 disabled:opacity-40">Chat history</button>
-              {hasSubmittedBrief && <button type="button" disabled={isGenerating} onClick={resetImageConversation}
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50 disabled:opacity-40">New brief</button>}
+              <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory(true)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50 md:hidden">Chat history</button>
+
               <button
                 ref={imageStudioClose}
                 type="button"
@@ -910,38 +930,6 @@ export default function ForkThisStudioPage() {
               </button>
               </div>
             </div>
-          {showHistory && <section role="dialog" aria-modal="true" aria-label="Chat history" onKeyDown={e => {
-            if (e.key === "Escape") { e.stopPropagation(); setShowHistory(false); return; }
-            if (e.key !== "Tab") return;
-            const controls = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')];
-            const first = controls[0], last = controls.at(-1);
-            if ((e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus(); }
-          }} className="absolute inset-0 z-30 flex flex-col bg-[#f7f8fa]">
-            <header className="flex items-center justify-between gap-4 border-b border-slate-200/80 bg-white px-5 py-4 sm:px-8">
-              <div className="flex min-w-0 items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf3f5] text-primary"><ClockCounterClockwise size={21} aria-hidden="true" /></span><div><p className="text-xs text-slate-500">Image Studio</p><h2 className="mt-0.5 text-base font-semibold text-brand-navy">Chat history</h2></div></div>
-              <button type="button" autoFocus onClick={() => setShowHistory(false)} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-brand-navy hover:bg-slate-50"><ArrowLeft size={15} aria-hidden="true" /> Back to studio</button>
-            </header>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 sm:py-10"><div className="mx-auto max-w-[980px]">
-              <div className="flex flex-wrap items-end justify-between gap-4"><div><h3 className="text-2xl font-semibold tracking-tight text-brand-navy sm:text-3xl">Your conversations</h3><p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-500">Pick up where you left off, or look back at the changes you made.</p></div><span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">{conversations.length} {conversations.length === 1 ? "conversation" : "conversations"}</span></div>
-              {historyStorageError && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Browser history storage could not be read or is full. New conversations may not be saved.</p>}
-              <div className="mt-7 rounded-[20px] border border-slate-200/80 bg-white shadow-[0_8px_28px_rgba(19,31,56,0.04)]">
-                <div className="border-b border-slate-100 p-4 sm:p-5"><label className="relative block"><span className="sr-only">Search conversations</span><MagnifyingGlass size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="Search by dish or edit" className="h-12 w-full rounded-xl border border-slate-200 bg-[#f8fafb] pl-11 pr-4 text-sm text-brand-navy placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" /></label></div>
-                {conversations.length === 0 ? <div className="px-6 py-16 text-center"><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-[#edf3f5] text-primary"><ClockCounterClockwise size={23} aria-hidden="true" /></span><h4 className="mt-4 font-semibold text-brand-navy">No conversations yet</h4><p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-slate-500">Generate or edit an image and your conversation will appear here.</p><button type="button" onClick={() => setShowHistory(false)} className="mt-5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white">Go to Image Studio</button></div> : historyGroups.length === 0 ? <div className="px-6 py-14 text-center"><p className="font-semibold text-brand-navy">No matching conversations</p><p className="mt-1 text-sm text-slate-500">Try a different dish name or edit.</p><button type="button" onClick={() => setHistorySearch("")} className="mt-4 text-sm font-semibold text-primary underline underline-offset-4">Clear search</button></div> : <div className="p-4 sm:p-5">
-                  {historyGroups.map(group => <section key={group.label} aria-label={group.label} className="not-first:mt-6"><h4 className="mb-2 px-1 text-xs font-semibold text-slate-500">{group.label}</h4><div className="divide-y divide-slate-100">{group.items.map(item => {
-                    const lastTurn = item.turns.at(-1);
-                    const editCount = item.turns.reduce((count, turn) => count + (turn.editMessages?.length ?? 0), 0);
-                    const lastMessage = lastTurn?.editMessages?.at(-1)?.instruction || lastTurn?.userPrompt || "Image conversation";
-                    return <button key={item.id} type="button" onClick={() => openSavedConversation(item)} className="group flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:gap-4">
-                      <img src={`${API_BASE}${item.activeAsset?.image_url ?? lastTurn?.primaryAsset.image_url ?? ''}`} alt="" className="size-[68px] shrink-0 rounded-xl bg-slate-100 object-cover sm:size-20" />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-brand-navy sm:text-base">{item.title}</span><span className="mt-1 block truncate text-sm text-slate-500">{lastMessage}</span><span className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-slate-400"><span>{new Date(item.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span><span aria-hidden="true">·</span><span>{editCount} {editCount === 1 ? 'edit' : 'edits'}</span></span></span>
-                      <span className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-primary sm:inline-flex">Open chat <ArrowUpRight size={14} aria-hidden="true" /></span><span className="text-xl text-slate-400 sm:hidden" aria-hidden="true">›</span>
-                    </button>;
-                  })}</div></section>)}
-                </div>}
-              </div>
-              <p className="mt-4 text-xs leading-relaxed text-slate-500">Saved in this browser only. Image links may expire.</p>
-            </div></div>
-          </section>}
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-3 sm:px-8">
             <div className="mx-auto max-w-[56rem] space-y-7">
               {errorMsg && (
@@ -1023,11 +1011,13 @@ export default function ForkThisStudioPage() {
                         <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-transparent group-hover:border-accent-ink transition" />
                         <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 border-t border-r border-transparent group-hover:border-accent-ink transition" />
 
-                        <div className="relative aspect-square w-full rounded-xl bg-white overflow-hidden flex items-center justify-center mb-3">
+                        <div className="relative aspect-square w-full rounded-xl bg-[#f4f6f7] overflow-hidden flex items-center justify-center mb-3">
+                          <div aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400"><Camera size={25} weight="light" /><span className="text-xs">Preview unavailable</span></div>
                           <img
                             src={img}
                             alt={preset.label}
-                            className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+                            onError={e => { e.currentTarget.style.display = "none"; }}
+                            className="relative w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
                           />
                           <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#F8FAFC]/95 border border-border-default text-[10px] font-mono font-medium text-brand-navy">
                             {tag}
@@ -1073,7 +1063,8 @@ export default function ForkThisStudioPage() {
                       >
                         <img
                           src={`${API_BASE}/mockups/${c.img}`}
-                          alt={c.label}
+                          alt=""
+                          onError={e => { e.currentTarget.style.display = "none"; }}
                           className="w-5 h-5 rounded-full object-cover border border-border-default bg-white"
                         />
                         <span>{c.label}</span>
