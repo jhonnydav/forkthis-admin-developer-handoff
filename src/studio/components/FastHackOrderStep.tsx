@@ -58,7 +58,7 @@ export function FastHackOrderStep({ draft, steps, onOrder, onSteps }: {
     const add = key === 'additions'
     const name = add ? 'Add' : 'Remove'
     return <div className="min-w-0 space-y-2 rounded-xl border border-border-default bg-white p-3">
-      <h3 className="text-sm font-bold text-brand-navy">{add ? 'What to add' : 'What to remove'}</h3>
+      <h3 className="text-sm font-bold text-brand-navy">{add ? 'Add' : 'Remove'}</h3>
       {draft[key].map((item, index) => <div key={index} className="flex items-center gap-2">
         <Input id={id + '-' + key + '-' + index} className="min-w-0" aria-label={name + ' item ' + (index + 1)} value={item} placeholder={add ? 'e.g., black beans' : 'e.g., sour cream'} maxLength={120}
           onChange={event => onOrder({ [key]: draft[key].map((value, i) => i === index ? event.target.value : value) })} />
@@ -78,7 +78,7 @@ export function FastHackOrderStep({ draft, steps, onOrder, onSteps }: {
     </Field>
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">{modList('additions')}{modList('removals')}</div>
     <div className="space-y-2">
-      <h3 className="text-sm font-bold text-brand-navy">Order instructions</h3>
+      <h3 className="text-sm font-bold text-brand-navy">More instructions</h3>
       <p className="text-xs text-text-secondary">Write the order the way someone would say it at the counter.</p>
       {steps.map((step, index) => <div className="flex items-center gap-2" key={index}>
         <Input id={id + '-instruction-' + index} aria-label={'Order instruction ' + (index + 1)} value={step} placeholder="e.g., Ask for dressing on the side" maxLength={280}
@@ -87,9 +87,9 @@ export function FastHackOrderStep({ draft, steps, onOrder, onSteps }: {
       </div>)}
       <Button variant="secondary" onClick={() => { focusNext.current = id + '-instruction-' + steps.length; onSteps([...steps, '']); }} disabled={steps.length >= 30}><Plus size={14} /> Add instruction</Button>
     </div>
-    <Field label="Order tip" htmlFor={id + '-tip'} hint="Optional. Add one extra detail that helps someone place the order.">
+    {draft.order_tip && <Field label="Previous order tip" htmlFor={id + '-tip'} hint="Saved from an earlier version. Move this into More instructions if needed.">
       <Textarea id={id + '-tip'} rows={2} maxLength={280} value={draft.order_tip} onChange={e => onOrder({ order_tip: e.target.value })} placeholder="e.g., Ask for the sauce separately." />
-    </Field>
+    </Field>}
   </div>
 }
 
@@ -137,17 +137,19 @@ export const emptyBenefits: CardBenefitsDraft = { reasons: '', benefits: '' }
 export const benefitLines = (value: string): string[] => value.split(/\r?\n/u).map(line => line.trim()).filter(Boolean)
 
 export function CardBenefitsFields({ value, onChange }: { value: CardBenefitsDraft; onChange: (next: CardBenefitsDraft) => void }) {
-  const id = useId()
-  return <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-    <Field htmlFor={id + '-reasons'} label="Why it works" hint="Optional. Put one reason per line.">
-      <Textarea id={id + '-reasons'} rows={3} maxLength={1200} value={value.reasons}
-        placeholder="e.g., Beans add fiber to the bowl."
-        onChange={e => onChange({ ...value, reasons: e.target.value })} />
-    </Field>
-    <Field htmlFor={id + '-benefits'} label="Goal benefits" hint="Optional. Put one benefit per line.">
-      <Textarea id={id + '-benefits'} rows={3} maxLength={1200} value={value.benefits}
-        placeholder="e.g., Helps you reach your daily fiber goal."
-        onChange={e => onChange({ ...value, benefits: e.target.value })} />
-    </Field>
+  function list(key: keyof CardBenefitsDraft, title: string, numbered: boolean) {
+    const items = value[key] ? value[key].split('\n') : ['']
+    return <fieldset className="min-w-0 space-y-2 rounded-xl border border-border-default p-4">
+      <legend className="px-1 text-sm font-bold text-brand-navy">{title}</legend>
+      {items.map((item, index) => <div key={index} className="flex items-center gap-2">
+        <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{numbered ? index + 1 : '✓'}</span>
+        <Input aria-label={`${title} ${index + 1}`} value={item} maxLength={280} onChange={event => { const next = [...items]; next[index] = event.target.value; onChange({ ...value, [key]: next.join('\n') }) }} />
+        {items.length > 1 && <Button variant="ghost" aria-label={`Remove ${title} ${index + 1}`} onClick={() => onChange({ ...value, [key]: items.filter((_, i) => i !== index).join('\n') })}><Trash size={16} /></Button>}
+      </div>)}
+      <Button variant="secondary" onClick={() => onChange({ ...value, [key]: [...items, ''].join('\n') })}><Plus size={14} /> Add item</Button>
+    </fieldset>
+  }
+  return <div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-brand-navy">Benefits</h2><div className="flex items-center gap-2"><span className="text-xs text-text-secondary">AI suggestions require a configured provider.</span><Button variant="secondary" disabled>Use AI</Button></div></div>
+    <div className="grid min-w-0 gap-4 sm:grid-cols-2">{list('reasons', 'Why it works', true)}{list('benefits', 'Gold benefits', false)}</div>
   </div>
 }

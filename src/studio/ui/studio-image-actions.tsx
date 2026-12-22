@@ -6,7 +6,7 @@ export interface StudioImageActionTarget {
 }
 
 export function StudioImageActions({
-  image, onUse, onEdit, onSave, disabled, dark = false,
+  image, onUse, onEdit, onSave, disabled, dark = false, editing = false,
 }: {
   image: StudioImageActionTarget;
   onUse: () => void;
@@ -14,6 +14,7 @@ export function StudioImageActions({
   onSave: () => void;
   disabled?: boolean;
   dark?: boolean;
+  editing?: boolean;
 }) {
   const control = dark
     ? "border-white/20 bg-white/[0.08] text-white hover:bg-white/15"
@@ -25,10 +26,10 @@ export function StudioImageActions({
         className={`${base} border-transparent bg-primary px-3.5 text-on-primary hover:bg-primary-hover`}>
         Use image
       </button>
-      <button type="button" onClick={onEdit} disabled={disabled}
+      {!editing && <button type="button" onClick={onEdit} disabled={disabled}
         className={`${base} ${control} px-3`}>
         <MagicWand className="h-4 w-4" aria-hidden="true" /> Edit image
-      </button>
+      </button>}
       <button type="button" onClick={onSave} disabled={disabled} aria-label="Save image to library" title="Save image to library"
         className={`${base} ${control} min-w-10`}>
         <BookmarkSimple className="h-4 w-4" aria-hidden="true" />

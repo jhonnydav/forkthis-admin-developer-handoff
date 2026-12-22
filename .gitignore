@@ -12,3 +12,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Local, user-provided demo photos
+public/review-studio-api/photos/

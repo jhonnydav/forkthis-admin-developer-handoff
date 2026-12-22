@@ -42,19 +42,19 @@ describe('Fast Hack and Recipe authoring sequence', () => {
     await user.click(screen.getByRole('button', { name: 'Remove modification from the usual order' }))
     expect(screen.getByLabelText('Remove item 1')).toHaveFocus()
     await user.keyboard('Sour cream')
-    await user.type(screen.getByRole('textbox', { name: 'Order tip' }), 'Ask for the regular bowl size.')
+    expect(screen.getByRole('heading', { name: 'More instructions' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     selectedStep('compared to the usual')
-    await user.type(screen.getByLabelText('Why it works'), 'Beans add fiber.{Enter}Protein comes from chicken.')
-    await user.type(screen.getByLabelText('Goal benefits'), 'More fiber per serving.')
+    await user.type(screen.getByLabelText('Why it works 1'), 'Beans add fiber.')
+    await user.click(within(screen.getByRole('group', { name: 'Why it works' })).getByRole('button', { name: 'Add item' }))
+    await user.type(screen.getByLabelText('Why it works 2'), 'Protein comes from chicken.')
+    await user.type(screen.getByLabelText('Gold benefits 1'), 'More fiber per serving.')
     await user.type(screen.getByLabelText('Usual order name'), 'Regular bowl')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/leave all three blank/)
     await user.type(screen.getByLabelText('Usual order calories (kcal)'), '350')
     await user.type(screen.getByLabelText('Usual order protein (g)'), '40')
     expect(screen.getByText(/130 kcal less; 9 g less protein/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    selectedStep('ingredients & macros')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     selectedStep('dish photo')
     expect(screen.getByRole('button', { name: 'Generate image' })).toBeInTheDocument()
@@ -63,7 +63,7 @@ describe('Fast Hack and Recipe authoring sequence', () => {
     expect(savedBody()).toMatchObject({
       id: 'old-card', steps: base.steps, totals: base.totals,
       why_it_works: ['Beans add fiber.', 'Protein comes from chicken.'], goal_benefits: ['More fiber per serving.'],
-      fast_hack_order: { order_name: 'Chicken bowl', additions: ['Black beans'], removals: ['Sour cream'], order_tip: 'Ask for the regular bowl size.',
+      fast_hack_order: { order_name: 'Chicken bowl', additions: ['Black beans'], removals: ['Sour cream'], order_tip: '',
         comparison: { name: 'Regular bowl', calories: 350, protein_g: 40 } },
     })
   }, 15000)
@@ -73,12 +73,13 @@ describe('Fast Hack and Recipe authoring sequence', () => {
     render(<CardStudioView {...settings} selectedCard={{ ...base, card_type: 'recipe', why_it_works: ['Uses pantry staples.'], goal_benefits: ['Adds fiber.'] }} />)
     expect(screen.getByRole('heading', { name: 'Recipe details' })).toBeInTheDocument()
     expect(progress().getAllByRole('button')).toHaveLength(4)
-    expect(screen.getByLabelText('Why it works')).toHaveValue('Uses pantry staples.')
-    expect(screen.getByLabelText('Goal benefits')).toHaveValue('Adds fiber.')
+    expect(screen.getByLabelText('Why it works 1')).toHaveValue('Uses pantry staples.')
+    expect(screen.getByLabelText('Gold benefits 1')).toHaveValue('Adds fiber.')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
-    selectedStep('dish photo')
-    await user.click(progress().getByRole('button', { name: /Instructions/ }))
+    selectedStep('instructions')
     expect(screen.getByLabelText('Step 1')).toHaveValue(base.steps[0])
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     await user.click(screen.getByRole('button', { name: 'Approve & save' }))
     expect(await screen.findByText('Card saved in this browser.')).toBeInTheDocument()
     expect(savedBody()).not.toHaveProperty('fast_hack_order')
@@ -127,8 +128,8 @@ describe('Search and reuse saved content as a template', () => {
     expect(screen.getByLabelText('Add item 1')).toHaveValue('Black beans');
     expect(screen.getByLabelText('Remove item 1')).toHaveValue('Sour cream');
     await user.click(progress().getByRole('button', { name: /compared to the usual/i }));
-    expect(screen.getByLabelText('Why it works')).toHaveValue(source.why_it_works![0]);
-    expect(screen.getByLabelText('Goal benefits')).toHaveValue(source.goal_benefits![0]);
+    expect(screen.getByLabelText('Why it works 1')).toHaveValue(source.why_it_works![0]);
+    expect(screen.getByLabelText('Gold benefits 1')).toHaveValue(source.goal_benefits![0]);
     expect(screen.getByLabelText('Usual order name')).toHaveValue('Regular bowl');
     await user.click(progress().getByRole('button', { name: /dish photo/i }));
     expect(screen.getByAltText('Independent copy dish photo')).toHaveAttribute('src', source.image_url);
@@ -161,7 +162,7 @@ describe('Search and reuse saved content as a template', () => {
     expect(within(matches).getAllByRole('button')).toHaveLength(1);
     await user.click(within(matches).getByRole('button', { name: 'Use Lemon Herb Salmon as a template' }));
     expect(screen.getByRole('heading', { name: 'Recipe details' })).toBeVisible();
-    expect(screen.getByLabelText('Why it works')).toHaveValue('Uses one pan.');
+    expect(screen.getByLabelText('Why it works 1')).toHaveValue('Uses one pan.');
   });
 
   it('still searches quick templates when the saved catalog is unavailable', async () => {

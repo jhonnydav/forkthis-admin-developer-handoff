@@ -48,7 +48,7 @@ function canScale(row: DraftRow) {
 
 function MacroValues({ macros, total = false }: { macros: Macros; total?: boolean }) {
   const fields = [
-    ['Energy', macros.calories, ' kcal'],
+    ['Calories', macros.calories, ' kcal'],
     ['Protein', macros.protein_g, ' g'],
     ['Carbs', macros.carbs_g, ' g'],
     ['Fat', macros.fat_g, ' g'],

@@ -35,7 +35,7 @@ export interface AiResponseStreamProps {
   onSaveMedia?: (id: string) => void;
   selectedMediaId?: string;
   activeSelection?: AiSampleMedia;
-  inlineEdit?: { submit: (instruction: string) => void; revert?: () => void; pending?: string; error?: string | null; history: string[] };
+  inlineEdit?: { submit: (instruction: string) => void; revert?: () => void; pending?: string; error?: string | null; demo?: boolean; history: { id: string; instruction: string; status: "pending" | "done" | "failed"; imageUrl?: string; error?: string }[] };
   focusedMedia?: AiSampleMedia;
   collapseGallery?: boolean;
   onChangeSelection?: () => void;
@@ -233,6 +233,7 @@ interface SplitMediaTileProps {
   revealAllowed: boolean;
   uid: string;
   onOpen: (index: number) => void;
+  onSelect?: (id: string) => void;
   selected?: boolean;
   className?: string;
 }
@@ -243,6 +244,7 @@ function SplitMediaTile({
   revealAllowed,
   uid,
   onOpen,
+  onSelect,
   selected,
   className = "",
 }: SplitMediaTileProps) {
@@ -260,12 +262,13 @@ function SplitMediaTile({
   const isVisible = revealAllowed && (imgLoaded || imgError);
 
   return (
+    <div className={`relative h-full w-full ${className}`}>
     <button
       type="button"
       onClick={() => onOpen(index)}
       disabled={!isVisible || imgError}
       aria-pressed={selected}
-      aria-label={`Open image ${index + 1}: ${item.alt}`}
+      aria-label={`Expand image ${index + 1}: ${item.alt}`}
       className={`group relative h-full w-full cursor-pointer overflow-hidden bg-white text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ai-accent)] focus-visible:ring-inset disabled:cursor-wait ${selected ? "ring-2 ring-inset ring-accent-ink" : ""} ${className}`}
     >
       <div
@@ -306,6 +309,8 @@ function SplitMediaTile({
         />
       )}
     </button>
+    {onSelect && isVisible && !imgError && <button type="button" aria-label={`Select image ${index + 1}: ${item.alt}`} onClick={() => onSelect(item.id)} className="absolute bottom-2 right-2 z-20 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-navy shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Select</button>}
+    </div>
   );
 }
 
@@ -365,6 +370,7 @@ export function AiResponseStream({
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState("");
   const editComposer = useRef<HTMLTextAreaElement>(null);
+  const editLog = useRef<HTMLDivElement>(null);
   const modalItems = confirmed && activeSelection ? [activeSelection] : batches?.find(batch => batch.id === modalBatch)?.media ?? items;
   const focusedPreviewControl = useRef<HTMLButtonElement>(null);
   const gallery = useRef<HTMLDivElement>(null);
@@ -411,6 +417,9 @@ export function AiResponseStream({
   useEffect(() => {
     if (editing && !selectDisabled) editComposer.current?.focus();
   }, [editing, selectDisabled]);
+  useEffect(() => {
+    if (editing && editLog.current) editLog.current.scrollTop = editLog.current.scrollHeight;
+  }, [editing, inlineEdit?.history.length, inlineEdit?.pending, inlineEdit?.error]);
 
   function submitInlineEdit() {
     const instruction = editText.trim();
@@ -875,7 +884,7 @@ export function AiResponseStream({
                 <div className="grid aspect-[16/10] w-full grid-cols-2 grid-rows-2 gap-1.5 overflow-hidden rounded-2xl bg-white">
                   {items.map((item, idx) => (
                     <SplitMediaTile key={item.id} item={item} index={idx}
-                      revealAllowed={revealCount >= idx + 1} uid={uid} onOpen={openImage} selected={selectedMediaId === item.id} />
+                      revealAllowed={revealCount >= idx + 1} uid={uid} onOpen={openImage} onSelect={onSelectMedia} selected={selectedMediaId === item.id} />
                   ))}
                 </div>
               ) : items.length === 3 ? (
@@ -889,7 +898,7 @@ export function AiResponseStream({
                       index={0}
                       revealAllowed={revealCount >= 1}
                       uid={uid}
-                      onOpen={openImage}
+                      onOpen={openImage} onSelect={onSelectMedia}
                       selected={selectedMediaId === items[0].id}
                     />
                   </div>
@@ -899,7 +908,7 @@ export function AiResponseStream({
                       index={1}
                       revealAllowed={revealCount >= 2}
                       uid={uid}
-                      onOpen={openImage}
+                      onOpen={openImage} onSelect={onSelectMedia}
                       selected={selectedMediaId === items[1].id}
                     />
                   </div>
@@ -909,7 +918,7 @@ export function AiResponseStream({
                       index={2}
                       revealAllowed={revealCount >= 3}
                       uid={uid}
-                      onOpen={openImage}
+                      onOpen={openImage} onSelect={onSelectMedia}
                       selected={selectedMediaId === items[2].id}
                     />
                   </div>
@@ -926,7 +935,7 @@ export function AiResponseStream({
                       index={idx}
                       revealAllowed={revealCount >= idx + 1}
                       uid={uid}
-                      onOpen={openImage}
+                      onOpen={openImage} onSelect={onSelectMedia}
                       selected={selectedMediaId === item.id}
                     />
                   ))}
@@ -941,7 +950,7 @@ export function AiResponseStream({
                     index={0}
                     revealAllowed={revealCount >= 1}
                     uid={uid}
-                    onOpen={openImage}
+                    onOpen={openImage} onSelect={onSelectMedia}
                       selected={selectedMediaId === items[0].id}
                   />
                 </div>
@@ -1088,7 +1097,7 @@ export function AiResponseStream({
               (e.shiftKey ? last : first)?.focus();
             }
           }}
-          onClick={() => closeLightbox()}
+          onClick={() => { if (!editing) closeLightbox(); }}
           className={`min-ai-modal-backdrop-${uid} fixed inset-0 z-50 flex h-dvh w-screen flex-col justify-between bg-zinc-950/85 p-4 backdrop-blur-xl sm:p-6`}
         >
           <div
@@ -1193,18 +1202,21 @@ export function AiResponseStream({
           </div>
 
           {editing && confirmed && inlineEdit && <section aria-label="Photo edit chat" onClick={e => e.stopPropagation()}
-            className="mx-auto mb-3 w-full max-w-[920px] shrink-0 space-y-2 rounded-2xl border border-white/20 bg-zinc-900 p-3 text-white">
-            <div role="log" aria-live="polite" className="max-h-[15dvh] space-y-1 overflow-y-auto break-words text-sm">
-              {inlineEdit.history.map((instruction, index) => <div key={index}><p>You: {instruction}</p><p className="text-zinc-300">Image updated.</p></div>)}
-              {inlineEdit.pending && <><p>You: {inlineEdit.pending}</p><p className="text-zinc-300">Updating your image…</p></>}
+            className="mx-auto mb-3 w-full max-w-[920px] shrink-0 rounded-2xl border border-white/15 bg-zinc-900/95 p-3 text-white shadow-xl sm:p-4">
+            <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Refine your image</h2><p className="mt-0.5 text-xs text-zinc-400">Tell me what to change. Each edit builds on the image above.</p></div>{inlineEdit.demo && <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-zinc-300">Demo previews</span>}</div>
+            <div ref={editLog} role="log" aria-live="polite" aria-label="Edit conversation" className="my-3 max-h-[21dvh] space-y-3 overflow-y-auto break-words text-sm">
+              {!inlineEdit.history.length && !inlineEdit.pending && <p className="text-xs text-zinc-400">Try a suggestion or describe your own edit below.</p>}
+              {inlineEdit.history.map(entry => <div key={entry.id} className="space-y-2"><div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-white/10 px-3 py-2 text-zinc-100">{entry.instruction}</div><div className="flex items-center gap-2 text-xs text-zinc-300"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 text-white">✦</span><span>{entry.status === 'pending' ? 'Preparing your edit…' : entry.status === 'failed' ? (entry.error || 'This edit could not be completed.') : inlineEdit.demo ? 'Sample preview ready' : 'Here’s the updated image'}</span>{entry.imageUrl && <img src={entry.imageUrl} alt="" className="h-10 w-10 rounded-lg bg-white object-cover" />}</div></div>)}
             </div>
-            {inlineEdit.error && <p role="alert" className="text-sm text-red-200">{inlineEdit.error}</p>}
-            <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); submitInlineEdit(); }}>
-              <textarea ref={editComposer} aria-label="Refine photo" placeholder="Describe a change" rows={2} value={editText}
+            {inlineEdit.error && <p role="alert" className="mt-2 text-sm text-red-200">{inlineEdit.error}</p>}
+            {!inlineEdit.history.length && <div className="mb-2 flex flex-wrap gap-2">{['Brighter lighting', 'More space around the food', 'Softer colors'].map(suggestion => <button key={suggestion} type="button" onClick={() => { setEditText(suggestion); editComposer.current?.focus(); }} className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">{suggestion}</button>)}</div>}
+            <form className="mt-3 flex items-end gap-2" onSubmit={e => { e.preventDefault(); submitInlineEdit(); }}>
+              <div className="min-w-0 flex-1"><textarea ref={editComposer} aria-label="Refine photo" placeholder="Describe what you'd like to change…" rows={2} value={editText}
                 disabled={selectDisabled} onChange={e => setEditText(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submitInlineEdit(); } }}
-                className="min-w-0 flex-1 rounded-lg border border-white/30 bg-zinc-950 px-3 py-2 text-sm" />
-              <button disabled={selectDisabled || !editText.trim()} type="submit" className="min-h-10 rounded-full bg-white px-3 py-2 text-sm font-semibold text-zinc-900 disabled:opacity-60">Send</button>
+                className="w-full resize-none rounded-xl border border-white/20 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70" />
+                <p className="mt-1 text-[11px] text-zinc-400">Press Enter to send · Shift + Enter for a new line</p></div>
+              <button disabled={selectDisabled || !editText.trim()} type="submit" className="mb-4 min-h-10 rounded-full bg-white px-4 text-sm font-semibold text-zinc-900 disabled:opacity-40">Send</button>
             </form>
           </section>}
           <footer onClick={e => e.stopPropagation()}
@@ -1216,7 +1228,7 @@ export function AiResponseStream({
           {confirmed && inlineEdit?.revert && <button aria-label="Revert edit" title="Revert edit" type="button" onClick={inlineEdit.revert} disabled={selectDisabled}
             className="h-9 w-9 rounded-full border border-white/30 text-white">↶</button>}
           {confirmed && onUseMedia && onEditMedia && onSaveMedia && (
-            <StudioImageActions image={activeModalItem} dark disabled={selectDisabled}
+            <StudioImageActions image={activeModalItem} dark editing={editing} disabled={selectDisabled}
               onUse={() => { closeLightbox(false); onUseMedia(activeModalItem.id); }}
               onEdit={() => { if (inlineEdit) setEditing(true); else { closeLightbox(false); onEditMedia(activeModalItem.id); } }}
               onSave={() => { closeLightbox(false); onSaveMedia(activeModalItem.id); }} />

@@ -16,6 +16,9 @@ import {
   ArrowCounterClockwise,
   Camera,
   FileCsv,
+  MagnifyingGlass,
+  ClockCounterClockwise,
+  ArrowLeft,
 } from "@phosphor-icons/react";
 import { AiPromptComposer } from "@/studio/ui/ai-prompt-composer";
 import AiResponseStream, {
@@ -44,6 +47,7 @@ import {
 } from "./types";
 
 type BriefMessage = { author: "user" | "studio"; text: string };
+type EditMessage = { id: string; instruction: string; status: "pending" | "done" | "failed"; imageUrl?: string; error?: string };
 
 interface ConversationTurn {
   id: string;
@@ -58,6 +62,27 @@ interface ConversationTurn {
   photoOptions?: SessionAsset[];
   brief?: VisualBrief;
   editHistory?: SessionAsset[];
+  editMessages?: EditMessage[];
+}
+
+type SavedConversation = { id: string; updatedAt: number; title: string; turns: ConversationTurn[]; activeTurnId: string | null; activeAsset: SessionAsset | null; dishType: "restaurant" | "home_cook"; category: string };
+const HISTORY_KEY = "forkthis-image-conversations-v1";
+function readConversations(): { items: SavedConversation[]; unreadable: boolean } {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]");
+    if (!Array.isArray(value) || value.some(item => !item || typeof item.id !== "string" || !Array.isArray(item.turns))) return { items: [], unreadable: true };
+    return { items: value as SavedConversation[], unreadable: false };
+  } catch { return { items: [], unreadable: true }; }
+}
+const newConversationId = () => `conversation-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+function historyGroup(timestamp: number): string {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "Earlier";
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return "Today";
+  today.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return "Yesterday";
+  return date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 
 function BriefMessages({ messages }: { messages: BriefMessage[] }) {
@@ -110,7 +135,7 @@ export default function ForkThisStudioPage() {
   // Models & API settings
   const [models, setModels] = useState<ImageModelConfig[]>(STUDIO_DEMO ? DEFAULT_MODELS.slice(0, 1) : DEFAULT_MODELS);
   const [activeModelId, setActiveModelId] = useState<string>(
-    DEFAULT_MODELS[0].id
+    (STUDIO_DEMO ? DEFAULT_MODELS[0] : DEFAULT_MODELS.find(model => model.id === "preset_openai_images") ?? DEFAULT_MODELS[0]).id
   );
   const [showRestaurantPrompts, setShowRestaurantPrompts] = useState(false);
   const [showApiModal, setShowApiModal] = useState(false);
@@ -135,6 +160,12 @@ export default function ForkThisStudioPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [pendingPrompt, setPendingPrompt] = useState<string>("");
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
+  const [conversationId, setConversationId] = useState(newConversationId);
+  const [loadedHistory] = useState(readConversations);
+  const [conversations, setConversations] = useState<SavedConversation[]>(loadedHistory.items);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historySearch, setHistorySearch] = useState("");
+  const [historyStorageError, setHistoryStorageError] = useState(loadedHistory.unreadable);
   const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
   const [clarification, setClarification] = useState<{ question: string; missing: "dish" | "form" | "ingredients"; original: string; answers: Partial<Record<"dish" | "form" | "ingredients", string>> } | null>(null);
   const [activeAsset, setActiveAsset] = useState<SessionAsset | null>(null);
@@ -143,6 +174,27 @@ export default function ForkThisStudioPage() {
   const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const historyGroups = useMemo(() => {
+    const query = historySearch.trim().toLowerCase();
+    return conversations.filter(item => `${item.title} ${item.turns.map(turn => `${turn.userPrompt} ${(turn.editMessages ?? []).map(message => message.instruction).join(" ")}`).join(" ")}`.toLowerCase().includes(query))
+      .reduce<{ label: string; items: SavedConversation[] }[]>((groups, item) => {
+        const label = historyGroup(item.updatedAt);
+        const group = groups.find(entry => entry.label === label);
+        if (group) group.items.push(item); else groups.push({ label, items: [item] });
+        return groups;
+      }, []);
+  }, [conversations, historySearch]);
+
+  useEffect(() => {
+    if (!turns.length) return;
+    const snapshot: SavedConversation = { id: conversationId, updatedAt: Date.now(), title: turns[0].primaryAsset.item_name || "Untitled conversation", turns, activeTurnId, activeAsset, dishType, category };
+    setConversations(previous => [snapshot, ...previous.filter(item => item.id !== conversationId)]);
+  }, [turns, conversationId, activeTurnId, activeAsset, dishType, category]);
+  useEffect(() => {
+    if (loadedHistory.unreadable) return;
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(conversations)); setHistoryStorageError(false); }
+    catch { setHistoryStorageError(true); }
+  }, [conversations, loadedHistory.unreadable]);
 
   const feedBottomRef = useRef<HTMLDivElement>(null);
   const imageStudioDialog = useRef<HTMLDivElement>(null);
@@ -299,7 +351,7 @@ export default function ForkThisStudioPage() {
   const runGeneration = useCallback(
     async (baseSeed: number, brief: VisualBrief, cleaned: string, briefing: BriefMessage[] = []) => {
       if (isGenerating) return;
-      const count = turns.length ? batchCount : 4;
+      const count = batchCount;
       const cameraAngle = brief.cameraAngle;
       const derivedTitle = brief.dish;
 
@@ -422,10 +474,12 @@ export default function ForkThisStudioPage() {
     const instruction = text.trim();
     if (!instruction || !activeAsset || isGenerating) return;
 
-    const constraint = editConstraintMessage(instruction);
-    if (constraint) { setErrorMsg(constraint); return; }
     const latestTurn = turns.find(turn => turn.id === activeTurnId);
     if (!latestTurn) return;
+    const messageId = newConversationId();
+    const constraint = editConstraintMessage(instruction);
+    setTurns(prev => prev.map(turn => turn.id === latestTurn.id ? { ...turn, editMessages: [...(turn.editMessages ?? []), { id: messageId, instruction, status: constraint ? "failed" : "pending", ...(constraint ? { error: constraint } : {}) }] } : turn));
+    if (constraint) { setErrorMsg(constraint); return; }
     const sourceAsset = activeAsset;
 
     setIsGenerating(true);
@@ -476,13 +530,16 @@ export default function ForkThisStudioPage() {
         ...turn,
         primaryAsset: editedAsset,
         editHistory: [...(turn.editHistory ?? []), sourceAsset],
+        editMessages: (turn.editMessages ?? []).map(message => message.id === messageId ? { ...message, status: "done", imageUrl: `${API_BASE}${editedAsset.image_url}` } : message),
       } : turn));
       setActiveAsset(editedAsset);
       setSeed(nextSeed + 1);
       showToast("Image updated");
     } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Conversational edit failed.";
+      setTurns(prev => prev.map(turn => turn.id === latestTurn.id ? { ...turn, editMessages: (turn.editMessages ?? []).map(entry => entry.id === messageId ? { ...entry, status: "failed", error: message } : entry) } : turn));
       setErrorMsg(
-        err instanceof Error ? err.message : "Conversational edit failed."
+        message
       );
     } finally {
       setIsGenerating(false);
@@ -587,6 +644,8 @@ export default function ForkThisStudioPage() {
   }
 
   function resetImageConversation() {
+    setConversationId(newConversationId());
+    setShowHistory(false);
     setTurns([]);
     setActiveTurnId(null);
     setActiveAsset(null);
@@ -596,6 +655,25 @@ export default function ForkThisStudioPage() {
     setHasSubmittedBrief(false);
     setErrorMsg(null);
     setPromptText("");
+  }
+
+  const lastImageBrief = useRef<string | null>(null);
+
+  function openSavedConversation(saved: SavedConversation) {
+    const restored = saved.turns.map(turn => ({ ...turn, editMessages: turn.editMessages?.map(message => message.status === "pending" ? { ...message, status: "failed" as const, error: "This edit was interrupted. Send it again to retry." } : message) }));
+    setConversationId(saved.id);
+    setTurns(restored);
+    setActiveTurnId(saved.activeTurnId);
+    setActiveAsset(saved.activeAsset);
+    setDishType(saved.dishType);
+    setCategory(saved.category);
+    setHasSubmittedBrief(true);
+    setClarification(null);
+    setBriefMessages([]);
+    setErrorMsg(null);
+    setPromptText("");
+    setIsEditMode(Boolean(saved.activeAsset));
+    setShowHistory(false);
   }
 
   function openImageStudioWithPrefill(prefill?: {
@@ -621,8 +699,12 @@ export default function ForkThisStudioPage() {
       const composed = [prefill.title, prefill.description]
         .filter((s) => s && s.trim().length > 0)
         .join(" — ");
-      resetImageConversation();
-      setPromptText(composed || "");
+      const briefKey = JSON.stringify([prefill.card_type, prefill.title, prefill.chain_or_prep, prefill.description]);
+      if (lastImageBrief.current !== briefKey) {
+        resetImageConversation();
+        setPromptText(composed || "");
+        lastImageBrief.current = briefKey;
+      }
       setImageStudioReturnToCard(true);
     } else {
       setImageStudioReturnToCard(false);
@@ -798,9 +880,6 @@ export default function ForkThisStudioPage() {
               (e.shiftKey ? last : first)?.focus();
             }
           }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveDrawer(null);
-          }}
           className="fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
         >
           <div
@@ -817,6 +896,7 @@ export default function ForkThisStudioPage() {
               </div>
               <div className="flex items-center gap-2">
               <button type="button" onClick={() => setShowRestaurantPrompts(true)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50">Restaurant prompts</button>
+              <button type="button" disabled={isGenerating} onClick={() => setShowHistory(true)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50 disabled:opacity-40">Chat history</button>
               {hasSubmittedBrief && <button type="button" disabled={isGenerating} onClick={resetImageConversation}
                 className="rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50 disabled:opacity-40">New brief</button>}
               <button
@@ -830,6 +910,38 @@ export default function ForkThisStudioPage() {
               </button>
               </div>
             </div>
+          {showHistory && <section role="dialog" aria-modal="true" aria-label="Chat history" onKeyDown={e => {
+            if (e.key === "Escape") { e.stopPropagation(); setShowHistory(false); return; }
+            if (e.key !== "Tab") return;
+            const controls = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')];
+            const first = controls[0], last = controls.at(-1);
+            if ((e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus(); }
+          }} className="absolute inset-0 z-30 flex flex-col bg-[#f7f8fa]">
+            <header className="flex items-center justify-between gap-4 border-b border-slate-200/80 bg-white px-5 py-4 sm:px-8">
+              <div className="flex min-w-0 items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf3f5] text-primary"><ClockCounterClockwise size={21} aria-hidden="true" /></span><div><p className="text-xs text-slate-500">Image Studio</p><h2 className="mt-0.5 text-base font-semibold text-brand-navy">Chat history</h2></div></div>
+              <button type="button" autoFocus onClick={() => setShowHistory(false)} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-brand-navy hover:bg-slate-50"><ArrowLeft size={15} aria-hidden="true" /> Back to studio</button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 sm:py-10"><div className="mx-auto max-w-[980px]">
+              <div className="flex flex-wrap items-end justify-between gap-4"><div><h3 className="text-2xl font-semibold tracking-tight text-brand-navy sm:text-3xl">Your conversations</h3><p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-500">Pick up where you left off, or look back at the changes you made.</p></div><span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">{conversations.length} {conversations.length === 1 ? "conversation" : "conversations"}</span></div>
+              {historyStorageError && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Browser history storage could not be read or is full. New conversations may not be saved.</p>}
+              <div className="mt-7 rounded-[20px] border border-slate-200/80 bg-white shadow-[0_8px_28px_rgba(19,31,56,0.04)]">
+                <div className="border-b border-slate-100 p-4 sm:p-5"><label className="relative block"><span className="sr-only">Search conversations</span><MagnifyingGlass size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="Search by dish or edit" className="h-12 w-full rounded-xl border border-slate-200 bg-[#f8fafb] pl-11 pr-4 text-sm text-brand-navy placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" /></label></div>
+                {conversations.length === 0 ? <div className="px-6 py-16 text-center"><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-[#edf3f5] text-primary"><ClockCounterClockwise size={23} aria-hidden="true" /></span><h4 className="mt-4 font-semibold text-brand-navy">No conversations yet</h4><p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-slate-500">Generate or edit an image and your conversation will appear here.</p><button type="button" onClick={() => setShowHistory(false)} className="mt-5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white">Go to Image Studio</button></div> : historyGroups.length === 0 ? <div className="px-6 py-14 text-center"><p className="font-semibold text-brand-navy">No matching conversations</p><p className="mt-1 text-sm text-slate-500">Try a different dish name or edit.</p><button type="button" onClick={() => setHistorySearch("")} className="mt-4 text-sm font-semibold text-primary underline underline-offset-4">Clear search</button></div> : <div className="p-4 sm:p-5">
+                  {historyGroups.map(group => <section key={group.label} aria-label={group.label} className="not-first:mt-6"><h4 className="mb-2 px-1 text-xs font-semibold text-slate-500">{group.label}</h4><div className="divide-y divide-slate-100">{group.items.map(item => {
+                    const lastTurn = item.turns.at(-1);
+                    const editCount = item.turns.reduce((count, turn) => count + (turn.editMessages?.length ?? 0), 0);
+                    const lastMessage = lastTurn?.editMessages?.at(-1)?.instruction || lastTurn?.userPrompt || "Image conversation";
+                    return <button key={item.id} type="button" onClick={() => openSavedConversation(item)} className="group flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:gap-4">
+                      <img src={`${API_BASE}${item.activeAsset?.image_url ?? lastTurn?.primaryAsset.image_url ?? ''}`} alt="" className="size-[68px] shrink-0 rounded-xl bg-slate-100 object-cover sm:size-20" />
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-brand-navy sm:text-base">{item.title}</span><span className="mt-1 block truncate text-sm text-slate-500">{lastMessage}</span><span className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-slate-400"><span>{new Date(item.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span><span aria-hidden="true">·</span><span>{editCount} {editCount === 1 ? 'edit' : 'edits'}</span></span></span>
+                      <span className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-primary sm:inline-flex">Open chat <ArrowUpRight size={14} aria-hidden="true" /></span><span className="text-xl text-slate-400 sm:hidden" aria-hidden="true">›</span>
+                    </button>;
+                  })}</div></section>)}
+                </div>}
+              </div>
+              <p className="mt-4 text-xs leading-relaxed text-slate-500">Saved in this browser only. Image links may expire.</p>
+            </div></div>
+          </section>}
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-6 pb-3 sm:px-8">
             <div className="mx-auto max-w-[56rem] space-y-7">
               {errorMsg && (
@@ -1004,10 +1116,11 @@ export default function ForkThisStudioPage() {
                               submit: runConversationalEdit,
                               error: errorMsg,
                               pending: isGenerating ? pendingPrompt : undefined,
+                              demo: STUDIO_DEMO,
                               revert: turns.find(batch => batch.id === activeTurnId && batch.editHistory?.length)
                                 ? () => { const current = turns.find(batch => batch.id === activeTurnId); if (current) revertPhotoEdit(current); } : undefined,
-                              history: [...(turns.find(batch => batch.id === activeTurnId)?.editHistory ?? []), activeAsset]
-                                .flatMap(asset => asset?.editInstruction ? [asset.editInstruction] : []),
+                              history: turns.find(batch => batch.id === activeTurnId)?.editMessages ?? [...(turns.find(batch => batch.id === activeTurnId)?.editHistory ?? []), activeAsset]
+                                .flatMap(asset => asset?.editInstruction ? [{ id: asset.id, instruction: asset.editInstruction, status: "done" as const, imageUrl: `${API_BASE}${asset.image_url}` }] : []),
                             }}
                             selectedMediaId={focusedMedia?.id}
                             focusedMedia={focusedMedia}
@@ -1087,7 +1200,7 @@ export default function ForkThisStudioPage() {
                 onCategoryChange={handleCategoryChange}
                 aspectRatio={aspectRatio}
                 onAspectRatioChange={setAspectRatio}
-                batchCount={turns.length ? batchCount : 4}
+                batchCount={batchCount}
                 firstBatch={!turns.length}
                 isClarifying={!!clarification}
                 onBatchCountChange={setBatchCount}

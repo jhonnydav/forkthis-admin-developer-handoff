@@ -56,7 +56,6 @@ export function AiPromptComposer({
   aspectRatio,
   onAspectRatioChange,
   batchCount,
-  firstBatch,
   isClarifying,
   onBatchCountChange,
   models,
@@ -187,7 +186,6 @@ export function AiPromptComposer({
                   <button
                     key={n}
                     type="button"
-                    disabled={firstBatch && n !== 4}
                     onClick={() => onBatchCountChange(n)}
                     className={cn(
                       "py-1 rounded-md text-[11px] font-mono font-semibold",

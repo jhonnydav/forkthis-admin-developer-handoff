@@ -86,6 +86,7 @@ export default function CardStudioView({
   const [title, setTitle] = useState("");
   const [chainOrPrep, setChainOrPrep] = useState("");
   const [recipeTags, setRecipeTags] = useState<string[]>(["High-Protein"]);
+  const [newTag, setNewTag] = useState("");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
 
@@ -109,8 +110,8 @@ export default function CardStudioView({
   const [benefits, setBenefits] = useState<CardBenefitsDraft>(emptyBenefits);
   const [order, setOrder] = useState<OrderDraft>(() => orderDraft());
   const fastHack = cardType === "food_hack";
-  const photoStep = fastHack ? 5 : 2;
-  const ingredientStep = fastHack ? 4 : 3;
+  const photoStep = fastHack ? 4 : 3;
+  const ingredientStep = 1;
 
   // Modals / Save
   const [showImagePicker, setShowImagePicker] = useState(false);
@@ -290,12 +291,12 @@ export default function CardStudioView({
     return <CreateEntry onChoose={startFlow} onTemplate={applyStarterTemplate} onCatalogTemplate={applyCatalogTemplate} catalog={catalog} catalogStatus={catalogStatus} />;
   }
 
-  const stepNames = fastHack ? ["Fast Food Hack details", "Start your order", "Compared to the usual", "Ingredients & macros", "Dish photo"] : ["Recipe details", "Dish photo", "Ingredients & macros", "Instructions"];
+  const stepNames = fastHack ? ["Fast Food Hack details", "Start your order", "Compared to the usual", "Dish photo"] : ["Recipe details", "Instructions", "Dish photo", "Review"];
   const completedIngredients = ingredients.length > 0 && !macrosDirty;
   const complete = fastHack
-    ? [!!title.trim(), !!order.order_name.trim() && cleanSteps.length > 0, !!savedOrder(order).comparison, completedIngredients, !!imageUrl]
-    : [!!title.trim(), !!imageUrl, completedIngredients, cleanSteps.length > 0];
-  const go = (step: number) => { setFormError(""); setCurrentStep(step); };
+    ? [!!title.trim() && completedIngredients, !!order.order_name.trim(), !!savedOrder(order).comparison, !!imageUrl]
+    : [!!title.trim() && completedIngredients, cleanSteps.length > 0, !!imageUrl, false];
+  const go = (step: number) => { if (currentStep === 1 && step !== 1 && macrosDirty) { setFormError("Calculate the macros for your current ingredients before leaving this step."); return; } setFormError(""); setCurrentStep(step); };
   const updateOrder = (patch: Partial<OrderDraft>) => {
     setOrder(prev => ({ ...prev, ...patch })); setFormError(""); setSavedSuccess(false);
   };
@@ -380,7 +381,7 @@ export default function CardStudioView({
                   Tags
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {RECIPE_TAGS.map((tag) => {
+                  {Array.from(new Set([...RECIPE_TAGS, ...recipeTags])).map((tag) => {
                     const active = recipeTags.includes(tag);
                     return (
                       <button
@@ -405,6 +406,16 @@ export default function CardStudioView({
                     );
                   })}
                 </div>
+                <div className="mt-3 flex gap-2">
+                  <input aria-label="New tag" value={newTag} maxLength={50} onChange={e => setNewTag(e.target.value)} placeholder="Add a tag" className="min-w-0 flex-1 rounded-xl border border-border-strong px-3 py-2 text-sm" />
+                  <button type="button" className={secondary} onClick={() => {
+                    const tag = newTag.trim();
+                    if (!tag) return;
+                    setRecipeTags(prev => prev.some(existing => existing.toLowerCase() === tag.toLowerCase()) ? prev : [...prev, tag]);
+                    setNewTag("");
+                    setSavedSuccess(false);
+                  }}>Add tag</button>
+                </div>
               </div>
             )}
             </div>
@@ -425,11 +436,20 @@ export default function CardStudioView({
               />
             </div>
 
+        <div className="border-t border-border-divider pt-5">
+          {templateIngredientHints.length > 0 && <details className="mb-3 rounded-xl border border-border-default p-3 text-sm text-text-secondary" open={!ingredients.length}>
+            <summary className="cursor-pointer font-semibold text-brand-navy">Ingredients from the template</summary>
+            <p className="my-2 text-xs">Match these to foods and verify amounts before recalculating macros.</p>
+            <ul className="list-disc space-y-1 break-words pl-5">{templateIngredientHints.map((hint, index) => <li key={index}>{hint}</li>)}</ul>
+          </details>}
+          <IngredientStep key={selectedCard?.id || "new"} ingredients={ingredients} requireExplicitGrams={fastHack} onDirtyChange={setMacrosDirty}
+            onIngredientsChange={next => { setIngredients(next); setMacroOverride(null); setSavedSuccess(false); }} />
+        </div>
             {!fastHack && <CardBenefitsFields value={benefits} onChange={updateBenefits} />}
             <div className="flex justify-end pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => title.trim() ? go(2) : setFormError("Enter a dish name to continue.")}
+                onClick={() => !title.trim() ? setFormError("Enter a dish name to continue.") : macrosDirty ? setFormError("Calculate the macros for your current ingredients before continuing.") : go(2)}
                 className={primary}
               >
                 <span>Continue</span>
@@ -482,20 +502,10 @@ export default function CardStudioView({
             <button type="button" className={primary} onClick={() => onOpenImageStudio({ title, card_type: cardType, chain_or_prep: chainOrPrep, description })}><Camera size={16} /> Generate image</button>
             <button type="button" className={secondary} onClick={() => setShowImagePicker(true)}><ImageIcon size={16} /> Choose from library</button>
           </div>
-          {fastHack ? approveFooter(4) : footer(1, 3)}
+          {fastHack ? approveFooter(3) : footer(2, 4)}
         </section>}
-        <section hidden={currentStep !== ingredientStep}>
-          {templateIngredientHints.length > 0 && <details className="mb-3 rounded-xl border border-border-default p-3 text-sm text-text-secondary" open={!ingredients.length}>
-            <summary className="cursor-pointer font-semibold text-brand-navy">Ingredients from the template</summary>
-            <p className="my-2 text-xs">Match these to foods and verify amounts before recalculating macros.</p>
-            <ul className="list-disc space-y-1 break-words pl-5">{templateIngredientHints.map((hint, index) => <li key={index}>{hint}</li>)}</ul>
-          </details>}
-          <IngredientStep key={selectedCard?.id || "new"} ingredients={ingredients} requireExplicitGrams={fastHack} onDirtyChange={setMacrosDirty}
-            onIngredientsChange={next => { setIngredients(next); setMacroOverride(null); setSavedSuccess(false); }} />
-          {footer(ingredientStep - 1, ingredientStep + 1, () => macrosDirty ? "Calculate the macros for your current ingredients before continuing." : null)}
-        </section>
-        {!fastHack && currentStep === 4 && <section className="space-y-4">
-          <div><h2 className="text-xl font-bold text-[#131F38]">{stepNames[3]}</h2>
+        {!fastHack && currentStep === 2 && <section className="space-y-4">
+          <div><h2 className="text-xl font-bold text-[#131F38]">{stepNames[1]}</h2>
             <p className="mt-1 text-sm text-slate-600">Add one cooking instruction at a time.</p></div>
           <ol className="space-y-2.5">{steps.map((step, index) => <li key={index} className="flex items-center gap-2.5">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-[#131F38]">{index + 1}</span>
@@ -507,8 +517,9 @@ export default function CardStudioView({
               className="p-2 text-slate-500 hover:text-red-700"><Trash size={16} /></button>}
           </li>)}</ol>
           <button type="button" onClick={() => setSteps(prev => [...prev, ""])} className={secondary}><Plus size={15} /> Add step</button>
-          {approveFooter(3)}
+          {footer(1, 3)}
         </section>}
+        {!fastHack && currentStep === 4 && <section><h2 className="text-xl font-bold text-brand-navy">Review and save</h2><p className="mt-2 text-sm text-text-secondary">Check the card preview and save when ready.</p>{approveFooter(3)}</section>}
       </div>
       <aside className="min-w-0 xl:sticky xl:top-5" aria-label="Live card preview">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Live preview</p>
