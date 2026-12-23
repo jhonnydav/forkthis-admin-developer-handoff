@@ -19,6 +19,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     globals: true,
-    exclude: ['**/node_modules/**', '**/node_modules.nosync/**', '**/dist/**'],
+    exclude: ['**/node_modules/**', '**/node_modules.nosync/**', '**/dist/**', 'prompt-system/**'], // prompt-system runs with `node --test`
   },
 })

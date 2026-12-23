@@ -1,0 +1,300 @@
+[
+  {
+    "id": "mcdonalds", "name": "McDonald's", "status": "active",
+    "items": [
+      {"id": "boxed-burger", "foodType": "burger", "name": "Boxed burger (Big Mac, Quarter Pounder)", "packaging": "its open square paperboard clamshell carton stands empty directly behind the burger, matte white inside", "evidence": "needs-photo-check"},
+      {"id": "wrapped-burger", "foodType": "burger", "name": "Wrapped burger (McDouble, cheeseburger)", "packaging": "sits on its own opened thin greaseproof paper wrapper, softly creased, plain white", "evidence": "needs-photo-check"},
+      {"id": "fries", "foodType": "fries", "name": "Fries", "packaging": "flat-bottomed red paperboard scoop carton with a curved, dipped front edge, fries standing upright and uneven", "evidence": "documented"},
+      {"id": "mcnuggets", "foodType": "nuggets", "name": "McNuggets", "packaging": "open rectangular paperboard box with a hinged tuck lid, plain light interior, nuggets loosely piled", "evidence": "needs-photo-check"},
+      {"id": "egg-mcmuffin", "foodType": "breakfast", "name": "Egg McMuffin", "packaging": "sits on its own opened thin greaseproof paper wrapper, softly creased, plain white", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "burger-king", "name": "Burger King", "status": "active",
+    "items": [
+      {"id": "whopper-and-flame-grilled-burgers", "foodType": "burger", "name": "Whopper and flame-grilled burgers", "packaging": "sits on its opened greaseproof paper wrapper, plain off-white, wide creases from being folded", "evidence": "needs-photo-check"},
+      {"id": "fries", "foodType": "fries", "name": "Fries", "packaging": "upright paperboard fry carton with a straight back and lower front, plain warm red-orange", "evidence": "needs-photo-check"},
+      {"id": "nuggets-chicken-fries", "foodType": "nuggets", "name": "Nuggets / chicken fries", "packaging": "small upright open-top paperboard carton, plain warm cream", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "wendys", "name": "Wendy's", "status": "active",
+    "items": [
+      {"id": "square-patty-burgers", "foodType": "burger", "name": "Square-patty burgers (Dave's, Baconator)", "packaging": "sits on its opened foil-backed paper wrap, dull silver side up, crinkled; square beef patties with corners past the bun", "evidence": "needs-photo-check"},
+      {"id": "fries", "foodType": "fries", "name": "Fries", "packaging": "upright paperboard fry carton, plain red, natural-cut skin-on fries", "evidence": "needs-photo-check"},
+      {"id": "chili", "foodType": "soup", "name": "Chili", "packaging": "round paper cup, plain white, lid removed", "evidence": "needs-photo-check"},
+      {"id": "salad", "foodType": "salad", "name": "Salad", "packaging": "round-cornered clear plastic salad bowl, lid removed", "evidence": "needs-photo-check"},
+      {"id": "nuggets", "foodType": "nuggets", "name": "Nuggets", "packaging": "small paperboard carton opened flat, plain white", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "five-guys", "name": "Five Guys", "status": "active",
+    "items": [
+      {"id": "burger", "foodType": "burger", "name": "Burger", "packaging": "sits on its opened sheet of silver foil, crinkled, soft slightly squashed sesame bun", "evidence": "documented"},
+      {"id": "fries", "foodType": "fries", "name": "Fries", "packaging": "plain white paper cup overfilled with skin-on fries, extra fries spilling onto an opened plain brown kraft paper bag", "evidence": "needs-photo-check"},
+      {"id": "hot-dog", "foodType": "hotdog", "name": "Hot dog", "packaging": "rests in opened crinkled silver foil, split-top bun, dog split lengthwise and griddled", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "in-n-out-burger", "name": "In-N-Out Burger", "status": "active",
+    "items": [
+      {"id": "double-double-and-burgers", "foodType": "burger", "name": "Double-Double and burgers", "packaging": "lower half tucked in a folded plain white paper sleeve, top half and layers exposed", "evidence": "needs-photo-check"},
+      {"id": "fries", "foodType": "fries", "name": "Fries", "packaging": "shallow open paperboard tray, plain white, thin pale fresh-cut fries", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "shake-shack", "name": "Shake Shack", "status": "active",
+    "items": [
+      {"id": "shackburger", "foodType": "burger", "name": "ShackBurger", "packaging": "lower half tucked in an open-topped plain white greaseproof paper pocket, layers exposed, soft potato bun", "evidence": "needs-photo-check"},
+      {"id": "crinkle-fries", "foodType": "fries", "name": "Crinkle fries", "packaging": "small open paperboard boat tray, plain white, crinkle-cut fries", "evidence": "needs-photo-check"},
+      {"id": "shake", "foodType": "shake", "name": "Shake", "packaging": "clear plastic cup, no lid, thick shake", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "whataburger", "name": "Whataburger", "status": "active",
+    "items": [
+      {"id": "whataburger", "foodType": "burger", "name": "Whataburger", "packaging": "sits on its opened greaseproof paper wrap, plain white, wide flat five-inch bun", "evidence": "needs-photo-check"},
+      {"id": "fries", "foodType": "fries", "name": "Fries", "packaging": "upright paperboard fry carton, plain white", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "jack-in-the-box", "name": "Jack in the Box", "status": "active",
+    "items": [
+      {"id": "burger", "foodType": "burger", "name": "Burger", "packaging": "sits on its opened greaseproof paper wrap, plain white", "evidence": "needs-photo-check"},
+      {"id": "tacos", "foodType": "taco", "name": "Tacos", "packaging": "thin fried folded taco in an open plain white paper sleeve", "evidence": "needs-photo-check"},
+      {"id": "curly-fries", "foodType": "fries", "name": "Curly fries", "packaging": "upright paperboard fry carton, plain white, seasoned curly fries", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "culvers", "name": "Culver's", "status": "active",
+    "items": [
+      {"id": "butterburger", "foodType": "burger", "name": "ButterBurger", "packaging": "sits on its opened greaseproof paper wrap, plain white, crisp lacy-edged patties", "evidence": "needs-photo-check"},
+      {"id": "cheese-curds", "foodType": "sides", "name": "Cheese curds", "packaging": "small open paperboard carton, plain white, golden breaded curds", "evidence": "needs-photo-check"},
+      {"id": "frozen-custard", "foodType": "dessert", "name": "Frozen custard", "packaging": "round paper cup, plain white, dense smooth custard", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "sonic", "name": "Sonic", "status": "active",
+    "items": [
+      {"id": "hot-dog-coney", "foodType": "hotdog", "name": "Hot dog / coney", "packaging": "long open paperboard hot dog tray, plain white", "evidence": "needs-photo-check"},
+      {"id": "tots", "foodType": "sides", "name": "Tots", "packaging": "small open paper pouch, plain white, golden tater tots", "evidence": "needs-photo-check"},
+      {"id": "burger", "foodType": "burger", "name": "Burger", "packaging": "sits on its opened foil-backed paper wrap, crinkled", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "dairy-queen", "name": "Dairy Queen", "status": "active",
+    "items": [
+      {"id": "blizzard", "foodType": "dessert", "name": "Blizzard", "packaging": "round paper cup, plain white, thick soft serve with mix-ins, no lid", "evidence": "needs-photo-check"},
+      {"id": "chicken-strip-basket", "foodType": "tenders", "name": "Chicken strip basket", "packaging": "shallow rectangular paperboard basket lined with plain white paper, strips, fries and toast", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "chick-fil-a", "name": "Chick-fil-A", "status": "active",
+    "items": [
+      {"id": "chicken-sandwich", "foodType": "sandwich", "name": "Chicken sandwich", "packaging": "sits on its opened foil-lined paper pouch, silver lining showing, plain buttered bun with two pickle slices", "evidence": "needs-photo-check"},
+      {"id": "nuggets", "foodType": "nuggets", "name": "Nuggets", "packaging": "small rectangular paperboard box with an open tuck lid, plain white", "evidence": "needs-photo-check"},
+      {"id": "chick-n-strips", "foodType": "tenders", "name": "Chick-n-Strips", "packaging": "open rectangular paperboard box with a flat lid, plain white", "evidence": "needs-photo-check"},
+      {"id": "waffle-fries", "foodType": "fries", "name": "Waffle fries", "packaging": "upright paperboard fry carton, plain white, waffle-cut skin-on fries", "evidence": "needs-photo-check"},
+      {"id": "salad", "foodType": "salad", "name": "Salad", "packaging": "clear plastic salad bowl, lid removed", "evidence": "needs-photo-check"},
+      {"id": "kale-crunch-side", "foodType": "sides", "name": "Kale crunch side", "packaging": "small round clear plastic cup, lid removed", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "popeyes", "name": "Popeyes", "status": "active",
+    "items": [
+      {"id": "chicken-sandwich", "foodType": "sandwich", "name": "Chicken sandwich", "packaging": "sits on its opened foil-lined paper pouch, silver lining showing, thick craggy fillet on a brioche bun", "evidence": "needs-photo-check"},
+      {"id": "bone-in-chicken", "foodType": "chicken", "name": "Bone-in chicken", "packaging": "open rectangular paperboard box with a tuck lid, plain light interior", "evidence": "needs-photo-check"},
+      {"id": "tenders", "foodType": "tenders", "name": "Tenders", "packaging": "open rectangular paperboard box with a tuck lid, plain light interior", "evidence": "needs-photo-check"},
+      {"id": "cajun-fries", "foodType": "fries", "name": "Cajun fries", "packaging": "upright paperboard fry carton, plain white, lightly battered seasoned fries", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "kfc", "name": "KFC", "status": "active",
+    "items": [
+      {"id": "chicken-bucket", "foodType": "bucket", "name": "Chicken bucket", "packaging": "round tapered coated-paper bucket, plain white, lid off, pieces piled just above the rim", "evidence": "needs-photo-check"},
+      {"id": "chicken-sandwich", "foodType": "sandwich", "name": "Chicken sandwich", "packaging": "sits on its opened foil-lined paper pouch, silver lining showing", "evidence": "needs-photo-check"},
+      {"id": "famous-bowl", "foodType": "bowl", "name": "Famous Bowl", "packaging": "round plastic bowl, plain, lid removed", "evidence": "needs-photo-check"},
+      {"id": "tenders", "foodType": "tenders", "name": "Tenders", "packaging": "open rectangular paperboard box, plain white", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "raising-canes", "name": "Raising Cane's", "status": "active",
+    "items": [
+      {"id": "box-combo", "foodType": "tenders", "name": "Box combo", "packaging": "wide shallow hinged takeout box, plain white, opened flat, with tenders, crinkle fries, toast, coleslaw cup and a lidded sauce cup", "evidence": "needs-photo-check"},
+      {"id": "sandwich-combo", "foodType": "sandwich", "name": "Sandwich combo", "packaging": "sits on its opened greaseproof paper wrap, plain white", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "zaxbys", "name": "Zaxby's", "status": "active",
+    "items": [
+      {"id": "chicken-fingerz-plate", "foodType": "tenders", "name": "Chicken Fingerz plate", "packaging": "wide shallow hinged takeout box, opened flat, plain white", "evidence": "needs-photo-check"},
+      {"id": "zalad", "foodType": "salad", "name": "Zalad", "packaging": "wide shallow rectangular takeout container, lid removed", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "bojangles", "name": "Bojangles", "status": "active",
+    "items": [
+      {"id": "chicken-biscuit", "foodType": "sandwich", "name": "Chicken biscuit", "packaging": "sits on its opened greaseproof paper wrap, plain white", "evidence": "needs-photo-check"},
+      {"id": "bone-in-chicken", "foodType": "chicken", "name": "Bone-in chicken", "packaging": "open rectangular paperboard box with a tuck lid, plain white", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "wingstop", "name": "Wingstop", "status": "active",
+    "items": [
+      {"id": "wings", "foodType": "wings", "name": "Wings", "packaging": "shallow rectangular takeout box lined with plain white greaseproof paper, sauced wings in one layer", "evidence": "needs-photo-check"},
+      {"id": "seasoned-fries", "foodType": "fries", "name": "Seasoned fries", "packaging": "open paperboard carton lined with plain paper", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "buffalo-wild-wings", "name": "Buffalo Wild Wings", "status": "active",
+    "items": [
+      {"id": "wings", "foodType": "wings", "name": "Wings", "packaging": "shallow rectangular takeout container, lid open, plain white paper liner", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "taco-bell", "name": "Taco Bell", "status": "active",
+    "items": [
+      {"id": "crunchy-soft-taco", "foodType": "taco", "name": "Crunchy / soft taco", "packaging": "held upright in a narrow open plain white paper sleeve", "evidence": "needs-photo-check"},
+      {"id": "crunchwrap", "foodType": "wrap", "name": "Crunchwrap", "packaging": "cut in half to show the layers, resting on its opened plain white paper wrap", "evidence": "needs-photo-check"},
+      {"id": "burrito", "foodType": "burrito", "name": "Burrito", "packaging": "cut in half to show the filling, resting on its opened plain white paper wrap", "evidence": "needs-photo-check"},
+      {"id": "bowls", "foodType": "bowl", "name": "Bowls (Power Menu, Cantina Chicken)", "packaging": "round black plastic bowl, clear lid removed", "evidence": "needs-photo-check"},
+      {"id": "nachos-bellgrande", "foodType": "nachos", "name": "Nachos BellGrande", "packaging": "shallow paperboard tray, plain", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "chipotle", "name": "Chipotle", "status": "active",
+    "items": [
+      {"id": "burrito-bowl", "foodType": "bowl", "name": "Burrito bowl", "packaging": "round-cornered natural brown moulded-fibre bowl with a matte pulp texture, lid removed", "evidence": "documented"},
+      {"id": "burrito", "foodType": "burrito", "name": "Burrito", "packaging": "cut in half to show the filling, lower part still wrapped in crinkled silver foil", "evidence": "needs-photo-check"},
+      {"id": "tacos", "foodType": "taco", "name": "Tacos", "packaging": "three tacos side by side on a sheet of crinkled silver foil", "evidence": "needs-photo-check"},
+      {"id": "salad", "foodType": "salad", "name": "Salad", "packaging": "round-cornered natural brown moulded-fibre bowl with a matte pulp texture, lid removed", "evidence": "documented"},
+      {"id": "chips-and-guacamole", "foodType": "nachos", "name": "Chips and guacamole", "packaging": "opened plain brown kraft paper bag of chips beside a small clear plastic cup", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "qdoba", "name": "Qdoba", "status": "active",
+    "items": [
+      {"id": "burrito-bowl", "foodType": "bowl", "name": "Burrito bowl", "packaging": "round takeout bowl, plain, lid removed", "evidence": "needs-photo-check"},
+      {"id": "burrito", "foodType": "burrito", "name": "Burrito", "packaging": "cut in half, lower part wrapped in crinkled silver foil", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "moes-southwest-grill", "name": "Moe's Southwest Grill", "status": "active",
+    "items": [
+      {"id": "burrito", "foodType": "burrito", "name": "Burrito", "packaging": "cut in half, lower part wrapped in crinkled silver foil", "evidence": "needs-photo-check"},
+      {"id": "bowl", "foodType": "bowl", "name": "Bowl", "packaging": "round takeout bowl, plain, lid removed", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "del-taco", "name": "Del Taco", "status": "active",
+    "items": [
+      {"id": "tacos", "foodType": "taco", "name": "Tacos", "packaging": "held upright in a narrow open plain white paper sleeve", "evidence": "needs-photo-check"},
+      {"id": "burrito", "foodType": "burrito", "name": "Burrito", "packaging": "cut in half on its opened plain white paper wrap", "evidence": "needs-photo-check"},
+      {"id": "crinkle-fries", "foodType": "fries", "name": "Crinkle fries", "packaging": "upright paperboard fry carton, plain white", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "panda-express", "name": "Panda Express", "status": "active",
+    "items": [
+      {"id": "bowl", "foodType": "bowl", "name": "Bowl", "packaging": "round black plastic bowl, clear lid removed", "evidence": "needs-photo-check"},
+      {"id": "plate", "foodType": "plate", "name": "Plate", "packaging": "rectangular three-compartment takeout container, lid open", "evidence": "needs-photo-check"},
+      {"id": "rangoons-egg-rolls", "foodType": "sides", "name": "Rangoons / egg rolls", "packaging": "small open plain white paper bag laid flat, items partly out", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "subway", "name": "Subway", "status": "active",
+    "items": [
+      {"id": "sub", "foodType": "sub", "name": "Sub", "packaging": "cut in half with the filling facing the camera, on its opened plain white paper wrap", "evidence": "needs-photo-check"},
+      {"id": "salad-protein-bowl", "foodType": "salad", "name": "Salad / protein bowl", "packaging": "round takeout bowl, clear lid removed", "evidence": "needs-photo-check"},
+      {"id": "wrap", "foodType": "wrap", "name": "Wrap", "packaging": "cut in half with the filling facing the camera, on its opened plain white paper wrap", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "jersey-mikes", "name": "Jersey Mike's", "status": "active",
+    "items": [
+      {"id": "sub", "foodType": "sub", "name": "Sub", "packaging": "cut in half with the filling facing the camera, on its opened plain white paper wrap", "evidence": "needs-photo-check"},
+      {"id": "sub-in-a-tub", "foodType": "bowl", "name": "Sub in a tub", "packaging": "rectangular takeout container, lid removed", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "jimmy-johns", "name": "Jimmy John's", "status": "active",
+    "items": [
+      {"id": "sub", "foodType": "sub", "name": "Sub", "packaging": "cut in half with the filling facing the camera, lower part in a snug plain white paper wrap", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "firehouse-subs", "name": "Firehouse Subs", "status": "active",
+    "items": [
+      {"id": "hot-sub", "foodType": "sub", "name": "Hot sub", "packaging": "cut in half with the filling facing the camera, on its opened plain white paper wrap", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "arbys", "name": "Arby's", "status": "active",
+    "items": [
+      {"id": "roast-beef-sandwich", "foodType": "sandwich", "name": "Roast beef sandwich", "packaging": "sits on its opened foil-backed paper wrap, thin-shaved ruffled roast beef", "evidence": "needs-photo-check"},
+      {"id": "curly-fries", "foodType": "fries", "name": "Curly fries", "packaging": "upright paperboard fry carton, plain white, seasoned curly fries", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "cava", "name": "CAVA", "status": "active",
+    "items": [
+      {"id": "bowl", "foodType": "bowl", "name": "Bowl", "packaging": "round natural moulded-fibre bowl, lid removed", "evidence": "needs-photo-check"},
+      {"id": "pita", "foodType": "wrap", "name": "Pita", "packaging": "cut in half, lower part wrapped in crinkled silver foil", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "sweetgreen", "name": "Sweetgreen", "status": "active",
+    "items": [
+      {"id": "salad-warm-bowl", "foodType": "salad", "name": "Salad / warm bowl", "packaging": "round natural moulded-fibre bowl, matte pulp texture, lid removed", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "panera-bread", "name": "Panera Bread", "status": "active",
+    "items": [
+      {"id": "soup", "foodType": "soup", "name": "Soup", "packaging": "round paper cup, plain white, lid removed", "evidence": "needs-photo-check"},
+      {"id": "sandwich", "foodType": "sandwich", "name": "Sandwich", "packaging": "cut in half with the filling facing the camera, on plain white deli paper", "evidence": "needs-photo-check"},
+      {"id": "salad", "foodType": "salad", "name": "Salad", "packaging": "wide round takeout bowl, clear lid removed", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "starbucks", "name": "Starbucks", "status": "active",
+    "items": [
+      {"id": "iced-drink", "foodType": "drink", "name": "Iced drink", "packaging": "clear plastic cup with a clear flat lid", "evidence": "needs-photo-check"},
+      {"id": "hot-drink", "foodType": "drink", "name": "Hot drink", "packaging": "plain white paper cup with a white lid", "evidence": "needs-photo-check"},
+      {"id": "breakfast-sandwich", "foodType": "breakfast", "name": "Breakfast sandwich", "packaging": "sits on its opened plain brown kraft paper bag", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "dunkin", "name": "Dunkin'", "status": "active",
+    "items": [
+      {"id": "donuts", "foodType": "dessert", "name": "Donuts", "packaging": "plain white open paperboard box", "evidence": "needs-photo-check"},
+      {"id": "iced-coffee", "foodType": "drink", "name": "Iced coffee", "packaging": "clear plastic cup with a clear flat lid", "evidence": "needs-photo-check"},
+      {"id": "breakfast-sandwich", "foodType": "breakfast", "name": "Breakfast sandwich", "packaging": "sits on its opened greaseproof paper wrap, plain white", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "dominos", "name": "Domino's", "status": "active",
+    "items": [
+      {"id": "pizza", "foodType": "pizza", "name": "Pizza", "packaging": "square corrugated cardboard pizza box, open, plain brown kraft interior", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "pizza-hut", "name": "Pizza Hut", "status": "active",
+    "items": [
+      {"id": "pizza", "foodType": "pizza", "name": "Pizza", "packaging": "square corrugated cardboard pizza box, open, plain interior, thick pan crust", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "papa-johns", "name": "Papa Johns", "status": "active",
+    "items": [
+      {"id": "pizza", "foodType": "pizza", "name": "Pizza", "packaging": "square corrugated cardboard pizza box, open, plain interior", "evidence": "needs-photo-check"}
+    ]
+  },
+  {
+    "id": "little-caesars", "name": "Little Caesars", "status": "active",
+    "items": [
+      {"id": "pizza", "foodType": "pizza", "name": "Pizza", "packaging": "square corrugated cardboard pizza box, open, plain interior", "evidence": "needs-photo-check"},
+      {"id": "breadsticks", "foodType": "sides", "name": "Breadsticks", "packaging": "plain white paper bag laid flat, breadsticks partly out", "evidence": "needs-photo-check"}
+    ]
+  }
+]

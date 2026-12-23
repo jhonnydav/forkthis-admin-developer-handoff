@@ -116,7 +116,12 @@ class ForkThisStudioCompiler:
         if is_restaurant:
             rest_cfg = self.config["restaurants"].get(category)
             if not rest_cfg:
-                raise ValueError(f"Unknown restaurant category: {category}")
+                # Restaurants from the app's prompt database send their own full prompt.
+                rest_cfg = {
+                    "packaging_type": "Plain unbranded takeout packaging",
+                    "style_instructions": "Natural, true-to-menu food.",
+                    "negative_prompt": "logos, text, branding",
+                }
             selected_angle = camera_angle or rest_cfg.get("default_camera_angle", "eye_level_0deg")
             packaging = rest_cfg["packaging_type"]
             style_inst = rest_cfg["style_instructions"]
@@ -125,7 +130,7 @@ class ForkThisStudioCompiler:
             selected_angle = camera_angle or "eye_level_0deg"
             plate_desc = self.config["home_cook_plates"].get(category, category or "matte white ceramic dinner plate")
             packaging = f"Home kitchen plating presentation on a {plate_desc}"
-            style_inst = "Artisanal home-cooked freshness, authentic culinary presentation, crisp natural garnishes, calibrated single-serving portion."
+            style_inst = "Artisanal home-cooked freshness, authentic culinary presentation, nothing added that is not listed, calibrated single-serving portion."
             neg_p = "commercial packaging, fast food wrappers, corporate logos, labels, watermarks"
 
         if exclusions and exclusions.strip():
@@ -198,7 +203,7 @@ class ForkThisStudioCompiler:
         return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGBA")
 
     def verify_pure_white_corners(self, image: Image.Image) -> bool:
-        """Verify the 4 extreme outer corner pixels are strictly #FFFFFF."""
+        """Verify the 4 outer corners are close to the #CDCDCD grey backdrop."""
         img = image.convert("RGB")
         w, h = img.size
         corners = [
@@ -207,7 +212,7 @@ class ForkThisStudioCompiler:
             img.getpixel((0, h - 1)),
             img.getpixel((w - 1, h - 1)),
         ]
-        return all(pixel == (255, 255, 255) for pixel in corners)
+        return all(abs(channel - 205) <= 12 for pixel in corners for channel in pixel)
 
     def resize_for_output(
         self,
@@ -224,8 +229,8 @@ class ForkThisStudioCompiler:
         if image.size == (target_w, target_h):
             return image
 
-        # Pad or fit onto pure #FFFFFF canvas so we never crop food edges
-        canvas = Image.new("RGBA", (target_w, target_h), (255, 255, 255, 255))
+        # Pad with the image's own backdrop colour so we never crop food edges
+        canvas = Image.new("RGBA", (target_w, target_h), image.convert("RGBA").getpixel((0, 0)))
         fitted = image.copy()
         fitted.thumbnail((target_w, target_h), Image.Resampling.LANCZOS)
         offset = ((target_w - fitted.width) // 2, (target_h - fitted.height) // 2)
@@ -376,7 +381,7 @@ class ForkThisStudioCompiler:
                             {
                                 "text": (
                                     f"Edit this studio food photograph: {instruction}. "
-                                    "Maintain the pure #FFFFFF seamless studio background, soft grounded contact shadow, "
+                                    "Maintain the plain #CDCDCD grey studio background, faint contact shadow, "
                                     "and unbranded packaging with zero logos or text."
                                 )
                             },

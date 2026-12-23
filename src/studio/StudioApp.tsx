@@ -32,6 +32,7 @@ import LibraryView from "./components/LibraryView";
 import CardStudioView from "./components/CardStudioView";
 import WorkspaceOverview from "./components/WorkspaceOverview";
 import RestaurantPrompts from "./components/RestaurantPrompts";
+import { withPromptRestaurants } from "./promptSystem/studioRestaurants";
 import {
   API_BASE,
   ConsumerCard,
@@ -224,7 +225,7 @@ export default function ForkThisStudioPage() {
     fetch(`${API_BASE}/api/config`)
       .then((res) => res.json())
       .then((data: StudioConfig) => {
-        setConfig(data);
+        setConfig(withPromptRestaurants(data));
       })
       .catch(() => {});
 
@@ -418,7 +419,7 @@ export default function ForkThisStudioPage() {
           `Compiling ForkThis! Studio brief for "${derivedTitle}":`,
           `1. Mode & Vessel: ${activeVesselLabel} (${dishType === "restaurant" ? "unbranded QSR packaging, zero logos" : "matte white ceramic dishware"}).`,
           `2. Camera Geometry: Locked to ${angleLabel} at ${aspectRatio} aspect ratio.`,
-          `3. Lighting & Surface: 5500K commercial high-key diffusion with grounded contact shadow and #FFFFFF edge normalization.`,
+          `3. Lighting & Surface: 5500K commercial high-key diffusion with faint contact shadow on a #CDCDCD grey backdrop.`,
         ].join("\n\n");
 
         const media: AiSampleMedia[] = responses.map((r, idx) => ({
@@ -782,7 +783,7 @@ export default function ForkThisStudioPage() {
 
   return (
     <div className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
-      {showRestaurantPrompts && <RestaurantPrompts onClose={() => setShowRestaurantPrompts(false)} />}
+      {showRestaurantPrompts && <RestaurantPrompts onClose={() => { setShowRestaurantPrompts(false); setConfig(current => current && withPromptRestaurants(current)); }} />}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div className="min-w-0">
           {mainView === "overview" ? (
@@ -961,7 +962,7 @@ export default function ForkThisStudioPage() {
                   <div className="text-center space-y-2.5">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-border-default shadow-sm text-[11px] font-semibold text-brand-navy">
                       <Sparkle className="w-3.5 h-3.5 text-accent-ink" weight="fill" />
-                      <span>Pure #FFFFFF Studio Photography</span>
+                      <span>Grey #CDCDCD Studio Photography</span>
                     </div>
                     <h2 className="text-2xl sm:text-[26px] font-bold tracking-tight text-brand-navy">
                       What are we shooting today?
@@ -978,7 +979,7 @@ export default function ForkThisStudioPage() {
                         preset: QUICK_PRESETS[0],
                         img: `${API_BASE}/mockups/chipotle.png`,
                         tag: "90° Overhead",
-                        sub: "Foil Bowl · No Logos",
+                        sub: "Fibre Bowl · No Logos",
                       },
                       {
                         preset: QUICK_PRESETS[1],

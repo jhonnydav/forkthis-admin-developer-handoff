@@ -1,7 +1,7 @@
 {
   "studio_settings": {
-    "lighting": "Commercial high-key food photography lighting (5500K), soft diffuse top key light, subtle fill light, zero harsh micro-shadows, soft grounded ambient occlusion contact shadow directly beneath container",
-    "background": "Pure clean #FFFFFF seamless studio white background, infinite white backdrop, absolute white border edges",
+    "lighting": "Commercial high-key food photography lighting (5500K), soft diffuse top key light, subtle fill light, zero harsh micro-shadows, only a faint soft contact shadow directly beneath the food",
+    "background": "Plain seamless #CDCDCD grey studio surface and background",
     "shot_fidelity": "Hyper-realistic commercial food photography, crisp food textures, glistening natural juices, calibrated single-serving portions, high detail"
   },
   "camera_plates": {
@@ -25,8 +25,8 @@
     "chipotle": {
       "display_name": "Chipotle Style",
       "cuisine_type": "Mexican & Bowls",
-      "packaging_type": "Unbranded raw pressed aluminum foil burrito bowl with rolled rim edge, unbleached brown compostable paper lid placed nearby",
-      "packaging_material": "Molded unbleached fiber & pressed aluminum rim",
+      "packaging_type": "Unbranded moulded-fibre burrito bowl with a rolled rim, unbleached brown compostable paper lid placed nearby",
+      "packaging_material": "Moulded unbleached fibre",
       "packaging_color_signature": "Natural tan fiber & silver foil",
       "default_camera_angle": "overhead_90deg",
       "negative_prompt": "logos, Chipotle branding, printed trademarks, text, stickers, branded bags",
@@ -145,7 +145,7 @@
     "wendys": {
       "display_name": "Wendy's Style",
       "cuisine_type": "Burgers",
-      "packaging_type": "Unbranded plain white foil-lined square burger wrap resting on a pure #FFFFFF white studio background",
+      "packaging_type": "Unbranded plain white foil-lined square burger wrap resting",
       "packaging_material": "Unprinted foil-laminated white paper wrap",
       "packaging_color_signature": "Crisp white & silver foil interior",
       "default_camera_angle": "eye_level_0deg",

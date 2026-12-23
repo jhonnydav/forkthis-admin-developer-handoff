@@ -116,7 +116,7 @@ export default function LibraryView({
                   {item.white_edge_verified && (
                     <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#ECFDF5] text-[#065F46]">
                       <CheckCircle className="w-3 h-3" weight="fill" />
-                      #FFFFFF
+                      #CDCDCD
                     </span>
                   )}
                 </div>
