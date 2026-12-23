@@ -16,6 +16,7 @@ export function crumbsFor(pathname: string): Crumb[] {
     case 'users': return [{ label: 'Analyse' }, { label: 'People' }]
     case 'performance': return [{ label: 'Analyse' }, { label: 'Content analytics' }]
     case 'review': return second ? [{ label: 'Review', to: '/review' }, { label: 'Item' }] : [{ label: 'Review' }]
+    case 'feedback': return [{ label: 'Manage' }, { label: 'Feedback' }]
     case 'settings': return [{ label: 'Settings' }]
     case 'media': return second === 'queue' ? [content, { label: 'Media library', to: '/media' }, { label: 'Image queue' }] : [content, { label: 'Media library' }]
     case 'images': return [content, { label: 'Generate images' }]

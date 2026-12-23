@@ -27,6 +27,7 @@ const ContentPerformance = lazy(() =>
   import('@/screens/ContentPerformance').then((m) => ({ default: m.ContentPerformance })),
 )
 const Support = lazy(() => import('@/screens/Support').then((m) => ({ default: m.Support })))
+const FeedbackInbox = lazy(() => import('@/screens/FeedbackInbox').then((m) => ({ default: m.FeedbackInbox })))
 const Settings = lazy(() => import('@/screens/Settings').then((m) => ({ default: m.Settings })))
 
 /** Matches the shape of what is loading — a bare spinner makes the layout
@@ -70,6 +71,7 @@ export const router = createBrowserRouter([
       { path: '/review', element: <ReviewQueue /> },
       { path: '/review/:id', element: <ReviewDetail /> },
       { path: '/design-system', element: <Navigate to="/content" replace /> },
+      { path: '/feedback', element: split(<FeedbackInbox />) },
       { path: '/support', element: split(<Support />) },
       { path: '/settings', element: split(<Settings />) },
       { path: '*', element: <NotFound /> },

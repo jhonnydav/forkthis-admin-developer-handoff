@@ -54,6 +54,7 @@ const GROUPS: Group[] = [
     items: [
       { to: '/content', label: 'Content', icon: 'contentManagement', also: ['/content', '/create', '/studio', '/media', '/presets', '/images'] },
       { to: '/review', label: 'Review', icon: 'reviewQueue', badge: 'in_review' },
+      { to: '/feedback', label: 'Feedback', icon: 'mail' },
       { to: '/support', label: 'Support', icon: 'support' },
       { to: '/settings', label: 'Settings', icon: 'settings', adminOnly: true },
     ],
