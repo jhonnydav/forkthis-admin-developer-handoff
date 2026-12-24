@@ -99,8 +99,8 @@ function difference(actual: number, baseline: number, unit: string, equal: strin
   return Math.abs(delta) + ' ' + unit + (delta > 0 ? ' more' : ' less') + nutrient
 }
 
-export function FastHackComparisonStep({ draft, totals, macroReady, onOrder }: {
-  draft: OrderDraft; totals: { calories: number; protein_g: number }; macroReady: boolean; onOrder: (patch: Partial<OrderDraft>) => void
+export function FastHackComparisonStep({ draft, totals, macroReady, onOrder, fullComparison = false }: {
+  draft: OrderDraft; totals: { calories: number; protein_g: number; carbs_g?: number; fat_g?:number; fiber_g?:number }; fullComparison?: boolean; macroReady: boolean; onOrder: (patch: Partial<OrderDraft>) => void
 }) {
   const id = useId()
   const existing = savedOrder(draft).comparison
@@ -115,6 +115,12 @@ export function FastHackComparisonStep({ draft, totals, macroReady, onOrder }: {
       <Field label="Usual order calories (kcal)" htmlFor={id + '-kcal'}><Input id={id + '-kcal'} type="number" min="0" max="10000" step="any" value={draft.usualCalories} onChange={e => onOrder({ usualCalories: e.target.value })} /></Field>
       <Field label="Usual order protein (g)" htmlFor={id + '-protein'}><Input id={id + '-protein'} type="number" min="0" max="1000" step="any" value={draft.usualProtein} onChange={e => onOrder({ usualProtein: e.target.value })} /></Field>
     </div>
+    {fullComparison && <div className="overflow-auto rounded-xl border border-border-default"><table className="w-full text-left text-sm"><caption className="px-3 py-2 text-left font-semibold">Measured nutrition per serving</caption><thead><tr>{["Nutrient","This order","Usual order"].map(col=><th key={col} scope="col" className="border-t p-2">{col}</th>)}</tr></thead><tbody>{([
+        ["Calories", "kcal", macroReady ? totals.calories : undefined, existing?.calories], ["Protein","g",macroReady ? totals.protein_g : undefined,existing?.protein_g],
+        ["Carbs","g",macroReady ? totals.carbs_g : undefined,undefined], ["Fat","g",macroReady ? totals.fat_g : undefined,undefined],
+        ["Sodium","mg",undefined,undefined], ["Sugar","g",undefined,undefined], ["Fiber","g",macroReady ? totals.fiber_g : undefined,undefined],
+      ] as const).map(([label,unit,current,usual])=><tr key={label} className="border-t"><th scope="row" className="p-2 font-medium">{label}</th><td className="p-2 tabular-nums">{current == null ? "Not available" : current+unit}</td><td className="p-2 tabular-nums">{usual == null ? "Not available" : usual+unit}</td></tr>)}</tbody></table>
+      <p className="border-t p-2 text-xs text-text-secondary">Only verified values are compared. The current service supports usual-order calories and protein; unavailable values are not zero.</p></div>}
     <p className="text-xs text-text-secondary">Use the restaurant’s published nutrition for the same serving. If you can’t verify these values, leave the comparison blank.</p>
     <div className="rounded-xl border border-border-default bg-background-warm p-4">
       <h3 className="text-sm font-bold text-brand-navy">This order</h3>

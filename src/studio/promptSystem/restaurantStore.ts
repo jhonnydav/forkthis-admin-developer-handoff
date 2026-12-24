@@ -51,3 +51,15 @@ export function findPackaging(restaurant: string, dish: string): Item | undefine
     .filter(item => Object.hasOwn(ANGLE_BY_FOOD, item.foodType) && WORDS[item.foodType]?.test(dish))
     .sort((a, b) => score(b) - score(a))[0]
 }
+
+// A local review record only. Write the new restaurant and its confirmed style together.
+export function saveReviewedRestaurant(input: Restaurant, style: {version:1;branch:string;sourceNote:string;approvedReference:string;referenceNames:string[];style:string}) {
+  const draft = parseNewRestaurant(JSON.stringify(input))
+  if (!style.approvedReference || !style.style.trim()) throw new Error('Choose a reference and review its style first.')
+  if (allRestaurants().some(r=>r.id===draft.id || nameKey(r.name)===nameKey(draft.name))) throw new Error('This restaurant already exists. Nothing was replaced.')
+  // Refuse to overwrite malformed existing storage as though it were empty.
+  const raw=localStorage.getItem(KEY)
+  const prior:unknown=raw===null?[]:JSON.parse(raw)
+  if (!Array.isArray(prior) || prior.some(r=>!r || typeof r.id!=='string' || !Array.isArray(r.items))) throw new Error('Existing restaurant data is unreadable. Nothing was replaced.')
+  localStorage.setItem(KEY,JSON.stringify([...prior,{...draft,status:'active',reviewStyle:style}]))
+}

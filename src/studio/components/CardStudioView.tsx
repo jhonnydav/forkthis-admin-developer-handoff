@@ -1,7 +1,9 @@
+import { AdminTags, uniqueTags } from "./AdminTags";
+import { LocationSetup, RestaurantStyleConfirmation, emptyLocation, type LocationBrief } from "./LocationSetup";
 import { RestaurantAutocomplete } from "@/studio/components/RestaurantAutocomplete";
 import { studioFetch as fetch, STUDIO_DEMO } from "@/studio/demoApi";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Plus, Trash, Image as ImageIcon, X, ArrowRight, ArrowLeft, Camera, Check, UploadSimple } from "@phosphor-icons/react";
 import { cardPhotoUrl, prepareCardPhoto } from "../cardPhoto";
 import { benefitLines, CardBenefitsFields, emptyBenefits, type CardBenefitsDraft, FastHackComparisonStep, FastHackOrderStep, comparisonError, orderDraft, savedOrder, type OrderDraft } from "./FastHackOrderStep";
@@ -13,6 +15,12 @@ import FoodCardPreview from "./FoodCardPreview";
 import { API_BASE, CardIngredient, ConsumerCard, INITIAL_QSR_RECORDS, LibraryItem, StudioConfig } from "../types";
 
 interface CardStudioViewProps {
+  proposed?: boolean;
+  imageEditor?: ReactNode;
+  selectionCanvas?: ReactNode;
+  selectionChat?: ReactNode;
+  existingAdminTags?: string[];
+  onLocationSaved?: () => void;
   libraryItems: LibraryItem[];
   catalog: readonly CatalogTemplate[];
   catalogStatus: "loading" | "ready" | "unavailable";
@@ -36,6 +44,7 @@ interface CardStudioViewProps {
     card_type: "food_hack" | "recipe";
     chain_or_prep: string;
     description: string;
+    locationBrief?: LocationBrief;
   }) => void;
   onToast: (msg: string) => void;
 }
@@ -51,6 +60,7 @@ const RECIPE_TAGS = [
 ];
 
 export default function CardStudioView({
+  proposed = false, imageEditor, selectionCanvas, selectionChat, onLocationSaved, existingAdminTags=[],
   libraryItems,
   catalog,
   catalogStatus,
@@ -86,10 +96,17 @@ export default function CardStudioView({
   const [title, setTitle] = useState("");
   const [chainOrPrep, setChainOrPrep] = useState("");
   const [recipeTags, setRecipeTags] = useState<string[]>(["High-Protein"]);
+  const [adminTags, setAdminTags] = useState<string[]>([]);
+  const visibleTags = proposed ? adminTags : recipeTags;
   const [newTag, setNewTag] = useState("");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
 
+  const [showNewLocation, setShowNewLocation] = useState(false);
+  const [locationDraft, setLocationDraft] = useState<LocationBrief>(emptyLocation);
+  const [stagedLocation, setStagedLocation] = useState<LocationBrief | null>(null);
+  const [savedStyleName,setSavedStyleName] = useState("");
+  const draftForCard = proposed && stagedLocation?.name.trim() === chainOrPrep.trim() ? stagedLocation : null;
   const [uploadError, setUploadError] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [draggingPhoto, setDraggingPhoto] = useState(false);
@@ -112,6 +129,12 @@ export default function CardStudioView({
   const fastHack = cardType === "food_hack";
   const photoStep = fastHack ? 4 : 3;
   const ingredientStep = 1;
+  const reviewStep = photoStep + 1;
+  const [returningToReview, setReturningToReview] = useState(false);
+  useEffect(() => {
+    if (!proposed && fastHack && currentStep > photoStep) setCurrentStep(photoStep);
+    if (!proposed) setReturningToReview(false);
+  }, [proposed, fastHack, currentStep, photoStep]);
 
   // Modals / Save
   const [showImagePicker, setShowImagePicker] = useState(false);
@@ -180,6 +203,7 @@ export default function CardStudioView({
   function startFlow(type: "food_hack" | "recipe") {
     focusDishName.current = true;
     setCardType(type);
+    setAdminTags([]);
     setHasChosenType(true);
     setCurrentStep(1);
   }
@@ -193,6 +217,7 @@ export default function CardStudioView({
     setDescription(source.subtitle ?? "");
     setChainOrPrep(source.chain_or_prep);
     setRecipeTags([...(source.dietary_tags ?? [])]);
+    setAdminTags(editingId ? uniqueTags(source.dietary_tags ?? []) : []);
     setImageUrl(source.image_url);
     setIngredients((source.ingredients ?? []).map(item => ({
       ...item,
@@ -242,7 +267,7 @@ export default function CardStudioView({
   }
 
   async function saveCard() {
-    if (!title.trim()) { setCurrentStep(1); setFormError("Enter a dish name."); return; }
+    if (!title.trim()) { setCurrentStep(1); setFormError(proposed && fastHack ? "Enter an order name." : "Enter a dish name."); return; }
     if (fastHack && (!order.order_name.trim() || !cleanSteps.length)) { setCurrentStep(2); setFormError(!order.order_name.trim() ? "Enter the order name." : "Add at least one order instruction."); return; }
     if (fastHack && comparisonError(order)) { setCurrentStep(3); setFormError(comparisonError(order) || "Check the usual order."); return; }
     if (!imageUrl) { setCurrentStep(photoStep); setFormError("Choose a photo before approving this card."); return; }
@@ -261,7 +286,7 @@ export default function CardStudioView({
           subtitle: description.trim(),
           chain_or_prep: cardType === "food_hack" ? chainOrPrep.trim() : "",
           image_url: imageUrl,
-          dietary_tags: cardType === "recipe" ? recipeTags : [],
+          dietary_tags: proposed ? adminTags : cardType === "recipe" ? recipeTags : [],
           ingredients,
           steps: cleanSteps,
           why_it_works: benefitLines(benefits.reasons),
@@ -291,12 +316,12 @@ export default function CardStudioView({
     return <CreateEntry onChoose={startFlow} onTemplate={applyStarterTemplate} onCatalogTemplate={applyCatalogTemplate} catalog={catalog} catalogStatus={catalogStatus} />;
   }
 
-  const stepNames = fastHack ? ["Fast Food Hack details", "Start your order", "Compared to the usual", "Dish photo"] : ["Recipe details", "Instructions", "Dish photo", "Review"];
+  const stepNames = fastHack ? ["Fast Food Hack details", "Start your order", "Compared to the usual", "Dish photo", ...(proposed ? ["Review & Save"] : [])] : ["Recipe details", "Instructions", "Dish photo", proposed ? "Review & Save" : "Review"];
   const completedIngredients = ingredients.length > 0 && !macrosDirty;
   const complete = fastHack
-    ? [!!title.trim() && completedIngredients, !!order.order_name.trim(), !!savedOrder(order).comparison, !!imageUrl]
+    ? [!!title.trim() && completedIngredients, !!order.order_name.trim(), !!savedOrder(order).comparison, !!imageUrl, ...(proposed ? [savedSuccess] : [])]
     : [!!title.trim() && completedIngredients, cleanSteps.length > 0, !!imageUrl, false];
-  const go = (step: number) => { if (currentStep === 1 && step !== 1 && macrosDirty) { setFormError("Calculate the macros for your current ingredients before leaving this step."); return; } setFormError(""); setCurrentStep(step); };
+  const go = (step: number) => { if (currentStep === 1 && step !== 1 && macrosDirty) { setFormError("Calculate the macros for your current ingredients before leaving this step."); return; } setFormError(""); setCurrentStep(step); if (step === reviewStep) setReturningToReview(false); };
   const updateOrder = (patch: Partial<OrderDraft>) => {
     setOrder(prev => ({ ...prev, ...patch })); setFormError(""); setSavedSuccess(false);
   };
@@ -330,6 +355,7 @@ export default function CardStudioView({
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0 rounded-2xl border border-border-default bg-white p-4 shadow-[0_8px_30px_rgba(19,31,56,.035)] sm:p-6" aria-label={stepNames[currentStep - 1]}>
         {formError && <p role="alert" className="mb-4 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">{formError}</p>}
+        {proposed && returningToReview && currentStep !== reviewStep && <div className="mb-4 flex items-center justify-between gap-2 border-b border-border-divider pb-3 text-sm"><span>Editing a reviewed section</span><button type="button" className={secondary} onClick={() => go(reviewStep)}>Return to Review</button></div>}
         {/* STEP 1: FOOD DETAILS */}
         {currentStep === 1 && (
           <section className="space-y-5">
@@ -344,16 +370,16 @@ export default function CardStudioView({
                 htmlFor="forkstudio-dish-name"
                 className="mb-1.5 block text-sm font-semibold text-brand-navy"
               >
-                Dish Name
+                {proposed && fastHack ? "Order Name" : "Dish Name"}
               </label>
               <input
                 id="forkstudio-dish-name"
                 ref={dishNameInput}
                 type="text"
                 value={title}
-                onChange={(e) => { setTitle(e.target.value); setSavedSuccess(false); setFormError(""); }}
+                onChange={(e) => { if (proposed && fastHack && (!order.order_name || order.order_name === title)) setOrder(o => ({...o, order_name: e.target.value})); setTitle(e.target.value); setSavedSuccess(false); setFormError(""); }}
                 aria-required="true"
-                aria-invalid={formError.includes("dish name") || undefined}
+                aria-invalid={formError.includes("dish name") || (proposed && fastHack && formError.includes("order name")) || undefined}
                 placeholder={
                   cardType === "food_hack"
                     ? "High-Protein Double Carnitas Bowl"
@@ -374,8 +400,13 @@ export default function CardStudioView({
                 <RestaurantAutocomplete inputId="forkstudio-restaurant" placeholder="Search locations" ariaLabel="Location" value={chainOrPrep}
                   options={restaurantOptions.map(label => ({ id: label, label }))}
                   onChange={value => { setChainOrPrep(value); setSavedSuccess(false); }} />
+                {proposed && <button type="button" onClick={() => {setShowNewLocation(v=>!v); if (!locationDraft.dish) setLocationDraft(d=>({...d,dish:title}));}} className="mt-1 rounded px-1 py-2 text-sm font-semibold text-primary">{showNewLocation ? "Close Location Setup" : "+ Add New Location"}</button>}
+                {proposed && stagedLocation && chainOrPrep === stagedLocation.name.trim() && <p className="text-xs text-text-secondary">{savedStyleName ? "Style saved locally." : "Brief attached to this draft. Confirm the reusable style in Dish Photo."}</p>}
               </div>
-            ) : (
+            ) : null}
+            {proposed && fastHack && showNewLocation && <LocationSetup options={restaurantOptions} draft={locationDraft} onChange={setLocationDraft} onCancel={()=>setShowNewLocation(false)} onUse={()=>{setStagedLocation(locationDraft);setChainOrPrep(locationDraft.name.trim());setSavedStyleName("");setShowNewLocation(false);setSavedSuccess(false);}}/>}
+            {proposed && <AdminTags selected={adminTags} known={existingAdminTags} onChange={tags=>{setAdminTags(tags);setSavedSuccess(false)}}/>}
+            {!fastHack && !proposed && (
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-brand-navy">
                   Tags
@@ -386,6 +417,7 @@ export default function CardStudioView({
                     return (
                       <button
                         key={tag}
+                        aria-pressed={active}
                         type="button"
                         onClick={() => {
                           setSavedSuccess(false);
@@ -442,14 +474,14 @@ export default function CardStudioView({
             <p className="my-2 text-xs">Match these to foods and verify amounts before recalculating macros.</p>
             <ul className="list-disc space-y-1 break-words pl-5">{templateIngredientHints.map((hint, index) => <li key={index}>{hint}</li>)}</ul>
           </details>}
-          <IngredientStep key={selectedCard?.id || "new"} ingredients={ingredients} requireExplicitGrams={fastHack} onDirtyChange={setMacrosDirty}
+          <IngredientStep showMeasures={proposed} key={selectedCard?.id || "new"} ingredients={ingredients} requireExplicitGrams={fastHack} onDirtyChange={setMacrosDirty}
             onIngredientsChange={next => { setIngredients(next); setMacroOverride(null); setSavedSuccess(false); }} />
         </div>
             {!fastHack && <CardBenefitsFields value={benefits} onChange={updateBenefits} />}
             <div className="flex justify-end pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => !title.trim() ? setFormError("Enter a dish name to continue.") : macrosDirty ? setFormError("Calculate the macros for your current ingredients before continuing.") : go(2)}
+                onClick={() => !title.trim() ? setFormError(proposed && fastHack ? "Enter an order name to continue." : "Enter a dish name to continue.") : macrosDirty ? setFormError("Calculate the macros for your current ingredients before continuing.") : go(2)}
                 className={primary}
               >
                 <span>Continue</span>
@@ -465,7 +497,7 @@ export default function CardStudioView({
           {footer(1, 3, () => !order.order_name.trim() ? "Enter the order name." : !cleanSteps.length ? "Add at least one order instruction." : null)}
         </section>}
         {fastHack && currentStep === 3 && <section>
-          <FastHackComparisonStep draft={order} totals={totals} macroReady={completedIngredients || Boolean(macroOverride && !macrosDirty)} onOrder={updateOrder} />
+          <FastHackComparisonStep fullComparison={proposed} draft={order} totals={totals} macroReady={completedIngredients || Boolean(macroOverride && !macrosDirty)} onOrder={updateOrder} />
           <div className="mt-5 border-t border-border-divider pt-5"><CardBenefitsFields value={benefits} onChange={updateBenefits} /></div>
           {footer(2, 4, () => comparisonError(order))}
         </section>}
@@ -478,6 +510,7 @@ export default function CardStudioView({
             </div>
             {resolvedImgSrc && <span role="status" className="hidden shrink-0 items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-semibold text-primary sm:inline-flex"><Check size={14} /> Photo attached</span>}
           </header>
+          {selectionCanvas ? <>{selectionCanvas}<details className="rounded-xl border border-border-default p-3 text-sm"><summary className="cursor-pointer font-semibold">Edit Dish Context</summary><label className="mt-3 block">Description<textarea className="mt-1 block w-full rounded-lg border p-2" value={description} onChange={e=>{setDescription(e.target.value);setSavedSuccess(false)}}/></label><p className="mt-1 text-xs text-text-secondary">Updates the card draft. Use the chat to change the selected image.</p></details></> : <>
           <div className="overflow-hidden rounded-2xl border border-border-default">
             {resolvedImgSrc && <div className="bg-white px-3 py-3 sm:px-6 sm:py-4">
               <img src={resolvedImgSrc} alt={title ? `${title} dish photo` : "Selected dish photo"} className="mx-auto h-44 max-w-full rounded-lg object-contain sm:h-52" />
@@ -498,11 +531,14 @@ export default function CardStudioView({
             </label>
           </div>
           {uploadError && <p role="alert" className="text-sm text-red-700">{uploadError}</p>}
+          {imageEditor}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={primary} onClick={() => onOpenImageStudio({ title, card_type: cardType, chain_or_prep: chainOrPrep, description })}><Camera size={16} /> Generate image</button>
+            {!imageEditor && <button type="button" data-review-image-launcher={proposed ? true : undefined} className={primary} onClick={() => onOpenImageStudio({ title, card_type: cardType, chain_or_prep: chainOrPrep, description, ...(draftForCard ? { locationBrief:draftForCard } : {}) })}><Camera size={16} /> Generate image</button>}
             <button type="button" className={secondary} onClick={() => setShowImagePicker(true)}><ImageIcon size={16} /> Choose from library</button>
           </div>
-          {fastHack ? approveFooter(3) : footer(2, 4)}
+          </>}
+          {!selectionCanvas && proposed && draftForCard && (!savedStyleName ? <RestaurantStyleConfirmation key={draftForCard.name+"|"+imageUrl} brief={draftForCard} photo={imageUrl} photoSrc={resolvedImgSrc} onSaved={name=>{setSavedStyleName(name);onLocationSaved?.();onToast("Restaurant style saved in this browser");}}/> : <p role="status" className="rounded-lg bg-primary-soft p-3 text-sm">Restaurant style saved locally · Version 1</p>)}
+          {!selectionCanvas && (proposed ? footer(photoStep - 1, reviewStep, () => !imageUrl ? "Choose a photo to review." : null) : fastHack ? approveFooter(3) : footer(2, 4))}
         </section>}
         {!fastHack && currentStep === 2 && <section className="space-y-4">
           <div><h2 className="text-xl font-bold text-[#131F38]">{stepNames[1]}</h2>
@@ -519,13 +555,25 @@ export default function CardStudioView({
           <button type="button" onClick={() => setSteps(prev => [...prev, ""])} className={secondary}><Plus size={15} /> Add step</button>
           {footer(1, 3)}
         </section>}
-        {!fastHack && currentStep === 4 && <section><h2 className="text-xl font-bold text-brand-navy">Review and save</h2><p className="mt-2 text-sm text-text-secondary">Check the card preview and save when ready.</p>{approveFooter(3)}</section>}
+        {proposed && currentStep === reviewStep && <section aria-label="Review entered information" className="space-y-4">
+          <h2 className="text-2xl font-bold text-brand-navy">Review &amp; Save</h2><p className="text-sm text-text-secondary">Check the details below. Edit any section without starting over.</p>
+          {([
+            ["Details", 1, [["Name", title], ["Description", description], ...(fastHack ? [["Location", chainOrPrep],...(draftForCard ? [["Branch or area",draftForCard.branch],["Packaging",draftForCard.packaging],["Style",savedStyleName ? "Version 1 saved in this browser" : "Not saved"]] : [])] : []), ["Tags", visibleTags.join(", ")]]],
+            ["Ingredients & Nutrition", 1, [["Ingredients", ingredients.map(i => i.name + " · " + (i.unit_label || i.grams + "g")).join("\n")], ["Total", (completedIngredients || macroOverride) ? totals.calories+"kcal · Protein "+totals.protein_g+"g · Carbs "+totals.carbs_g+"g · Fat "+totals.fat_g+"g · Fiber "+totals.fiber_g+"g" : "Not recorded"]]],
+            [fastHack ? "Ordering Instructions" : "Preparation", 2, [...(fastHack ? [["Order at the counter", order.order_name], ["Add", order.additions.filter(Boolean).join(", ")], ["Remove", order.removals.filter(Boolean).join(", ")], ["Tip", order.order_tip]] : []), ["Steps", cleanSteps.map((v, i) => (i+1)+". "+v).join("\n")]]],
+            ...(fastHack ? [["Compare to Usual",3, [["Usual order", order.usualName], ["Calories", order.usualCalories ? order.usualCalories+"kcal" : ""], ["Protein", order.usualProtein ? order.usualProtein+"g" : ""], ["Other baseline nutrients","Not available in the current data source"]]]] : []),
+            ["Benefits", fastHack ? 3 : 1, [["Why it works", benefits.reasons], ["Goal benefits", benefits.benefits]]],
+            ["Dish Photo", photoStep, [["Selected photo", imageUrl ? "Attached" : "Not recorded"]]],
+          ] as [string,number,string[][]][]).map(([name, step, pairs]) => <section key={name} className="rounded-xl border border-border-default p-4"><header className="flex items-center justify-between gap-2"><h3 className="font-bold text-brand-navy">{name}</h3><button type="button" aria-label={"Edit "+name} className={secondary} onClick={() => { setReturningToReview(true); go(step); }}>Edit</button></header><dl className="mt-2 space-y-2">{pairs.map(([label,value]) => <div key={label} className="grid min-w-0 grid-cols-[minmax(6rem,1fr)_2fr] gap-3 text-sm"><dt className="text-text-secondary">{label}</dt><dd className="whitespace-pre-line break-words">{value || "Not entered"}</dd></div>)}</dl>{name === "Dish Photo" && resolvedImgSrc && <img src={resolvedImgSrc} className="mt-2 h-20 rounded-lg object-contain" alt="Photo selected for this order" />}</section>)}
+          {approveFooter(photoStep)}
+        </section>}
+        {!proposed && !fastHack && currentStep === 4 && <section><h2 className="text-xl font-bold text-brand-navy">Review and save</h2><p className="mt-2 text-sm text-text-secondary">Check the card preview and save when ready.</p>{approveFooter(3)}</section>}
       </div>
-      <aside className="min-w-0 xl:sticky xl:top-5" aria-label="Live card preview">
+      {currentStep===photoStep && selectionChat ? <aside className="min-w-0 xl:sticky xl:top-5" aria-label="Image workspace actions">{selectionChat}</aside> : <aside className="min-w-0 xl:sticky xl:top-5" aria-label="Live card preview">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Live preview</p>
         <FoodCardPreview cardType={cardType} title={title} description={description} chainOrPrep={chainOrPrep}
-          tags={recipeTags} imageSrc={resolvedImgSrc} totals={totals} ingredients={ingredients} nutritionPending={macrosDirty} steps={cleanSteps} />
-      </aside>
+          tags={visibleTags} imageSrc={resolvedImgSrc} totals={totals} ingredients={ingredients} nutritionPending={macrosDirty} steps={cleanSteps} />
+      </aside>}
       </div>
 
       {/* Image Picker Modal */}

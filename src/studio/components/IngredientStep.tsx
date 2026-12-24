@@ -4,13 +4,14 @@ import { STUDIO_DEMO, studioFetch } from '../demoApi'
 import { API_BASE, type CardIngredient, type UsdaFoodItem } from '../types'
 
 type Props = {
+  showMeasures?: boolean
   requireExplicitGrams?: boolean
   ingredients: CardIngredient[]
   onIngredientsChange: (next: CardIngredient[]) => void
   onDirtyChange?: (dirty: boolean) => void
 }
 
-type DraftRow = { id: string; label: string; grams: string; base: UsdaFoodItem; source: CardIngredient['source'] }
+type DraftRow = { quantity?: string; measure?: string; id: string; label: string; grams: string; base: UsdaFoodItem; source: CardIngredient['source'] }
 type Macros = Pick<CardIngredient, 'calories' | 'protein_g' | 'carbs_g' | 'fat_g' | 'fiber_g'>
 const KEYS = ['calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g'] as const
 const ZERO: Macros = { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0 }
@@ -30,7 +31,8 @@ function currentRow(item: CardIngredient): DraftRow {
     name: item.name,
     ...Object.fromEntries(KEYS.map(key => [key, item.grams > 0 ? item[key] / item.grams * 100 : ZERO[key]])) as Macros,
   }
-  return { id: item.id, label: item.name, grams: String(item.grams), source: item.source, base }
+  const portion = /^(\d+(?:\.\d+)?)\s+(cups?|scoops?|pieces?|servings?)$/i.exec(item.unit_label)
+  return { quantity: portion?.[1] ?? String(item.grams), measure: portion?.[2].replace(/s$/, '') ?? 'g', id: item.id, label: item.name, grams: String(item.grams), source: item.source, base }
 }
 
 function lookupResult(value: unknown): value is UsdaFoodItem {
@@ -128,7 +130,7 @@ function NutritionSource() {
   )
 }
 
-export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange, requireExplicitGrams = false }: Props) {
+export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange, requireExplicitGrams = false, showMeasures = false }: Props) {
   const [rows, setRows] = useState<DraftRow[]>(() => ingredients.map(currentRow))
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<UsdaFoodItem[]>([])
@@ -138,8 +140,11 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
   const [active, setActive] = useState(-1)
   const id = useId()
   const confirmedById = new Map(ingredients.map(item => [item.id, item]))
-  const dirty = rows.length !== ingredients.length || rows.some((row, idx) => row.id !== ingredients[idx]?.id || Number(row.grams) !== ingredients[idx]?.grams)
-  const canGenerate = dirty && rows.every(canScale)
+  function labelFor(row: DraftRow) {
+    return showMeasures && row.measure && row.measure !== "g" ? row.quantity + " " + row.measure + (Number(row.quantity) === 1 ? "" : "s") : row.grams + " g"
+  }
+  const dirty = rows.length !== ingredients.length || rows.some((row, idx) => row.id !== ingredients[idx]?.id || Number(row.grams) !== ingredients[idx]?.grams || (showMeasures && (row.measure !== currentRow(ingredients[idx]).measure || (row.measure !== "g" && row.quantity !== currentRow(ingredients[idx]).quantity))))
+  const canGenerate = dirty && rows.every(row => canScale(row) && (!showMeasures || row.measure === "g" || validGrams(row.quantity ?? "")))
   const scope = query.trim()
   const visible = open && scope.length >= 2
   const activeId = active >= 0 && resultQuery === scope && results[active] ? `${id}-result-${active}` : undefined
@@ -182,7 +187,7 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
 
   const add = (food: UsdaFoodItem) => {
     const id = `ing-${Date.now()}-${addSequence.current++}`
-    setRows(current => [...current, { id, label: food.name, grams: requireExplicitGrams && !STUDIO_DEMO ? '' : '100', base: food, source: STUDIO_DEMO ? 'manual' : 'usda' }])
+    setRows(current => [...current, { id, label: food.name, measure: "g", quantity: "", grams: requireExplicitGrams && !STUDIO_DEMO ? '' : '100', base: food, source: STUDIO_DEMO ? 'manual' : 'usda' }])
     setQuery('')
     setResults([])
     setResultQuery('')
@@ -196,7 +201,7 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
     if (!canGenerate) return
     onIngredientsChange(rows.map(row => {
       const grams = Number(row.grams)
-      return { id: row.id, name: row.label, grams, unit_label: `${grams} g`, source: row.source, base_per_100g: row.base, ...scaleToGrams(row.base, grams) }
+      return { id: row.id, name: row.label, grams, unit_label: labelFor(row), source: row.source, base_per_100g: row.base, ...scaleToGrams(row.base, grams) }
     }))
   }
 
@@ -204,7 +209,7 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-bold text-brand-navy">Ingredients &amp; macros</h2>
-        <p className="mt-1 text-sm text-slate-600">Choose ingredients and enter grams.</p>
+        <p className="mt-1 text-sm text-slate-600">{showMeasures ? "Choose an ingredient, its quantity and measurement. For a household measure, enter the actual total weight to calculate nutrition." : "Choose ingredients and enter grams."}</p>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
@@ -278,7 +283,11 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
             <div key={row.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="min-w-0 flex-1 basis-32 break-words text-sm font-semibold text-brand-navy">{row.label}</p>
-                <label className="flex items-center gap-2 text-xs text-slate-600">
+                {showMeasures ? <div className="flex flex-wrap items-end gap-2">
+                  <label className="grid gap-1 text-xs text-text-secondary">Quantity<input type="number" step="any" min="0" aria-label={`Quantity for ${row.label}`} value={row.measure === "g" ? row.grams : row.quantity ?? ""} onChange={e => {const v=e.target.value; setRows(prev => prev.map(x => x.id !== row.id ? x : x.measure === "g" ? {...x, grams:v, quantity:v} : {...x, quantity:v, grams:""}))}} className="h-10 w-20 rounded-lg border px-2" /></label>
+                  <label className="grid gap-1 text-xs text-text-secondary">Measurement<select aria-label={`Measurement for ${row.label}`} value={row.measure ?? "g"} onChange={e => {const v=e.target.value; setRows(prev => prev.map(x => x.id !== row.id ? x : {...x, measure:v, quantity:"", grams:""}))}} className="h-10 rounded-lg border px-2">{["g","cup","scoop","piece","serving"].map(u => <option key={u} value={u}>{u === "g" ? "Grams" : u[0].toUpperCase()+u.slice(1)+"s"}</option>)}</select></label>
+                  {row.measure && row.measure !== "g" && <label className="grid gap-1 text-xs text-text-secondary">Total weight (g)<input aria-label={`Verified total grams for ${row.label}`} type="number" min="0" step="any" value={row.grams} onChange={e => {const v=e.target.value; setRows(prev => prev.map(x => x.id !== row.id ? x : {...x, grams:v}))}} className="h-10 w-24 rounded-lg border px-2" /></label>}
+                </div> : <label className="flex items-center gap-2 text-xs text-slate-600">
                   <span className="sr-only">Grams for {row.label}</span>
                   <input
                     type="number"
@@ -291,7 +300,7 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
                     className="h-9 w-[5.5rem] rounded-lg border border-slate-300 px-2 text-sm text-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary aria-invalid:border-red-600"
                   />
                   <span aria-hidden="true">g</span>
-                </label>
+                </label>}
                 <button type="button" aria-label={`Remove ${row.label}`} title="Remove ingredient" onClick={() => setRows(prev => prev.filter(item => item.id !== row.id))} className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                   <Trash className="h-4 w-4" aria-hidden="true" />
                 </button>

@@ -1,3 +1,6 @@
+import { PhotoCanvas, PhotoChat } from "./components/PhotoRefinement";
+import type { LocationBrief } from "./components/LocationSetup";
+import { ANGLE_BY_FOOD } from "./promptSystem/buildPrompt";
 import { useContentItems } from "@/state/contentStore";
 import { mergeTemplateCatalog, publishedCatalogTemplates } from "./catalogTemplates";
 import { compileStudioPrompt, editConstraintMessage, resolveBrief, type VisualBrief } from "./studioBrief";
@@ -110,6 +113,9 @@ function mediaMetadata(asset: SessionAsset, index?: number): string {
 
 export default function ForkThisStudioPage() {
   const [config, setConfig] = useState<StudioConfig | null>(null);
+  const reviewAvailable = STUDIO_DEMO && new URLSearchParams(location.search).get("review") === "creation";
+  const [proposed, setProposed] = useState(reviewAvailable);
+  const [draftLocation, setDraftLocation] = useState<LocationBrief | undefined>();
   const [mainView, setMainView] = useState<"studio" | "overview">("overview");
   const [activeDrawer, setActiveDrawer] = useState<
     null | "image_studio" | "library" | "bulk"
@@ -202,6 +208,7 @@ export default function ForkThisStudioPage() {
   const historySidebar = useRef<HTMLElement>(null);
   const historySearchInput = useRef<HTMLInputElement>(null);
 
+  const inline = reviewAvailable && proposed && mainView === "studio" && imageStudioReturnToCard;
   useEffect(() => {
     if (showHistory) historySearchInput.current?.focus();
   }, [showHistory]);
@@ -605,7 +612,10 @@ export default function ForkThisStudioPage() {
     const briefing = clarification ? [...briefMessages, userMessage] : [];
     setClarification(null);
     setBriefMessages(briefing);
-    void runGeneration(seed, resolved.brief, original, briefing);
+    const brief = inline && draftLocation ? { ...resolved.brief, restaurant: draftLocation.name,
+      packaging: draftLocation.packaging, foodType:draftLocation.foodType,
+      cameraAngle:ANGLE_BY_FOOD[draftLocation.foodType] === "horizontal" ? "eye_level_0deg" as const : "overhead_90deg" as const } : resolved.brief;
+    void runGeneration(seed, brief, original, briefing);
   }
 
   function chooseOption(turn: ConversationTurn, asset: SessionAsset, refine = false) {
@@ -688,7 +698,9 @@ export default function ForkThisStudioPage() {
     card_type: "food_hack" | "recipe";
     chain_or_prep: string;
     description: string;
+    locationBrief?: LocationBrief;
   }) {
+    setDraftLocation(prefill?.locationBrief);
     if (prefill) {
       const targetDishType =
         prefill.card_type === "recipe" ? "home_cook" : "restaurant";
@@ -706,7 +718,7 @@ export default function ForkThisStudioPage() {
       const composed = [prefill.title, prefill.description]
         .filter((s) => s && s.trim().length > 0)
         .join(" — ");
-      const briefKey = JSON.stringify([prefill.card_type, prefill.title, prefill.chain_or_prep, prefill.description]);
+      const briefKey = JSON.stringify([prefill.card_type, prefill.title, prefill.chain_or_prep, prefill.description, prefill.locationBrief?.packaging, prefill.locationBrief?.foodType]);
       if (lastImageBrief.current !== briefKey) {
         resetImageConversation();
         setPromptText(composed || "");
@@ -781,103 +793,20 @@ export default function ForkThisStudioPage() {
     }
   }
 
-  return (
-    <div className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
-      {showRestaurantPrompts && <RestaurantPrompts onClose={() => { setShowRestaurantPrompts(false); setConfig(current => current && withPromptRestaurants(current)); }} />}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div className="min-w-0">
-          {mainView === "overview" ? (
-            <h1 className="text-2xl font-bold tracking-tight text-brand-navy">Content</h1>
-          ) : (
-            <button type="button" onClick={() => { setSelectedCard(null); setCardDraft(null); setSelectedPhoto(null); setMainView("overview"); }}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-navy">
-              ← Overview
-            </button>
-          )}
-        </div>
-        {mainView === "overview" && (
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            <button type="button" onClick={() => openImageStudioWithPrefill()} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy">
-              <Camera className="size-4" /> Image Studio
-            </button>
-            <button type="button" onClick={() => setShowRestaurantPrompts(true)} className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy">Restaurant prompts</button>
-            <button type="button" onClick={() => setActiveDrawer("bulk")} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy">
-              <FileCsv className="size-4" /> Bulk upload
-            </button>
-            <button type="button" onClick={() => setActiveDrawer("library")} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy">
-              <BookmarkSimple className="size-4" /> Library
-            </button>
-            {!STUDIO_DEMO && <button type="button" onClick={() => setShowApiModal(true)} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy"><Key className="size-4"/> API keys</button>}
-            <button type="button" onClick={() => { setSelectedCard(null); setCardDraft(null); setSelectedPhoto(null); setMainView("studio"); }}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover">
-              <Plus className="size-4" weight="bold" /> Create
-            </button>
-          </div>
-        )}
-      </header>
-      <div id="studio-content" className="w-full min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-[1440px] py-5 sm:py-7">
-          {mainView === "overview" ? (
-            <WorkspaceOverview
-              cards={savedCards}
-              libraryCount={libraryItems.length}
-              onOpenLibrary={() => setActiveDrawer("library")}
-              onEditCard={(card) => {
-                setSelectedPhoto(null);
-                setCardDraft(null);
-                setSelectedCard({ ...card });
-                setMainView("studio");
-              }}
-              onDeleteCard={async (id) => {
-                try {
-                  await fetch(`${API_BASE}/api/cards/${id}`, {
-                    method: "DELETE",
-                  });
-                  setSavedCards((prev) => prev.filter((c) => c.id !== id));
-                  showToast("Deleted card");
-                } catch {
-                  showToast("Failed to delete card");
-                }
-              }}
-              onToast={showToast}
-            />
-          ) : (
-            <CardStudioView
-              libraryItems={libraryItems}
-              catalog={templateCatalog}
-              catalogStatus={catalogStatus}
-              config={config}
-              initialDraft={cardDraft}
-              selectedPhoto={selectedPhoto}
-              selectedCard={selectedCard}
-              onCardSaved={(saved) => {
-                setSavedCards((prev) => {
-                  const exists = prev.some((c) => c.id === saved.id);
-                  return exists
-                    ? prev.map((c) => (c.id === saved.id ? saved : c))
-                    : [saved, ...prev];
-                });
-              }}
-              onDoneOverview={() => {
-                setSelectedCard(null);
-                setMainView("overview");
-              }}
-              onOpenImageStudio={(prefill) => openImageStudioWithPrefill(prefill)}
-              onToast={showToast}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Full-screen Image Studio */}
-      {activeDrawer === "image_studio" && (
-        <div
+  const focusPhotoLauncher = () => requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('[data-review-image-launcher]')?.focus({preventScroll:true}));
+  const selectedTurn = inline && activeDrawer === "image_studio" && activeAsset ? turns.find(t=>t.id===activeTurnId) : undefined;
+  const selectionCanvas = selectedTurn && activeAsset ? <PhotoCanvas asset={activeAsset} candidates={selectedTurn.photoOptions ?? []} busy={isGenerating}
+    onSwitch={a=>chooseOption(selectedTurn,a,true)} onBack={()=>{changePhotoSelection(selectedTurn);requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLButtonElement>('button[aria-label^="Select image"]')?.focus())}} onCancel={()=>{changePhotoSelection(selectedTurn);setActiveDrawer(null);focusPhotoLauncher()}} onApply={()=>{usePhoto(activeAsset);focusPhotoLauncher()}} /> : null;
+  const selectionChat = selectedTurn && activeAsset ? <PhotoChat key={selectedTurn.id} asset={activeAsset} busy={isGenerating} history={selectedTurn.editMessages ?? []}
+    canUndo={Boolean(selectedTurn.editHistory?.length)} error={errorMsg} onSend={runConversationalEdit} onUndo={()=>revertPhotoEdit(selectedTurn)} onSave={()=>savePhoto(activeAsset)} /> : null;
+  const imageStudio = activeDrawer === "image_studio" ? (
+<div
           ref={imageStudioDialog}
-          role="dialog"
-          aria-modal="true"
+          role={inline ? "region" : "dialog"}
+          aria-modal={inline ? undefined : true}
           aria-label="Image Studio"
           onKeyDown={e => {
-            if (e.key !== "Tab" || showSaveModal || showApiModal) return;
+            if (inline || e.key !== "Tab" || showSaveModal || showApiModal) return;
             if ((e.target as HTMLElement).closest('[role="dialog"]') !== imageStudioDialog.current) return;
             const scope = showHistory && window.matchMedia("(max-width: 767px)").matches ? historySidebar.current : e.currentTarget;
             const controls = [...(scope ?? e.currentTarget).querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href]")]
@@ -888,11 +817,11 @@ export default function ForkThisStudioPage() {
               (e.shiftKey ? last : first)?.focus();
             }
           }}
-          className="fixed inset-0 z-40 flex h-dvh w-screen overflow-hidden bg-white"
+          className={inline ? "relative flex h-[min(70dvh,41rem)] min-h-80 w-full min-w-0 overflow-hidden rounded-xl border border-border-default bg-white" : "fixed inset-0 z-40 flex h-dvh w-screen overflow-hidden bg-white"}
         >
-          {showHistory && <button type="button" aria-label="Close chat history" onClick={() => setShowHistory(false)} className="fixed inset-0 z-10 bg-slate-900/35 md:hidden" />}
-          <aside ref={historySidebar} aria-label="Chat history" className={`${showHistory ? "flex" : "hidden"} absolute inset-y-0 left-0 z-20 w-[min(86vw,300px)] flex-col border-r border-slate-200 bg-[#f8f9fa] shadow-xl md:relative md:z-auto md:flex md:w-[280px] md:shrink-0 md:shadow-none`}>
-            <div className="flex items-center justify-between gap-2 px-5 pb-4 pt-5"><div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-white text-primary shadow-sm"><ClockCounterClockwise size={19} aria-hidden="true" /></span><div><p className="text-sm font-semibold text-brand-navy">Chat history</p><p className="text-xs text-slate-500">Image Studio</p></div></div><button type="button" aria-label="Close chat history" onClick={() => setShowHistory(false)} className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-200 md:hidden"><X size={17} /></button></div>
+          {showHistory && <button type="button" aria-label="Close chat history" onClick={() => setShowHistory(false)} className={inline ? "absolute inset-0 z-10 bg-slate-900/20" : "fixed inset-0 z-10 bg-slate-900/35 md:hidden"} />}
+          <aside ref={historySidebar} aria-label="Chat history" className={`${showHistory ? "flex" : "hidden"} absolute inset-y-0 left-0 z-20 w-[min(86vw,300px)] flex-col border-r border-slate-200 bg-[#f8f9fa] shadow-xl ${inline ? "" : "md:relative md:z-auto md:flex md:w-[280px] md:shrink-0 md:shadow-none"}`}>
+            <div className="flex items-center justify-between gap-2 px-5 pb-4 pt-5"><div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-white text-primary shadow-sm"><ClockCounterClockwise size={19} aria-hidden="true" /></span><div><p className="text-sm font-semibold text-brand-navy">Chat history</p><p className="text-xs text-slate-500">Image Studio</p></div></div><button type="button" aria-label="Close chat history" onClick={() => setShowHistory(false)} className={`grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-200 ${inline ? "" : "md:hidden"}`}><X size={17} /></button></div>
             <div className="px-4"><button type="button" disabled={isGenerating} onClick={resetImageConversation} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-40"><Plus size={16} aria-hidden="true" /> New chat</button>
               <label className="relative mt-4 block"><span className="sr-only">Search conversations</span><MagnifyingGlass size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input ref={historySearchInput} type="search" value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="Search conversations" className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-brand-navy placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" /></label></div>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
@@ -918,7 +847,7 @@ export default function ForkThisStudioPage() {
               </div>
               <div className="flex items-center gap-2">
               <button type="button" onClick={() => setShowRestaurantPrompts(true)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50">Restaurant prompts</button>
-              <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory(true)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50 md:hidden">Chat history</button>
+              <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory(true)} className={`rounded-full px-3 py-1.5 text-xs font-semibold text-brand-navy hover:bg-slate-50 ${inline ? "" : "md:hidden"}`}>Chat history</button>
 
               <button
                 ref={imageStudioClose}
@@ -927,7 +856,7 @@ export default function ForkThisStudioPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F8FAFC] border border-border-default hover:border-primary text-brand-navy transition"
               >
                 <X className="w-3.5 h-3.5" />
-                <span>{imageStudioReturnToCard ? "Back to dish photo" : "Back to Content"}</span>
+                <span>{inline ? "Close editor" : imageStudioReturnToCard ? "Back to dish photo" : "Back to Content"}</span>
               </button>
               </div>
             </div>
@@ -956,7 +885,7 @@ export default function ForkThisStudioPage() {
                 </div>
               )}
 
-              {!hasSubmittedBrief ? (
+              {!hasSubmittedBrief && inline ? <div className="mx-auto max-w-lg py-3"><h3 className="text-xl font-bold text-brand-navy">Create the dish photo</h3><p className="mt-2 text-sm text-text-secondary">The order details are prefilled below. Describe a change, compare variations, and choose Use Image. This local review uses sample images, not a live image model.</p></div> : !hasSubmittedBrief ? (
                 <div className="mt-4 sm:mt-8 space-y-7">
                   {/* Editorial Studio Hero */}
                   <div className="text-center space-y-2.5">
@@ -1216,7 +1145,106 @@ export default function ForkThisStudioPage() {
           </div>
           </div>
         </div>
-      )}
+  ) : null;
+
+  return (
+    <div className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
+      {showRestaurantPrompts && <RestaurantPrompts onClose={() => { setShowRestaurantPrompts(false); setConfig(current => current && withPromptRestaurants(current)); }} />}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div className="min-w-0">
+          {mainView === "overview" ? (
+            <h1 className="text-2xl font-bold tracking-tight text-brand-navy">Content</h1>
+          ) : (
+            <button type="button" onClick={() => { setSelectedCard(null); setCardDraft(null); setSelectedPhoto(null); setMainView("overview"); }}
+              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-navy">
+              ← Overview
+            </button>
+          )}
+        </div>
+        {mainView === "overview" && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => openImageStudioWithPrefill()} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy">
+              <Camera className="size-4" /> Image Studio
+            </button>
+            <button type="button" onClick={() => setShowRestaurantPrompts(true)} className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy">Restaurant prompts</button>
+            <button type="button" onClick={() => setActiveDrawer("bulk")} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy">
+              <FileCsv className="size-4" /> Bulk upload
+            </button>
+            <button type="button" onClick={() => setActiveDrawer("library")} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy">
+              <BookmarkSimple className="size-4" /> Library
+            </button>
+            {!STUDIO_DEMO && <button type="button" onClick={() => setShowApiModal(true)} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy"><Key className="size-4"/> API keys</button>}
+            <button type="button" onClick={() => { setSelectedCard(null); setCardDraft(null); setSelectedPhoto(null); setMainView("studio"); }}
+              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover">
+              <Plus className="size-4" weight="bold" /> Create
+            </button>
+          </div>
+        )}
+      </header>
+      {reviewAvailable && <nav aria-label="Creation comparison" className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-border-default bg-white p-3">
+        <span className="mr-auto text-sm font-bold text-brand-navy">Creation flow review</span>
+        {[false, true].map(b => <button key={String(b)} type="button" aria-pressed={proposed === b} disabled={isGenerating} onClick={() => { setActiveDrawer(null); setProposed(b); }} className="rounded-full border border-border-default px-4 py-2 text-sm font-semibold aria-pressed:bg-brand-navy aria-pressed:text-white">{b ? "B · Proposed" : "A · Current"}</button>)}
+      </nav>}
+      <div id="studio-content" className="w-full min-w-0 flex-1">
+        <div className="mx-auto w-full max-w-[1440px] py-5 sm:py-7">
+          {mainView === "overview" ? (
+            <WorkspaceOverview
+              cards={savedCards}
+              libraryCount={libraryItems.length}
+              onOpenLibrary={() => setActiveDrawer("library")}
+              onEditCard={(card) => {
+                setSelectedPhoto(null);
+                setCardDraft(null);
+                setSelectedCard({ ...card });
+                setMainView("studio");
+              }}
+              onDeleteCard={async (id) => {
+                try {
+                  await fetch(`${API_BASE}/api/cards/${id}`, {
+                    method: "DELETE",
+                  });
+                  setSavedCards((prev) => prev.filter((c) => c.id !== id));
+                  showToast("Deleted card");
+                } catch {
+                  showToast("Failed to delete card");
+                }
+              }}
+              onToast={showToast}
+            />
+          ) : (
+            <CardStudioView
+              existingAdminTags={savedCards.flatMap(card=>card.dietary_tags ?? [])}
+              proposed={reviewAvailable && proposed}
+              imageEditor={inline ? imageStudio : null}
+              selectionCanvas={selectionCanvas} selectionChat={selectionChat}
+              onLocationSaved={() => setConfig(current => current && withPromptRestaurants(current))}
+              libraryItems={libraryItems}
+              catalog={templateCatalog}
+              catalogStatus={catalogStatus}
+              config={config}
+              initialDraft={cardDraft}
+              selectedPhoto={selectedPhoto}
+              selectedCard={selectedCard}
+              onCardSaved={(saved) => {
+                setSavedCards((prev) => {
+                  const exists = prev.some((c) => c.id === saved.id);
+                  return exists
+                    ? prev.map((c) => (c.id === saved.id ? saved : c))
+                    : [saved, ...prev];
+                });
+              }}
+              onDoneOverview={() => {
+                setSelectedCard(null);
+                setMainView("overview");
+              }}
+              onOpenImageStudio={(prefill) => openImageStudioWithPrefill(prefill)}
+              onToast={showToast}
+            />
+          )}
+        </div>
+      </div>
+
+      {!inline && imageStudio}
 
       {/* LIBRARY CENTERED MODAL */}
       {activeDrawer === "library" && (

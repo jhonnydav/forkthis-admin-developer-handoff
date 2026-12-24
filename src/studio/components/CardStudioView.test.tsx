@@ -175,3 +175,40 @@ describe('Search and reuse saved content as a template', () => {
     expect(studioFetch).not.toHaveBeenCalled();
   });
 });
+
+describe('admin-authored tags in the proposed editor', () => {
+  beforeEach(() => localStorage.clear())
+  for (const card_type of ['food_hack','recipe'] as const) {
+    it('can select, add and remove tags on a saved '+card_type+' and persist just the selections', async () => {
+      const user = userEvent.setup()
+      render(<CardStudioView {...settings} proposed selectedCard={{ ...base, card_type, dietary_tags:['Original'] }} existingAdminTags={['Seasonal','Vegetarian']} />)
+      await user.click(screen.getByRole('button',{name:'Remove Original'}))
+      const entry=screen.getByRole('textbox',{name:'Search or create a tag'})
+      await user.type(entry,'seas')
+      await user.click(screen.getByRole('button',{name:'Select Seasonal'}))
+      await user.type(entry,'Fresh    Pick{Enter}')
+      expect(screen.getByRole('button',{name:'Remove Fresh Pick'})).toBeVisible()
+      await user.type(entry,'fresh PICK{Enter}')
+      expect(screen.getByText('That tag is already selected.')).toBeVisible()
+      expect(within(screen.getByRole('list',{name:'Selected tags'})).getAllByRole('button')).toHaveLength(2)
+      await user.click(progress().getByRole('button',{name:/review.*save/i}))
+      await user.click(screen.getByRole('button',{name:'Approve & save'}))
+      expect(await screen.findByText('Card saved in this browser.')).toBeVisible()
+      expect(savedBody().dietary_tags).toEqual(['Seasonal','Fresh Pick'])
+    })
+  }
+  it('creates a recipe from a saved item with no inferred or copied tags and offers previously typed tags for explicit reuse',async()=>{
+    const user=userEvent.setup()
+    const {unmount}=render(<CardStudioView {...settings} proposed selectedCard={base}/>)
+    await user.type(screen.getByRole('textbox',{name:'Search or create a tag'}),'House Favorite{Enter}')
+    unmount()
+    const recipe:ConsumerCard={...base,id:'recipe-starter',title:'Unique Recipe Fixture',card_type:'recipe',dietary_tags:['Original']}
+    render(<CardStudioView {...settings} proposed catalog={[recipe]}/>)
+    await user.type(screen.getByRole('searchbox'),'Unique Recipe')
+    await user.click(screen.getByRole('button',{name:'Use Unique Recipe Fixture as a template'}))
+    expect(screen.queryByRole('list',{name:'Selected tags'})).toBeNull()
+    await user.click(screen.getByRole('button',{name:'Browse saved tags'}))
+    await user.click(screen.getByRole('button',{name:'Select House Favorite'}))
+    expect(screen.getByRole('button',{name:'Remove House Favorite'})).toBeVisible()
+  })
+})
