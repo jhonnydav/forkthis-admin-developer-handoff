@@ -352,7 +352,7 @@ export default function CardStudioView({
   return (
     <div className="w-full min-w-0 space-y-5 pb-10">
       <CreatorProgress steps={stepNames} complete={complete} current={currentStep} type={fastHack ? "Fast Food Hack" : "Recipe"} onSelect={go} />
-      <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={"grid min-w-0 grid-cols-1 items-start gap-5 " + (currentStep===photoStep && selectionChat ? "lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)] lg:gap-4" : "xl:grid-cols-[minmax(0,1fr)_320px]")}>
       <div className="min-w-0 rounded-2xl border border-border-default bg-white p-4 shadow-[0_8px_30px_rgba(19,31,56,.035)] sm:p-6" aria-label={stepNames[currentStep - 1]}>
         {formError && <p role="alert" className="mb-4 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">{formError}</p>}
         {proposed && returningToReview && currentStep !== reviewStep && <div className="mb-4 flex items-center justify-between gap-2 border-b border-border-divider pb-3 text-sm"><span>Editing a reviewed section</span><button type="button" className={secondary} onClick={() => go(reviewStep)}>Return to Review</button></div>}
@@ -569,7 +569,7 @@ export default function CardStudioView({
         </section>}
         {!proposed && !fastHack && currentStep === 4 && <section><h2 className="text-xl font-bold text-brand-navy">Review and save</h2><p className="mt-2 text-sm text-text-secondary">Check the card preview and save when ready.</p>{approveFooter(3)}</section>}
       </div>
-      {currentStep===photoStep && selectionChat ? <aside className="min-w-0 xl:sticky xl:top-5" aria-label="Image workspace actions">{selectionChat}</aside> : <aside className="min-w-0 xl:sticky xl:top-5" aria-label="Live card preview">
+      {currentStep===photoStep && selectionChat ? <aside className="min-w-0 lg:sticky lg:top-5" aria-label="Image workspace actions">{selectionChat}</aside> : <aside className="min-w-0 xl:sticky xl:top-5" aria-label="Live card preview">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Live preview</p>
         <FoodCardPreview cardType={cardType} title={title} description={description} chainOrPrep={chainOrPrep}
           tags={visibleTags} imageSrc={resolvedImgSrc} totals={totals} ingredients={ingredients} nutritionPending={macrosDirty} steps={cleanSteps} />
