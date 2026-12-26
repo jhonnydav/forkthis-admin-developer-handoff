@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comparisonSummary, macroCheck, sugarCheck } from '@/lib/nutritionCheck'
+import { comparisonSummary, formatNutritionValue, macroCheck, sugarCheck } from '@/lib/nutritionCheck'
 
 describe('macroCheck', () => {
   it('warns when macros are more than 15% away from the calories', () => {
@@ -64,5 +64,15 @@ describe('sugarCheck', () => {
   it('is quiet while either figure is unknown — unknown is not zero', () => {
     expect(sugarCheck(undefined, 20)).toBeNull()
     expect(sugarCheck(5, 0)).toBeNull()
+  })
+})
+
+describe('formatNutritionValue', () => {
+  it('uses a single calorie separator while retaining compact gram values and exact magnitudes', () => {
+    expect(formatNutritionValue(470, 'kcal')).toBe('470 kcal')
+    expect(formatNutritionValue(0, 'kcal')).toBe('0 kcal')
+    expect(formatNutritionValue('<0.1', 'kcal')).toBe('<0.1 kcal')
+    expect(formatNutritionValue(39, 'g')).toBe('39g')
+    expect(formatNutritionValue(0, 'g')).toBe('0g')
   })
 })

@@ -143,10 +143,12 @@ describe('ReviewDetail content', () => {
 
   it('a real zero reads as a number, not as unset', () => {
     const lean = queued(hack, 'h1', 1) as ContentItem & { kind: 'hack' }
-    resetContentStoreForTests([{ ...lean, payload: { ...lean.payload, fat: 0, comparisonProtein: 0 } }])
+    resetContentStoreForTests([{ ...lean, payload: { ...lean.payload, fat: 0, comparisonProtein: 0, comparisonCalories: 0 } }])
     renderAt('h1')
 
     const nutrition = screen.getByRole('region', { name: 'Nutrition' })
+    const usualCalories = within(nutrition).getAllByText('Calories').at(-1)!.nextElementSibling
+    expect(usualCalories).toHaveTextContent('0 kcal')
     const fat = within(nutrition).getByText('Fat').nextElementSibling
     expect(fat).toHaveTextContent('0g')
     const usualProtein = within(nutrition).getAllByText('Protein').at(-1)!.nextElementSibling

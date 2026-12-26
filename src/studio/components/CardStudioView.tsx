@@ -1,5 +1,6 @@
 import { Select, Input, Textarea } from "@/components/ui/Field";
 import { buttonClass } from "@/components/ui/Button";
+import { formatNutritionValue } from "@/lib/nutritionCheck";
 import { getRestaurantSetup, isReadyRestaurantSetup, restaurantSetups } from "../promptSystem/restaurantSetups";
 import { canEditStudioCard, queueStudioCard } from "../reviewBridge";
 import { getSettings } from "@/state/settingsStore";
@@ -619,13 +620,13 @@ export default function CardStudioView({
             <div className="min-w-0 flex-1"><span className="text-xs font-semibold text-text-secondary">{fastHack?"Fast Food Hack":"Home Recipe"} · {mealCategoryLabels[reviewCategory]}</span><h3 className="break-words text-lg font-bold text-brand-navy">{title || "Untitled"}</h3>{fastHack&& <p className="text-sm text-text-secondary">{chainOrPrep || "No location selected"}</p>}<p className="mt-1 text-xs text-text-secondary">{ingredients.length} ingredients · {cleanSteps.length} steps · {visibleTags.length} tags</p></div>
           </div>
           <div aria-label="Nutrition summary" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {([["Calories",totals.calories,"kcal"],["Protein",totals.protein_g,"g"],["Carbs",totals.carbs_g,"g"],["Fat",totals.fat_g,"g"],["Fiber",totals.fiber_g,"g"]] as const).map(([label,value,unit])=><div key={label} className="rounded-lg border border-border-default p-3"><p className="text-xs font-medium text-text-secondary">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-brand-navy">{completedIngredients || macroOverride ? value+unit : "—"}</p></div>)}
+            {([["Calories",totals.calories,"kcal"],["Protein",totals.protein_g,"g"],["Carbs",totals.carbs_g,"g"],["Fat",totals.fat_g,"g"],["Fiber",totals.fiber_g,"g"]] as const).map(([label,value,unit])=><div key={label} className="rounded-lg border border-border-default p-3"><p className="text-xs font-medium text-text-secondary">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-brand-navy">{completedIngredients || macroOverride ? formatNutritionValue(value,unit) : "—"}</p></div>)}
           </div>
           {([
             ["Details",1, [[fastHack?"Order Name":"Dish Name",title],["Description",description],["Meal Category",mealCategoryLabels[reviewCategory]],...(!fastHack?[["Total Time",prepMinutes?prepMinutes+"min":""],["Difficulty",difficulty]]:[]),...(fastHack?[["Location",chainOrPrep],...(draftForCard?[["Branch or Area",draftForCard.branch],["Packaging",draftForCard.packaging],["Style",savedStyleName?"Version 1 saved in this browser":"Not saved"]]:[])]:[]),["Tags",visibleTags.join(", ")]]],
             ["Ingredients & Nutrition",1,[["Ingredients",ingredients.map(i=>i.name+" · "+(i.unit_label||i.grams+"g")).join("\n")],["Sodium & Sugar","Not available in the current data source"]]],
             [fastHack?"Ordering Instructions":"Preparation",2,[...(fastHack?[["Order at the Counter",order.order_name],["Add",order.additions.filter(Boolean).join(", ")],["Remove",order.removals.filter(Boolean).join(", ")],["Tip",order.order_tip]]:[]),["Steps",cleanSteps.map((v,i)=>(i+1)+". "+v).join("\n")]]],
-            ...(fastHack?[["Compare to Usual",3,[["Usual Order",order.usualName],["Calories",order.usualCalories?order.usualCalories+"kcal":""],["Protein",order.usualProtein?order.usualProtein+"g":""],...(STUDIO_DEMO?[["Usual carbs",order.usualCarbs?order.usualCarbs+"g":""],["Usual fat",order.usualFat?order.usualFat+"g":""],["Usual fiber",order.usualFiber?order.usualFiber+"g":""]]:[["Other Baseline Nutrients","Not available in the current data source"]])]]]:[]),
+            ...(fastHack?[["Compare to Usual",3,[["Usual Order",order.usualName],["Calories",order.usualCalories?formatNutritionValue(order.usualCalories,"kcal"):""],["Protein",order.usualProtein?order.usualProtein+"g":""],...(STUDIO_DEMO?[["Usual carbs",order.usualCarbs?order.usualCarbs+"g":""],["Usual fat",order.usualFat?order.usualFat+"g":""],["Usual fiber",order.usualFiber?order.usualFiber+"g":""]]:[["Other Baseline Nutrients","Not available in the current data source"]])]]]:[]),
             ["Benefits",fastHack?3:1,[["Why It Works",benefits.reasons],["Goal Benefits",benefits.benefits]]],
             ["Dish Photo",photoStep,[["Selected Photo",imageUrl?"Attached":"Not recorded"]]]
           ] as [string,number,string[][]][]).map(([name,step,pairs])=><section key={name} className="rounded-xl border border-border-default px-3 py-2.5">

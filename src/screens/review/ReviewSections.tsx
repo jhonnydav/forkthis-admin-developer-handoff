@@ -8,7 +8,7 @@ import type { Asset } from '@/models/asset'
 import type { ContentItem } from '@/models/content'
 import type { MissingField } from '@/lib/contentValidation'
 import { assetOf, checksFor, imageProvenanceOf } from '@/lib/imageProvenance'
-import { comparisonSummary, macroCheck } from '@/lib/nutritionCheck'
+import { comparisonSummary, formatNutritionValue, macroCheck } from '@/lib/nutritionCheck'
 import { AppIcons } from '@/theme/icons'
 import { sectionId } from '@/screens/editor/sections'
 import { ImageReview } from '@/screens/review/ImageReview'
@@ -134,7 +134,7 @@ function Stat({ label, value, unit }: { label: string; value: number | null | un
     <div>
       <dt className="text-[11px] text-text-tertiary">{label}</dt>
       <dd className="text-[15px] font-bold tabular-nums text-text-primary">
-        {typeof value === 'number' && Number.isFinite(value) ? `${value}${unit}` : '—'}
+        {typeof value === 'number' && Number.isFinite(value) ? formatNutritionValue(value, unit) : '—'}
       </dd>
     </div>
   )

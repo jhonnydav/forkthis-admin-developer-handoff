@@ -1,6 +1,12 @@
 /** Pure helpers for the editor's nutrition hints — kept out of the component
  * so the thresholds are tested rather than eyeballed. */
 
+/** Display calories with a space, while compact nutrient grams remain unchanged.
+ * Accept an already formatted comparison magnitude such as "<0.1" as well. */
+export function formatNutritionValue(value: number | string, unit: string): string {
+  return `${value}${unit === 'kcal' ? ' ' : ''}${unit}`
+}
+
 export type MacroCheck = {
   /** `warn`: the macros disagree with the calories. `info`: they agree.
    * `none`: not enough is filled in to say. */

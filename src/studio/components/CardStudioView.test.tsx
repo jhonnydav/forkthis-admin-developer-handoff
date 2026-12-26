@@ -56,7 +56,7 @@ describe('Fast Hack and Recipe authoring sequence', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/leave all three blank/)
     await user.type(screen.getByLabelText('Usual order calories (kcal)'), '350')
     await user.type(screen.getByLabelText('Usual order protein (g)'), '40')
-    expect(within(screen.getByRole('region',{name:'Calories comparison'})).getByText('−130kcal')).toBeInTheDocument()
+    expect(within(screen.getByRole('region',{name:'Calories comparison'})).getByText('−130 kcal')).toBeInTheDocument()
     expect(within(screen.getByRole('region',{name:'Protein comparison'})).getByText('−9g')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     selectedStep('dish photo')
