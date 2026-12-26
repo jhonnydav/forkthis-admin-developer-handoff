@@ -1,8 +1,12 @@
+import { isNewQaDraft } from '@/lib/parityAuthoring'
+import { Checkbox } from '@/components/ui'
+import { parityPublicId, parityPreviewEnabled, syncParityDecision, useParityReceipt } from '@/lib/parityCatalogue'
 import { useStudioReviews } from '@/state/studioReviews'
 import { publishBlockers } from '@/lib/publishReadiness'
-import { LiveMessage, Segmented } from '@/components/ui'
+import { Field, Input, LiveMessage, Segmented, Textarea } from '@/components/ui'
 import { Button } from "@/components/ui/Button"
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+const StudioApp = lazy(() => import('@/studio/StudioApp'))
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
@@ -30,8 +34,8 @@ import { reviewSectionsFor } from '@/screens/review/sections'
  * (read-only per §7) but the buttons themselves are absent for them, not
  * disabled (FR-45).
  *
- * After a decision the reviewer goes straight to the next item in the queue,
- * with a note saying what just happened. */
+ * Approval remains on the review detail so the reviewer can publish deliberately
+ * without returning to the queue. */
 export function ReviewDetail() {
   const { id } = useParams<{ id: string }>()
   const items = useContentItems()
@@ -43,6 +47,8 @@ export function ReviewDetail() {
 }
 
 function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[] }) {
+  const receipt = useParityReceipt(parityPublicId(item) ?? item.id)
+  const localFeedItem = parityPreviewEnabled() && !!parityPublicId(item) && item.kind !== 'restaurant' && (item.status === 'published' || item.status === 'unpublished')
   const assets = useAssets()
   const reviews = useStudioReviews()
   const role = useRole()
@@ -51,6 +57,7 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
   const location = useLocation()
   const [rejectOpen, setRejectOpen] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
+  const [correcting, setCorrecting] = useState(false)
 
   const title = titleFor(item)
   const canDecide = role === 'admin' && item.status === 'in_review'
@@ -58,6 +65,23 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
   const position = useMemo(() => queuePosition(items, item.id), [items, item.id])
   const missing = publishBlockers(item, settings.requiredForPublish, reviews, assets)
   const sections = reviewSectionsFor(item, assets, missing)
+  const [publishNotice, setPublishNotice] = useState(false)
+  const [approvedNotice, setApprovedNotice] = useState(false)
+  const [sentBackNotice, setSentBackNotice] = useState(false)
+  const [nextId, setNextId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const canPublish = role === "admin" && item.status === "approved" && missing.length === 0
+  const publish = () => {
+    if (!canPublish) return
+    try { dispatchContent({type:"publish",id:item.id}); setPublishNotice(true); setApprovedNotice(false); setActionError(null) }
+    catch (e) { if (e instanceof IllegalTransitionError) setActionError('This item changed. Reload the review before publishing.'); else throw e }
+  }
+  const reopen = () => {
+    if (role !== 'admin' || item.status !== 'approved') return
+    dispatchContent({type:'reopen',id:item.id})
+    setApprovedNotice(false)
+    if (item.studioCardId) setCorrecting(true)
+  }
   // Derived from router state on every render — no copy, no effect. Cleared
   // by replacing the history entry, so it is shown once.
   const notice = decisionNotice(location.state)
@@ -79,7 +103,10 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
       if (e instanceof IllegalTransitionError) return moveOn(next, { movedOn: true, title })
       throw e
     }
-    moveOn(next, { decided: { action: 'approved', title } })
+    setNextId(next)
+    setApprovedNotice(true)
+    setSentBackNotice(false)
+    setRejectOpen(false)
   }
 
   /** Returns the error to show in the panel, or `null` once sent back. */
@@ -95,7 +122,9 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
       }
       throw e
     }
-    moveOn(next, { decided: { action: 'sent back', title } })
+    setNextId(next)
+    setSentBackNotice(true)
+    setRejectOpen(false)
     return null
   }
 
@@ -114,6 +143,10 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
         canDecide={canDecide}
         rejectOpen={rejectOpen}
         onApprove={approve}
+        canPublish={canPublish}
+        onPublish={publish}
+        onReopen={reopen}
+        onEditDraft={item.studioCardId && !correcting ? () => setCorrecting(true) : undefined}
         onToggleReject={() => setRejectOpen((o) => !o)}
         onGo={(to) => navigate(`/review/${to}`)}
       >
@@ -122,6 +155,39 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
         )}
       </ReviewHeader>
 
+      <section aria-label="Creation and publishing workflow" className="mt-4 rounded-xl border border-border-default bg-surface-card p-3 sm:p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">{location.state?.fromCreation ? 'Submitted for review' : 'Content workflow'}</p>
+        <ol className="mt-2 grid grid-cols-3 gap-2 text-[12px] sm:text-[13px]">
+          {[
+            { label: 'Create', done: item.status !== 'draft', current: item.status === 'draft' },
+            { label: 'Review', done: item.status === 'approved' || item.status === 'published', current: item.status === 'in_review' },
+            { label: 'Publish', done: item.status === 'published', current: item.status === 'approved' },
+          ].map((step, index) => <li key={step.label} aria-current={step.current ? 'step' : undefined} className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 font-semibold ${step.current ? 'bg-status-review-fill text-status-review-text' : step.done ? 'bg-background-warm text-brand-navy' : 'text-text-secondary'}`}><span className="grid size-5 shrink-0 place-items-center rounded-full border border-current text-[11px]">{step.done ? '✓' : index + 1}</span><span>{step.label}</span></li>)}
+        </ol>
+        <p className="mt-2 text-[12px] text-text-secondary">{item.status === 'in_review' ? 'Check the submitted fields and preview. Approve here, then publish when ready.' : item.status === 'approved' ? 'Approved. Complete any outstanding checks, then publish from this same workspace.' : item.status === 'published' ? 'Published in the local review workspace.' : 'Make corrections, then submit for a fresh review.'}</p>
+      </section>
+      {approvedNotice && item.status === 'approved' && <LiveMessage role="status" className="mt-3 rounded-xl border border-border-default bg-surface-card p-3 text-sm">Approved {title}. {missing.length ? 'Complete the outstanding publishing checks first.' : 'Ready to publish from this review.'}</LiveMessage>}
+      {role === 'admin' && item.status === 'draft' && !item.studioCardId && item.kind !== 'restaurant' && <QuickCorrection item={item} /> }
+      {sentBackNotice && item.status === 'draft' && <LiveMessage role="status" className="mt-3 rounded-xl border border-border-default bg-surface-card p-3 text-sm">Sent {title} back to its author. {item.studioCardId ? 'Open the correction workspace here, then submit it for review.' : 'Make corrections below or return to the queue.'}</LiveMessage>}
+      {actionError && <LiveMessage role="alert" className="mt-3 text-sm text-status-review-text">{actionError}</LiveMessage>}
+      {role === 'admin' && item.status === 'draft' && item.studioCardId && correcting ? <section aria-label="Edit submitted card" className="mt-4 min-w-0 rounded-xl border border-border-default bg-surface-card p-3 sm:p-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-[15px] font-bold text-brand-navy">Correct submitted card</h2><p className="text-xs text-text-secondary">Edit the original card here. A fresh review is required before publishing.</p></div><Button variant="secondary" size="sm" onClick={() => setCorrecting(false)}>Return to Review</Button></div>
+        <Suspense fallback={<LiveMessage role="status" className="p-4 text-sm text-text-secondary">Loading card editor…</LiveMessage>}><StudioApp editCardId={item.studioCardId} onExitReviewEditor={() => setCorrecting(false)} onSubmittedToReview={id => { if (id === item.id) { setCorrecting(false); setSentBackNotice(false); setApprovedNotice(false); setShowPreview(false) } }} /></Suspense>
+      </section> : <>
+      {(item.status === 'approved' || item.status === 'published' || (item.status === 'draft' && sentBackNotice)) && nextId && <div className="mt-3 flex justify-end"><Button variant="ghost" size="sm" onClick={() => navigate(`/review/${nextId}`)}>Review next item</Button></div>}
+      {role==='admin' && item.kind!=='restaurant' && isNewQaDraft(item.id) && !item.id.startsWith('parity-') && (item.status==='in_review'||item.status==='approved') && <section className="mt-3 rounded-xl border border-border-default p-3 text-sm">
+        <label className="flex items-start gap-2"><Checkbox checked={!!item.localQaProjection} onChange={event=>dispatchContent({type:'save',item:{...item,localQaProjection:event.target.checked ? {publicId:'parity-opt-'+crypto.randomUUID(),knownZeros:[]} : undefined}})}/>
+        Share this synthetic dish with the local Web and mobile previews when I publish it</label>
+        <p className="mt-1 text-xs text-text-secondary">Public dish fields only. Uploaded or generated private photos won’t be shared. Legacy zero values without a recorded measurement are shown as unknown.</p>
+        {item.localQaProjection && (['calories','protein','carbs','fat'] as const).some(k=>item.payload[k]===0) && <fieldset className="mt-2"><legend className="text-xs font-semibold">Confirmed zero values</legend><div className="mt-1 flex flex-wrap gap-3">
+          {(['calories','protein','carbs','fat'] as const).filter(k=>item.payload[k]===0).map(k=><label key={k} className="inline-flex items-center gap-1"><Checkbox checked={item.localQaProjection!.knownZeros.includes(k)} onChange={e=>{const x=item.localQaProjection!;dispatchContent({type:'save',item:{...item,localQaProjection:{...x,knownZeros:e.target.checked ? [...x.knownZeros,k] : x.knownZeros.filter(v=>v!==k)}}})}}/>{k}</label>)}</div></fieldset>}
+      </section>}
+      {publishNotice && <LiveMessage role="status" className="mt-3 rounded-xl border border-border-default bg-surface-card p-3 text-sm">{parityPublicId(item) ? 'Published in the local workspace. Nothing was sent to production.' : 'Published in this browser only. Nothing was sent to production.'}</LiveMessage>}
+      {localFeedItem && <LiveMessage as="div" role="status" className="mt-2 flex flex-wrap items-center gap-2 text-sm text-text-secondary">
+        <span>{receipt === 'sending' ? 'Updating the local catalogue…' : receipt === 'failed' ? 'Couldn’t update the local catalogue. The Admin decision was saved.' : receipt === 'synced' ? (item.status === 'published' ? 'Available to the connected Web and mobile previews.' : 'Removed from the local preview catalogue.') : 'Local preview sync hasn’t been checked in this tab.'}</span>
+        {role === 'admin' && (receipt === 'failed' || receipt === 'idle') && <Button variant="secondary" size="sm" onClick={()=>syncParityDecision([item],[item.id],item.status)}>{receipt === 'failed' ? 'Retry sync' : 'Sync local preview'}</Button>}
+        {role === 'admin' && item.status === 'published' && receipt !== 'sending' && <Button variant="ghost" size="sm" onClick={()=>{dispatchContent({type:'unpublish',id:item.id});setPublishNotice(false)}}>Unpublish test dish</Button>}
+      </LiveMessage>}
       {notice && (
         <LiveMessage as="div"
           role="status"
@@ -160,7 +226,7 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
         />
       </div>
 
-      <div className="mt-4 grid gap-6 xl:mt-6 xl:grid-cols-[180px_minmax(0,1fr)_360px]">
+      <div className="mt-4 grid gap-6 xl:mt-6 xl:grid-cols-[148px_minmax(0,1fr)_minmax(270px,330px)]">
         <ReviewRail sections={sections} />
 
         <div className={showPreview ? 'hidden min-w-0 max-w-[760px] flex-col gap-4 xl:flex' : 'flex min-w-0 max-w-[760px] flex-col gap-4'}>
@@ -179,6 +245,30 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
           </div>
         </aside>
       </div>
+      </>}
     </div>
   )
+}
+
+/** Quick copy corrections on non-Studio drafts keep the review context. Studio
+ * copies must be corrected in their source editor so the saved card and review
+ * snapshot never diverge. No approved item can be changed here. */
+function QuickCorrection({ item }: { item: Extract<ContentItem, {kind: 'recipe' | 'hack'}> }) {
+  const [title, setTitle] = useState(item.payload.title)
+  const [description, setDescription] = useState(item.payload.description)
+  const [saved, setSaved] = useState(false)
+  return <section aria-label="Quick corrections" className="mt-4 rounded-xl border border-border-default bg-surface-card p-4">
+    <h2 className="font-bold text-brand-navy">Quick corrections</h2>
+    <p className="mt-1 text-xs text-text-secondary">The changes will need to be reviewed again before publishing.</p>
+    <form className="mt-3 grid gap-3" onSubmit={event => {
+      event.preventDefault()
+      if (!title.trim() || !description.trim()) return
+      dispatchContent({ type:'save', item:{...item, updatedAt:new Date().toISOString(), payload:{...item.payload,title:title.trim(),description:description.trim()}} as ContentItem })
+      setSaved(true)
+    }}>
+      <Field label="Title"><Input value={title} onChange={event => {setTitle(event.target.value); setSaved(false)}} required /></Field>
+      <Field label="Description"><Textarea rows={3} value={description} onChange={event => {setDescription(event.target.value); setSaved(false)}} required /></Field>
+      <div className="flex flex-wrap gap-2"><Button variant="secondary" type="submit" disabled={!title.trim() || !description.trim()}>Save Corrections</Button><Button variant="primary" type="button" disabled={!saved} onClick={() => dispatchContent({type:'submit',id:item.id})}>Send to Review</Button></div>
+    </form>
+  </section>
 }

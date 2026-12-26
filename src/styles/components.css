@@ -60,19 +60,38 @@
   :where(input[type=checkbox],input[type=radio]) { accent-color:var(--ui-selected); }
   :where(a,button,input,select,textarea,summary) { -webkit-tap-highlight-color:transparent; }
 }
-[data-ui=action]:focus-visible { outline:2px solid var(--ui-focus); outline-offset:3px; }
+[data-ui=action]:focus-visible { outline:2px solid var(--ui-focus); outline-offset:2px; box-shadow:none; }
 [data-ui=action]:disabled { cursor:not-allowed; }
 [data-ui=action][aria-busy=true] { cursor:progress; }
-[data-ui=action]:is([aria-pressed=true],[aria-checked=true],[aria-selected=true]) { outline:1px solid var(--ui-selected); outline-offset:-2px; }
-.ui-input { border-color:var(--ui-control-border); }
+/* Selection uses its fill and check, never a second focus outline. */
+.ui-input { border-color:var(--ui-control-border); border-radius:var(--radius-field); }
+.ui-input[data-density=compact] { border-radius:var(--radius-field-compact); }
 .ui-input:disabled { border-color:var(--ui-border); }
 .ui-input[readonly] { background:var(--ui-subtle); }
 .ui-input[aria-invalid=true] { border-color:var(--ui-error); }
-.ui-input:hover:not(:disabled,:focus,[aria-invalid=true],[readonly]) { border-color:var(--ui-muted); }
-.ui-input:focus:not([aria-invalid=true]) { border-color:var(--ui-focus); }
+.ui-input:hover:not(:disabled,:focus,[aria-invalid=true],[readonly]) { border-color:var(--ui-muted); background:var(--ui-subtle); }
+.ui-input:is(:focus,[data-popup-open]) { border-color:var(--ui-focus); outline:2px solid var(--ui-focus); outline-offset:-2px; box-shadow:none; }
+.ui-input[aria-invalid=true]:is(:focus,[data-popup-open]) { border-color:var(--ui-error); outline-color:var(--ui-error); }
 .ui-input::placeholder { color:var(--color-text-tertiary); }
-select[data-ui=select].ui-input { appearance:none; cursor:pointer; background-image:linear-gradient(45deg,transparent 50%,var(--ui-muted) 50%),linear-gradient(135deg,var(--ui-muted) 50%,transparent 50%); background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%; background-size:5px 5px,5px 5px; background-repeat:no-repeat; }
-select[data-ui=select].ui-input:disabled { cursor:not-allowed; }
+/* One select surface, keyboard- and pointer-friendly. The positioner flips around the trigger and constrains long lists to the viewport. */
+.ui-select-trigger { cursor:pointer; padding-inline-end:.8rem; }
+
+.ui-select-trigger[aria-invalid=true] { border-color:var(--ui-error); }
+.ui-select-trigger:disabled,.ui-select-trigger[data-disabled] { cursor:not-allowed; }
+.ui-select-trigger[aria-readonly=true] { background:var(--ui-subtle);cursor:default; }
+.ui-select-icon { display:grid;place-items:center; flex:none; color:var(--ui-muted); transition:transform var(--ui-motion-fast) var(--ui-ease); }
+.ui-select-trigger[data-popup-open] .ui-select-icon { transform:rotate(180deg); }
+.ui-select-positioner { z-index:1000; outline:none; max-width:calc(100vw - 16px); }
+.ui-select-popup { width:100%; min-width:0; max-width:calc(100vw - 16px); max-height:20rem; overflow:hidden; padding:.375rem; border:1px solid var(--ui-border); background:var(--ui-surface); color:var(--ui-ink); border-radius:var(--radius-field); box-shadow:0 12px 32px rgb(19 31 56 / .15),0 2px 6px rgb(19 31 56 / .08); }
+.ui-select-list { display:flex; flex-direction:column; gap:3px; overflow:auto; max-height:inherit; overscroll-behavior:contain; scrollbar-width:thin; }
+.ui-select-option { display:flex; align-items:center; gap:.625rem; min-height:2.5rem; flex-shrink:0; border-radius:var(--radius-field-compact); padding:.5rem .75rem; font-size:var(--ui-type-control); line-height:1.35; cursor:pointer; outline:none; }
+.ui-select-option[data-highlighted] { background:var(--ui-subtle); }
+.ui-select-option[data-selected] { background:color-mix(in srgb,var(--ui-action) 9%,var(--ui-surface)); color:var(--ui-action); font-weight:650; }
+.ui-select-option[data-selected][data-highlighted] { background:color-mix(in srgb,var(--ui-action) 15%,var(--ui-surface)); }
+.ui-select-option[data-disabled] { opacity:.45;cursor:not-allowed; }
+.ui-select-check { flex:none; color:var(--ui-action); }
+@media (prefers-reduced-motion:reduce) { .ui-select-icon { transition:none; } }
+@media (forced-colors:active) { .ui-select-popup { border:1px solid CanvasText; } .ui-select-option[data-highlighted] { outline:1px solid Highlight; } .ui-select-option[data-selected] { color:Highlight; } }
 .ui-field[data-required]>label::after { content:' *' / ''; color:var(--ui-error); }
 .ui-icon-button { min-width:36px; min-height:36px; padding:8px; }
 .ui-required { color:var(--ui-error); }
@@ -96,13 +115,12 @@ select[data-ui=select].ui-input:disabled { cursor:not-allowed; }
 .ui-loading>p { font-size:var(--ui-type-label); color:var(--ui-muted); }
 .ui-loading-compact { padding:var(--ui-space-2); }
 .ui-loading>div { display:grid; gap:var(--ui-space-3); }
-.ui-skeleton { background:var(--ui-subtle); border-radius:var(--ui-radius-md); animation:ui-pulse 1.6s ease-in-out infinite; }
+.ui-skeleton { background:var(--ui-subtle); border-radius:var(--ui-radius-md); }
 .ui-skeleton-title { width:40%; max-width:16rem; height:1.5rem; }
 .ui-skeleton-row { width:100%; height:3rem; }
 @keyframes ui-pulse { 50% { opacity:.45; } }
 .ui-progress { display:grid; gap:var(--ui-space-2); color:var(--ui-muted); font-size:var(--ui-type-label); }
 .ui-progress>span { display:flex; justify-content:space-between; gap:var(--ui-space-3); }
-.ui-progress progress { width:100%; height:6px; accent-color:var(--ui-selected); }
 .ui-dialog { margin:auto; max-height:calc(100dvh - 32px); width:min(560px,calc(100% - 32px)); overflow:auto; padding:var(--ui-space-5); border:1px solid var(--ui-border); border-radius:var(--ui-radius-xl); color:var(--ui-ink); background:var(--ui-surface); box-shadow:var(--shadow-raised); }
 .ui-dialog::backdrop { background:color-mix(in srgb,var(--color-text-primary) 40%,transparent); }
 .ui-checkbox { width:20px; height:20px; flex:none; accent-color:var(--ui-selected); }
@@ -134,17 +152,42 @@ select[data-ui=select].ui-input:disabled { cursor:not-allowed; }
 .ui-empty-compact :is(h2,h3,h4) { font-size:var(--ui-type-label); font-weight:500; }
 .ui-button-primary:not(:disabled):is(:hover,[data-preview=hover]) { background:var(--ui-action-hover); }
 .ui-button-primary:not(:disabled):is(:active,[data-preview=pressed]) { background:var(--ui-action-hover); transform:translateY(1px); }
-.ui-action[data-preview=focus] { outline:2px solid var(--ui-focus); outline-offset:3px; }
+.ui-action[data-preview=focus] { outline:2px solid var(--ui-focus); outline-offset:2px; box-shadow:none; }
 .ui-workflow-status { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:var(--ui-radius-md); color:var(--ui-muted); background:var(--ui-subtle); font-size:var(--ui-type-caption); font-weight:650; white-space:nowrap; }
 .ui-workflow-status[data-state=approved] { color:var(--color-positive-ink); background:var(--color-positive); }
 .ui-workflow-status[data-state=review] { color:var(--ui-focus); background:var(--ui-subtle); }
 .ui-workflow-status[data-state=flagged] { color:var(--ui-error); background:color-mix(in srgb,var(--ui-error) 6%,var(--ui-surface)); }
-.ui-skip-link { position:fixed; inset-inline-start:16px; top:8px; z-index:80; transform:translateY(-200%); padding:12px 16px; border-radius:var(--ui-radius-md); background:var(--color-primary); color:var(--color-on-primary); font-size:var(--ui-type-body); }
-.ui-skip-link:focus { transform:none; }
-:is(input,select,textarea)[data-ui]:focus-visible { outline:2px solid var(--ui-focus); outline-offset:2px; }
+.ui-skip-link { transition:none!important; pointer-events:none; position:fixed; inset-inline-start:16px; top:8px; z-index:80; transform:translateY(-200%); padding:12px 16px; border-radius:var(--ui-radius-md); background:var(--color-primary); color:var(--color-on-primary); font-size:var(--ui-type-body); }
+.ui-skip-link:focus { transform:none; pointer-events:auto; }
+:is(input,select,textarea)[data-ui]:not(.ui-input):focus-visible { outline:2px solid var(--ui-focus); outline-offset:2px; }
 :is(input,textarea)[data-ui][readonly] { background:var(--ui-subtle); }
 :is(input,select,textarea)[data-ui][aria-invalid=true] { border-color:var(--ui-error); outline-color:var(--ui-error); }
 [data-ui=action]:disabled { opacity:.55; pointer-events:none; }
 @media (pointer:coarse) { :is(input[type=checkbox],input[type=radio])[data-ui] { min-width:24px; min-height:24px; } }
 
+.ui-choice { white-space:nowrap; }
 .ui-choice:is([aria-selected=true],[aria-pressed=true],[aria-checked=true],[data-selected=true]) { background:var(--ui-selected); color:var(--color-on-selected); border-color:transparent; }
+
+/* Web-aligned field geometry; Admin retains its denser height. A wrapper carries
+   the only focus stroke for embedded search/composer fields. */
+.ui-field-surface,.ui-composer-surface { border-radius:var(--radius-field); }
+.ui-field-surface:hover:not(:focus-within,:has(input:disabled)),.ui-composer-surface:hover:not(:focus-within,:has(textarea:disabled)) { border-color:var(--ui-muted); }
+:is(.ui-field-surface,.ui-composer-surface):has(:is(input,textarea):focus) { border-color:var(--ui-focus); outline:2px solid var(--ui-focus); outline-offset:-2px; box-shadow:none; }
+:is(.ui-field-surface,.ui-composer-surface):has(:is(input,textarea)[aria-invalid=true]:focus) { border-color:var(--ui-error); outline-color:var(--ui-error); }
+:is(.ui-field-surface,.ui-composer-surface) :is(input,textarea)[data-ui]:focus { outline:none; box-shadow:none; }
+.ui-search-surface:hover:not(:focus-within,:has(input:disabled)) { background:var(--ui-subtle); }
+.ui-autocomplete-popup { border-radius:var(--radius-field); padding:6px; }
+.ui-autocomplete-popup>[role=option] { border-radius:var(--radius-field-compact); }
+.ui-autocomplete-popup>[role=option]+[role=option] { margin-top:3px; }
+.ui-action:is([data-variant=primary],[data-variant=secondary],[data-variant=ghost],[data-variant=danger]) { white-space:nowrap; }
+
+/* Bright brand marks remain identifiable against white/soft surfaces. */
+
+
+/* Analyze dashboards share one readable canvas. More room goes to gutters,
+   not stretched plots; narrow windows still reflow naturally. */
+.analytics-page {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+}

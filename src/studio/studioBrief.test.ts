@@ -5,7 +5,7 @@ describe('Image Studio prompts', () => {
   it('builds four distinct Recipe instructions without changing the overhead rule', () => {
     const result = resolveBrief({ kind: 'recipe', text: 'Tomato lentil soup — lentils, tomatoes and carrots' })
     if (!('brief' in result)) throw new Error(result.question)
-    expect(result.brief).toMatchObject({ cameraAngle: 'overhead_90deg', vessel: 'plain_dishware', background: '#CDCDCD' })
+    expect(result.brief).toMatchObject({ cameraAngle: 'overhead_90deg', vessel: 'plain_dishware', background: '#F7F7F7' })
     const prompts = Array.from({ length: 4 }, (_, option) => compileStudioPrompt(result.brief, option))
     expect(new Set(prompts).size).toBe(4)
     for (const prompt of prompts) expect(prompt).toMatch(/straight down at exactly 90 degrees[\s\S]+extra props/i)
@@ -26,7 +26,7 @@ describe('Image Studio prompts', () => {
     expect(bowl.brief).toMatchObject({ cameraAngle: 'overhead_90deg', foodType: 'bowl' })
     const prompt = compileStudioPrompt(bowl.brief)
     expect(prompt).toContain('moulded-fibre bowl')
-    expect(prompt).toContain('#CDCDCD')
+    expect(prompt).toContain('#F7F7F7')
     expect(prompt).not.toContain('Chipotle')
     expect(resolveBrief({ kind: 'fast_hack', restaurant: "McDonald's", text: 'Big Mac' }))
       .toMatchObject({ brief: { cameraAngle: 'eye_level_0deg', packaging: expect.stringContaining('clamshell') } })
@@ -60,6 +60,13 @@ describe('Image Studio prompts', () => {
     expect(resolveBrief({kind: 'fast_hack', text: 'something'})).toMatchObject({ missing: 'dish' })
     expect(resolveBrief({kind: 'fast_hack', text: 'Custom bowl'})).toMatchObject({ missing: 'ingredients' })
     expect(resolveBrief({kind: 'fast_hack', text: 'Custom bowl', answers: { ingredients: 'Rice, beans and salsa' } })).toHaveProperty('brief')
+  })
+
+  it('preserves a side and dip beyond the short display title without another question', () => {
+    const text = 'Chicken shawarma wrap with roasted chicken, flatbread, sliced cucumber and chopped tomatoes, a small portion of pickled onion, with a side of fries and garlic dip'
+    const result = resolveBrief({kind:'fast_hack', text})
+    if (!('brief' in result)) throw new Error(result.question)
+    expect(compileStudioPrompt(result.brief)).toContain('with a side of fries and garlic dip')
   })
 
   it('keeps visual guardrails on chat edits', () => {

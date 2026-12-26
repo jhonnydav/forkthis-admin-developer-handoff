@@ -74,6 +74,8 @@ class GenerateRequest(BaseModel):
     output_format: str = "png"
     seed: Optional[int] = None
     compiled_prompt_override: Optional[str] = None
+    main_packaging: Optional[str] = None
+    composition_option: Optional[str] = None
     model_config_data: Optional[ModelConfigPayload] = None
 
 
@@ -223,8 +225,13 @@ async def generate_single(req: GenerateRequest):
             camera_angle=req.camera_angle,
             exclusions=req.exclusions,
             seed=req.seed,
+            main_packaging=req.main_packaging,
+            composition_option=req.composition_option,
         )
-        final_prompt = (req.compiled_prompt_override or "").strip() or compiled_prompt
+        final_prompt = compiler.constrain_generation(
+            compiled_prompt, req.compiled_prompt_override, req.item_name,
+            req.visual_description, resolved_angle,
+        )
 
         img = compiler.generate_image(
             prompt=final_prompt,
@@ -278,6 +285,8 @@ async def edit_single(req: EditRequest):
         raise HTTPException(status_code=404, detail="Source image not found for editing.")
 
     try:
+        resolved_angle = req.camera_angle or "overhead_90deg"
+        edit_prompt = compiler.compile_edit_prompt(req.compiled_prompt, req.instruction, resolved_angle, req.aspect_ratio)
         img = compiler.edit_image(
             source_image_path=source_path,
             instruction=req.instruction,
@@ -286,6 +295,7 @@ async def edit_single(req: EditRequest):
             aspect_ratio=req.aspect_ratio,
             resolution=req.resolution,
             seed=req.seed,
+            camera_angle=resolved_angle,
         )
         is_verified = compiler.verify_pure_white_corners(img)
 
@@ -305,7 +315,7 @@ async def edit_single(req: EditRequest):
             "image_url": f"/outputs/{filename}",
             "filename": filename,
             "white_edge_verified": is_verified,
-            "prompt_compiled": f"{req.compiled_prompt} | Edit: {req.instruction}",
+            "prompt_compiled": edit_prompt,
             "seed": req.seed if req.seed is not None else 2,
             "duration_ms": duration_ms,
             "metadata": {
@@ -313,7 +323,7 @@ async def edit_single(req: EditRequest):
                 "restaurant_reference_loaded": False,
                 "category": req.category,
                 "dish_type": req.dish_type,
-                "camera_angle": req.camera_angle or "overhead_90deg",
+                "camera_angle": resolved_angle,
                 "aspect_ratio": req.aspect_ratio,
                 "resolution": req.resolution,
                 "output_format": ext,
@@ -407,6 +417,8 @@ def _process_csv_row(idx: int, row: Dict[str, str]) -> Dict[str, Any]:
         visual_description=desc,
         dish_type=dish_type,
         camera_angle=angle,
+        main_packaging=(row.get("main_packaging") or "").strip() or None,
+        composition_option=(row.get("composition_option") or "").strip() or None,
     )
     img = compiler.generate_image(compiled_prompt)
     verified = compiler.verify_pure_white_corners(img)

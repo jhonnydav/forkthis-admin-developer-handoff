@@ -5,7 +5,7 @@ import type { contentLeaders, largestVisitDrop } from '@/lib/metrics/analyticsHi
 import { KIND_ROUTE } from '@/lib/contentDisplay'
 
 export function DemoAnalytics() {
-  return <span className="inline-flex w-fit rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">Sample analytics</span>
+  return <p className="mt-4 border-t border-border-divider pt-3 text-xs leading-relaxed text-text-secondary" role="note">Analytics use demonstration records, not live activity.</p>
 }
 
 export function VisitDropCard({ drop }: { drop: ReturnType<typeof largestVisitDrop> }) {

@@ -1,3 +1,4 @@
+import { Select, Input, Textarea } from "@/components/ui/Field";
 import { useEffect, useRef, useState } from "react";
 import { compileStudioPrompt, resolveBrief } from "../studioBrief";
 import { ANGLE_BY_FOOD, newRestaurantPrompt } from "../promptSystem/buildPrompt";
@@ -39,7 +40,7 @@ export default function RestaurantPrompts({ onClose }: { onClose: () => void }) 
     : view === "fast_hack" && selected ? {
       kind: "fast_hack" as const, dish: dish.trim() || defaultDish, visibleDetails: visible.trim(), restaurant: selected.source,
       foodType: selected.item.foodType, packaging: selected.item.packaging,
-      cameraAngle: resolveAngle(selected.item.foodType), background: "#CDCDCD" as const, vessel: "clear_unbranded_packaging" as const,
+      cameraAngle: resolveAngle(selected.item.foodType), background: "#F7F7F7" as const, vessel: "clear_unbranded_packaging" as const,
     } : undefined;
   const prompt = brief ? compileStudioPrompt(brief, variant) : "";
   const drafts = view === "add" ? customRestaurants() : [];
@@ -80,11 +81,11 @@ export default function RestaurantPrompts({ onClose }: { onClose: () => void }) 
 
         {view === "add" ? <div className="space-y-3">
           <p className="text-sm text-slate-600">1. Enter the restaurant and its foods. 2. Copy the drafting prompt into ChatGPT or Gemini, with packaging photos if you have them. 3. Paste the answer back. 4. Check it, then approve.</p>
-          <label className="block text-sm font-semibold">Restaurant name<input className={field} value={name} onChange={e => setName(e.target.value)} /></label>
-          <label className="block text-sm font-semibold">Foods, one per line<textarea className={field} rows={3} value={foods} onChange={e => setFoods(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">Restaurant name<Input className={field} value={name} onChange={e => setName(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">Foods, one per line<Textarea className={field} rows={3} value={foods} onChange={e => setFoods(e.target.value)} /></label>
           <button type="button" className={pill} disabled={!name.trim() || !foods.trim()}
             onClick={() => copy(newRestaurantPrompt(name, foods.split("\n").filter(f => f.trim())), "Drafting prompt copied.")}>Copy drafting prompt</button>
-          <label className="block text-sm font-semibold">Paste the answer<textarea className={`${field} font-mono`} rows={5} value={answer} onChange={e => setAnswer(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">Paste the answer<Textarea className={`${field} font-mono`} rows={5} value={answer} onChange={e => setAnswer(e.target.value)} /></label>
           <button type="button" className={pill} disabled={!answer.trim()} onClick={() => {
             try { const draft = saveDraft(answer); setAnswer(""); refresh(`Saved ${draft.name} as a draft.`); }
             catch (error) { setStatus(error instanceof SyntaxError ? "That isn’t valid JSON. Paste the whole answer." : (error as Error).message); }
@@ -103,7 +104,7 @@ export default function RestaurantPrompts({ onClose }: { onClose: () => void }) 
           <div className="min-w-0 space-y-2">
             {view === "fast_hack" ? <>
               <label className="block text-sm font-semibold" htmlFor="restaurant-prompt-search">Find a restaurant meal</label>
-              <input id="restaurant-prompt-search" value={search} onChange={event => { setSearch(event.target.value); setStatus(""); }} placeholder="Search restaurant or food" className={field} />
+              <Input id="restaurant-prompt-search" value={search} onChange={event => { setSearch(event.target.value); setStatus(""); }} placeholder="Search restaurant or food" className={field} />
               <ul className="max-h-80 space-y-1 overflow-auto">
                 {list.map(record => <li key={record.key}><button type="button" aria-pressed={record.key === selected?.key}
                   onClick={() => { setKey(record.key); setDish(""); setVisible(""); setStatus(""); }}
@@ -116,15 +117,15 @@ export default function RestaurantPrompts({ onClose }: { onClose: () => void }) 
           </div>
           {brief && <section aria-label="Compiled prompt" className="min-w-0 space-y-3">
             <h3 className="font-semibold">{brief.dish}</h3>
-            <p className="text-sm text-slate-600">Grey #CDCDCD background · {brief.cameraAngle === "overhead_90deg" ? "90° overhead" : "0° eye level"}</p>
-            {view === "fast_hack" && <label className="block text-sm font-semibold">Dish name<input className={field} value={dish} placeholder={defaultDish} onChange={e => setDish(e.target.value)} /></label>}
-            {view === "fast_hack" && <label className="block text-sm font-semibold">Visible ingredients<textarea className={field} rows={2} value={visible} placeholder="Sesame bun, two beef patties, cheese, pickles" onChange={e => { setVisible(e.target.value); setStatus(""); }} /></label>}
+            <p className="text-sm text-slate-600">Grey #F7F7F7 background · {brief.cameraAngle === "overhead_90deg" ? "90° overhead" : "Low three-quarter"}</p>
+            {view === "fast_hack" && <label className="block text-sm font-semibold">Dish name<Input className={field} value={dish} placeholder={defaultDish} onChange={e => setDish(e.target.value)} /></label>}
+            {view === "fast_hack" && <label className="block text-sm font-semibold">Visible ingredients<Textarea className={field} rows={2} value={visible} placeholder="Sesame bun, two beef patties, cheese, pickles" onChange={e => { setVisible(e.target.value); setStatus(""); }} /></label>}
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label htmlFor="restaurant-prompt-variant">Option</label>
-              <select id="restaurant-prompt-variant" className="rounded-lg border border-slate-300 p-2"
+              <Select id="restaurant-prompt-variant" className="rounded-lg border border-slate-300 p-2"
                 value={variant} onChange={event => { setVariant(Number(event.target.value)); setStatus(""); }}>
                 {variants.map((label, index) => <option key={label} value={index}>{index + 1}. {label}</option>)}
-              </select>
+              </Select>
               <button type="button" className={`${pill} ml-auto`} onClick={() => copy(prompt, "Prompt copied.")}>Copy prompt</button>
             </div>
             <pre className="whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed">{prompt}</pre>

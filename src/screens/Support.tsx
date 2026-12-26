@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { LiveMessage } from '@/components/ui/Feedback'
-import { ArrowRight, AlertTriangle, Bug, CheckCircle2, LifeBuoy } from 'lucide-react'
+import { ArrowRight, AlertTriangle, Bug, CheckCircle2, LifeBuoy } from '@/theme/AdminGlyphs'
 import './support.css'
 
 const TYPES = ['Bug', 'System error', 'Help / Support'] as const
@@ -45,7 +45,7 @@ export function Support() {
     const next = (Object.keys(empty) as Field[]).filter(f => !draft[f].trim())
     setErrors(next)
     if (next.length) {
-      panel.current?.querySelector<HTMLElement>('[name="' + next[0] + '"]')?.focus()
+      const field=panel.current?.querySelector<HTMLElement>('[data-field-name="' + next[0] + '"]') ?? panel.current?.querySelector<HTMLElement>('[name="' + next[0] + '"]'); field?.focus()
       return
     }
     lock.current = true
@@ -73,14 +73,13 @@ export function Support() {
       <div><div className="ft-support__eyebrow">WORKSPACE / SUPPORT</div>
         <h1 ref={phase === 'form' ? heading : undefined} tabIndex={-1}>{phase === 'home' || phase === 'success' ? 'Support' : 'Report an issue'}</h1>
         <p>{phase === 'home' ? 'Report a problem or ask for help.' : 'Tell us what happened and where you saw it.'}</p></div>
-      <span className="ft-support__pill">Local preview</span>
     </div>
     {phase === 'home' && <>
       <section className="ft-support__hero">
         <LifeBuoy aria-hidden="true" className="ft-support__hero-mark"/>
         <div className="ft-support__hero-copy">
           <span className="ft-support__kicker">HELP CENTER</span>
-          <h2>What can we help with?</h2><p>Tell us what happened and where you saw it.</p>
+          <h2>How can we help?</h2><p>Tell us what happened and where you saw it.</p>
           <Button variant="plain" type="button" className="ft-support__primary" onClick={() => start()}>{draft.title ? 'Resume report' : 'Report an issue'} <ArrowRight size={17} aria-hidden="true"/></Button>
         </div>
       </section>

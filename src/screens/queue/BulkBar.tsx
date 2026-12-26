@@ -60,7 +60,7 @@ export function BulkBar({
       ref={regionRef}
       role="region"
       aria-label="Bulk actions"
-      className="fixed inset-x-0 bottom-4 z-30 mx-auto w-[min(640px,calc(100%-2rem))] rounded-xl border border-border-default bg-surface-card px-4 py-3 shadow-raised"
+      className="mb-3 rounded-xl border border-border-default bg-surface-card px-3 py-3 sm:px-4"
     >
       {asking ? (
         <div className="flex flex-wrap items-center gap-2">

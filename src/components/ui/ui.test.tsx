@@ -10,7 +10,8 @@ describe('Button', () => {
     expect(b.className).toContain('bg-primary')
     expect(b.className).toContain('hover:bg-primary-hover')
     expect(b.className).toContain('text-on-primary')
-    expect(b.className).toContain('focus-visible:ring-focus')
+    expect(b).toHaveAttribute('data-ui', 'action')
+    expect(b.className).not.toContain('focus-visible:ring')
     expect(b).toHaveAttribute('type', 'button')
   })
   it('no variant uses orange, and none paints the blue selection fill', () => {
@@ -174,6 +175,12 @@ describe('Panel and Badge', () => {
 })
 
 describe('className merge (tailwind-merge)', () => {
+  it('distinguishes standard field geometry from compact numeric fields', () => {
+    render(<><Input aria-label="Search" type="search" /><Input aria-label="Quantity" type="number" /><Select aria-label="Compact select" density="compact" /></>)
+    expect(screen.getByLabelText('Search')).toHaveAttribute('data-density', 'standard')
+    expect(screen.getByLabelText('Quantity')).toHaveAttribute('data-density', 'compact')
+    expect(screen.getByLabelText('Compact select')).toHaveAttribute('data-density', 'compact')
+  })
   it('Select: a call-site width class replaces the base w-full', () => {
     render(<Select aria-label="k" className="w-auto" />)
     const select = screen.getByLabelText('k')

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AdminShell } from '@/layout/AdminShell'
 import { resetContentStoreForTests } from '@/state/contentStore'
@@ -53,15 +53,16 @@ describe('AdminShell', () => {
 
   it('puts one Create content link on the rail without duplicating quick-add cards', () => {
     renderShell()
-    expect(screen.getByRole('link', { name: 'Create content' })).toHaveAttribute('href', '/content')
-    expect(screen.getByRole('region', { name: 'Quick actions' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Create content' })).toHaveAttribute('href', '/content?create=1')
+    expect(screen.queryByRole('region', { name: 'Quick actions' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Generate images' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Content' })).toHaveAttribute('href', '/content')
     expect(screen.queryByRole('link', { name: 'Image queue' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Design system' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'New recipe' })).toBeNull()
   })
 
-  it('keeps Analyse focused on exactly three destinations', () => {
+  it('groups Feedback under Analyse with the other analytics destinations', () => {
     renderShell()
     const analyse = screen.getByText('Analyse').parentElement!
     const links = Array.from(analyse.querySelectorAll('a')).map((link) => ({
@@ -72,14 +73,28 @@ describe('AdminShell', () => {
       { label: 'Overview', href: '/' },
       { label: 'People', href: '/users' },
       { label: 'Content analytics', href: '/performance' },
+      { label: 'Feedback', href: '/feedback' },
     ])
+  })
+
+  it('toggles the collapsed rail without losing named destinations', () => {
+    renderShell()
+    const sidebar = screen.getByRole('complementary', { name: 'Admin navigation' })
+    const collapse = within(sidebar).getByRole('button', { name: 'Collapse navigation' })
+    expect(collapse.parentElement?.querySelector('a[aria-label="ForkThis home"]')).not.toBeNull()
+    fireEvent.click(collapse)
+    expect(sidebar).toHaveAttribute('data-collapsed', 'true')
+    expect(within(sidebar).getByRole('link', { name: 'Feedback' })).toHaveAttribute('href', '/feedback')
+    fireEvent.click(within(sidebar).getByRole('button', { name: 'Expand navigation' }))
+    expect(sidebar).not.toHaveAttribute('data-collapsed')
   })
 
   it('hides the Settings link from an editor', () => {
     setRole('editor')
     renderShell()
     expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull()
-    expect(screen.getByRole('link', { name: /^Review\s*\d*$/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Content' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Review\s*\d*$/ })).not.toBeInTheDocument()
   })
 
   it("marks the active nav item the way the web app's rail does: dark-orange label, no plate or bar", () => {

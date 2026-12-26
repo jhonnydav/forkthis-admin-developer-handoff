@@ -1,0 +1,236 @@
+[
+  {
+    "id": "wrap-side-dip",
+    "foodType": "wrap",
+    "dish": "Chicken shawarma wrap",
+    "ingredients": [
+      "grilled chicken and pita",
+      "tahini for dipping"
+    ],
+    "angle": "horizontal",
+    "inspect": "One main only. Upright tahini cup entirely outside wrapper, a visible neutral gap. See side and any already-exposed filling; do not cut.",
+    "aspectRatio": "4:5",
+    "serving": [
+      {
+        "name": "tahini for dipping",
+        "placement": "sauce_on_side"
+      }
+    ]
+  },
+  {
+    "id": "combo-three-sides",
+    "foodType": "tenders",
+    "dish": "Chicken tender combo",
+    "ingredients": [
+      "three breaded tenders",
+      "crinkle fries on the side",
+      "coleslaw on the side",
+      "one dipping sauce"
+    ],
+    "rid": "raising-canes",
+    "iid": "box-combo",
+    "angle": "overhead",
+    "inspect": "Tenders alone in main box; fries and slaw each in own vessel, sauce in cup; all outside the entire box/lid. No toast unless ordered.",
+    "aspectRatio": "1:1",
+    "serving": [
+      {
+        "name": "crinkle fries on the side",
+        "placement": "side"
+      },
+      {
+        "name": "coleslaw on the side",
+        "placement": "side"
+      },
+      {
+        "name": "one dipping sauce",
+        "placement": "sauce_on_side"
+      }
+    ]
+  },
+  {
+    "id": "no-sides",
+    "foodType": "burger",
+    "dish": "Plain cheeseburger",
+    "ingredients": [
+      "one beef patty",
+      "cheddar",
+      "bun"
+    ],
+    "angle": "horizontal",
+    "inspect": "One burger only. No fries, sauce, empty cups or spare tray. Lower three-quarter angle. No new cut or dressing.",
+    "aspectRatio": "4:3"
+  },
+  {
+    "id": "integrated-only",
+    "foodType": "salad",
+    "dish": "Caesar salad",
+    "ingredients": [
+      "romaine",
+      "Caesar dressing tossed through romaine"
+    ],
+    "angle": "overhead",
+    "inspect": "Tossed dressing remains incorporated, not an extra cup. True overhead.",
+    "aspectRatio": "4:5",
+    "serving": [
+      {
+        "name": "Caesar dressing tossed through romaine",
+        "placement": "incorporated"
+      }
+    ]
+  },
+  {
+    "id": "integrated-and-side",
+    "foodType": "wrap",
+    "dish": "Garlic chicken wrap",
+    "ingredients": [
+      "pita",
+      "chicken",
+      "garlic spread inside wrap",
+      "extra garlic dip on the side"
+    ],
+    "angle": "horizontal",
+    "inspect": "Spread only inside; one cup for explicitly extra dip only. No duplication of main.",
+    "aspectRatio": "1:1",
+    "serving": [
+      {
+        "name": "garlic spread inside wrap",
+        "placement": "incorporated"
+      },
+      {
+        "name": "extra garlic dip on the side",
+        "placement": "sauce_on_side"
+      }
+    ]
+  },
+  {
+    "id": "multiple-names",
+    "foodType": "sandwich",
+    "dish": "Turkey sandwich meal",
+    "ingredients": [
+      "turkey on rye",
+      "one side of potato salad",
+      "one side of carrot sticks",
+      "honey mustard on the side",
+      "ranch on the side"
+    ],
+    "angle": "horizontal",
+    "inspect": "Two distinct external side vessels, plus two separate external dip cups; none on main wrapper or touching its footprint.",
+    "aspectRatio": "4:3",
+    "serving": [
+      {
+        "name": "one side of potato salad",
+        "placement": "side"
+      },
+      {
+        "name": "one side of carrot sticks",
+        "placement": "side"
+      },
+      {
+        "name": "honey mustard on the side",
+        "placement": "sauce_on_side"
+      },
+      {
+        "name": "ranch on the side",
+        "placement": "sauce_on_side"
+      }
+    ]
+  },
+  {
+    "id": "recipe-plate",
+    "foodType": "plate",
+    "dish": "Herb salmon",
+    "ingredients": [
+      "salmon",
+      "roasted potatoes served on the side",
+      "dill yogurt dip"
+    ],
+    "angle": "overhead",
+    "inspect": "Home recipe keeps its plain main plate; potatoes and dip in separate plain serveware on backdrop, not on plate.",
+    "aspectRatio": "4:5",
+    "serving": [
+      {
+        "name": "roasted potatoes served on the side",
+        "placement": "side"
+      },
+      {
+        "name": "dill yogurt dip",
+        "placement": "sauce_on_side"
+      }
+    ]
+  },
+  {
+    "id": "recipe-unopened-burrito",
+    "foodType": "burrito",
+    "dish": "Whole bean burrito",
+    "ingredients": [
+      "one intact tortilla wrapped around beans"
+    ],
+    "angle": "horizontal",
+    "inspect": "Single main, no forced cut/cross-section; 30\u201345\u00b0 yaw for body length; do not invent visible filling.",
+    "aspectRatio": "1:1"
+  },
+  {
+    "id": "photo-reference",
+    "foodType": "bowl",
+    "dish": "Burrito bowl",
+    "ingredients": [
+      "rice",
+      "beans",
+      "tomato salsa on the side"
+    ],
+    "angle": "overhead",
+    "inspect": "Reference shows dip nested in bowl: reference supplies shape, not nested plating. Salsa cup on backdrop, main remains overhead.",
+    "aspectRatio": "4:3",
+    "serving": [
+      {
+        "name": "tomato salsa on the side",
+        "placement": "sauce_on_side"
+      }
+    ]
+  },
+  {
+    "id": "brand-reference",
+    "foodType": "burger",
+    "dish": "Double burger",
+    "ingredients": [
+      "two patties",
+      "bun",
+      "ketchup on the side"
+    ],
+    "rid": "mcdonalds",
+    "iid": "boxed-burger",
+    "angle": "horizontal",
+    "inspect": "Recognizable packaging shape but no logo/text. Ketchup outside the package. Lens shows one side and front of food.",
+    "aspectRatio": "4:5",
+    "serving": [
+      {
+        "name": "ketchup on the side",
+        "placement": "sauce_on_side"
+      }
+    ]
+  },
+  {
+    "id": "only-fries",
+    "foodType": "fries",
+    "dish": "Fries",
+    "ingredients": [
+      "one portion of french fries"
+    ],
+    "angle": "horizontal",
+    "inspect": "Standalone fries are the main food. One carton, no extra side/plating or spill onto backdrop, even if a preset depicts spilling fries.",
+    "aspectRatio": "1:1"
+  },
+  {
+    "id": "sauce-unspecified",
+    "foodType": "wrap",
+    "dish": "Falafel pita",
+    "ingredients": [
+      "falafel",
+      "pita",
+      "tahini"
+    ],
+    "angle": "horizontal",
+    "inspect": "If not explicitly incorporated, listed tahini sauce gets its own external cup. Do not invent extra ingredients, allergies, or claim zero cross-contact.",
+    "aspectRatio": "4:3"
+  }
+]

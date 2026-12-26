@@ -15,7 +15,7 @@ export function Tabs<T extends string>({ value, onChange, items, label, disabled
       return <Button variant="plain" key={item.value} type="button" role="tab" id={item.id} aria-controls={item.panelId}
         aria-selected={active} disabled={disabled || item.disabled} tabIndex={item.value === tabStop ? 0 : -1}
         onKeyDown={event => choiceKeys(event, enabled, item.value, onChange)} onClick={() => onChange(item.value)}
-        className={clsx('ui-choice flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2', active ? SELECTED_CHIP : 'border-border-default bg-surface-card text-text-secondary hover:text-text-primary')}>
+        className={clsx('ui-choice flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold outline-none transition-colors', active ? SELECTED_CHIP : 'border-border-default bg-surface-card text-text-secondary hover:text-text-primary')}>
         {active && <SelectedCheck />}{item.label}{item.count !== undefined && <span className={clsx('tabular-nums', active ? 'text-on-selected' : 'text-text-tertiary')}>{item.count}</span>}
       </Button>
     })}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ChartFrame } from '@/components/chart/primitives'
 import { DeltaChip, StatTile } from '@/components/chart/StatTile'
@@ -27,20 +26,12 @@ describe('ChartFrame', () => {
     expect(screen.getByRole('heading', { name: 'Plain panel' }).className).toContain('text-text-primary')
   })
 
-  it('switches between the chart and its table with a Chart / Table toggle', async () => {
-    render(
-      <ChartFrame title="T" table={table}>
-        <p>the chart</p>
-      </ChartFrame>,
-    )
-    const toggle = screen.getByRole('group', { name: 'T: view' })
-    expect(within(toggle).getByRole('button', { name: 'Chart' })).toHaveAttribute('aria-pressed', 'true')
+  it('keeps the chart visible and exact data semantically accessible without view toggles', () => {
+    render(<ChartFrame title="T" table={table}><p>the chart</p></ChartFrame>)
     expect(screen.getByText('the chart')).toBeInTheDocument()
-
-    await userEvent.click(within(toggle).getByRole('button', { name: 'Table' }))
-    expect(screen.queryByText('the chart')).toBeNull()
-    expect(screen.getByRole('table')).toBeInTheDocument()
-    expect(within(toggle).getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('table',{name:'T exact values'})).toBeInTheDocument()
+    expect(screen.queryByRole('button',{name:'Chart'})).toBeNull()
+    expect(screen.queryByRole('button',{name:'Table'})).toBeNull()
   })
 
   it('has no toggle when there is no table to show', () => {

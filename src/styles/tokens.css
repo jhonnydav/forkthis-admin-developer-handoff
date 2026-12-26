@@ -33,18 +33,18 @@
   --color-surface-card: #ffffff;
 
   /* Navy acts; a separate slate blue indicates selection. */
-  --color-primary: #131f38;
-  --color-primary-hover: #253b5c;
-  --color-primary-pressed: #0d172b;
-  --color-primary-soft: #e9edf4;
+  --color-primary: #1b3a6b;
+  --color-primary-hover: #173259;
+  --color-primary-pressed: #132b4c;
+  --color-primary-soft: #e9edf5;
   --color-on-primary: #ffffff;
-  --color-focus: #131f38;
+  --color-focus: #1b3a6b;
 
   --color-error-red: #b91c1c;
-  --color-brand-navy: #131f38;
+  --color-brand-navy: #1b3a6b;
   --color-brand-cream: #fef5e6;
 
-  --color-text-primary: #131f38;
+  --color-text-primary: #1b3a6b;
   --color-text-secondary: #4e5c72;
   --color-text-tertiary: #5e687a;
   --color-text-on-dark: #ffffff;
@@ -61,33 +61,39 @@
   --color-indicator: #314a71;
   /* Active navigation, as on the web app's rail (2026-10-30): orange icon,
    * accent-ink label, no plate. Never an action colour — design-qa #10. */
-  --color-accent: #f47b1a;
+  --color-accent: #ff7a00;
+  /* Filled orange controls keep white content at AA contrast. */
+  --color-accent-button: #c74e00;
+  --color-on-accent-button: #ffffff;
   --color-accent-ink: #9c410b;
   --color-accent-soft: #fff0e2;
 
   /* Small-caps section and field labels (the `eyebrow` utility). */
   --color-eyebrow: #9c410b;
   /* Plate behind a single decorative icon. Buttons are not wells. */
-  --color-icon-well: #e9edf4;
+  --color-icon-well: #e9edf5;
   --color-icon-well-ink: #314a71;
-  /* Good / done / ready. */
-  --color-positive: #e7f8f8;
-  --color-positive-ink: #056664;
+  /* Good / done / ready use the orange accent outside chart graphics. Metric teal is chart-only. */
+  --color-metric-teal: #00cfcf;
+  --color-metric-teal-ink: #007a7a;
+  --color-metric-teal-soft: #e5f4f4;
+  --color-positive: #fff0e2;
+  --color-positive-ink: #9c410b;
 
   /* Content lifecycle chips, always with their word. Review keeps amber
-   * (warning semantics); the rest sit in the teal/navy family. */
+   * (warning semantics); approved uses orange, and the remaining states use navy/neutral. */
   --color-status-draft-fill: #f3f0ec;
-  --color-status-draft-text: #253b5c;
+  --color-status-draft-text: #173259;
   --color-status-draft-dot: #98a6bc;
   --color-status-review-fill: #fef3c7;
   --color-status-review-text: #92400e;
   --color-status-review-dot: #d97706;
-  --color-status-approved-fill: #e7f8f8;
-  --color-status-approved-text: #056664;
-  --color-status-approved-dot: #089e9a;
-  --color-status-published-fill: #e9edf4;
-  --color-status-published-text: #131f38;
-  --color-status-published-dot: #131f38;
+  --color-status-approved-fill: #fff0e2;
+  --color-status-approved-text: #9c410b;
+  --color-status-approved-dot: #9c410b;
+  --color-status-published-fill: #e9edf5;
+  --color-status-published-text: #1b3a6b;
+  --color-status-published-dot: #1b3a6b;
   --color-status-unpublished-fill: #ffffff;
   --color-status-unpublished-text: #4e5c72;
   --color-status-unpublished-dot: #9ca3af;
@@ -96,6 +102,8 @@
    * `rounded-*` scale — Tailwind's own rounded-2xl already equals 1rem —
    * this is the value the `.panel` utility below builds on. */
   --radius: 1rem;
+  --radius-field: 16px;
+  --radius-field-compact: 12px;
   --admin-row-height: 44px;
   /* 256px (2026-09-07), matching the Figma "Web Version" admin shell (node
    * 99:10879) exactly — was 232px. */
@@ -106,7 +114,7 @@
    * `--shadow-raised` is for anything that floats above the page (a bottom
    * sheet, a popover, the mobile sidebar drawer). Never hand-roll a second
    * shadow value. */
-  --shadow-raised: 0 4px 18px 0 #131f380d;
+  --shadow-raised: 0 4px 18px 0 #1b3a6b0d;
 
   /* Image studio: a variant fades up as it lands, staggered per tile by an
    * inline animation-delay. Motion only — no colour lives here. */
@@ -212,7 +220,7 @@ body {
   place-items: center;
   border: 2px solid var(--color-surface-card);
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--color-selected) 80%, transparent);
+  background: var(--color-brand-navy);
   color: var(--color-on-selected);
   box-shadow: var(--shadow-raised);
   cursor: pointer;
@@ -221,11 +229,45 @@ body {
   transition: transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1), background-color 180ms ease;
 }
 
-.audience-map-marker:hover,
-.audience-map-marker[aria-pressed='true'] {
-  background: var(--color-selected);
-  transform: scale(1.13);
+.audience-map-marker:hover:not([aria-pressed='true']) {
+  background: #385780;
+  transform: scale(1.08);
 }
+.audience-map-marker[aria-pressed='true'] {
+  background: var(--color-accent-button, #C74E00);
+  color: var(--color-on-accent-button, #ffffff);
+  box-shadow: 0 0 0 2px var(--color-surface-card), 0 3px 12px #16254030;
+}
+.audience-map-marker:hover::after,
+.audience-map-marker:focus-visible::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  max-width: 132px;
+  width: max-content;
+  white-space: normal;
+  border-radius: 6px;
+  background: var(--color-brand-navy);
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.audience-map-marker-root:hover,
+.audience-map-marker-root:focus-within { z-index: 20 !important; }
+/* Back-side pins must not show through the Earth or accept invisible focus. */
+.audience-globe .maplibregl-marker-covered { visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .audience-map-marker { transition: none; }
+  .audience-map-marker:hover:not([aria-pressed='true']) { transform: none; }
+}
+.audience-globe .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 8px 8px 0 0; }
+.audience-globe .maplibregl-ctrl-group button { width: 34px; height: 34px; }
+.audience-globe .maplibregl-ctrl-attrib { font-size: 10px; }
+
 
 .audience-map-marker:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -233,8 +275,8 @@ body {
 }
 
 .audience-map-marker-value {
-  font-size: 9px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
   line-height: 1;
   pointer-events: none;
 }

@@ -18,12 +18,13 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('Focused Admin Settings', () => {
-  it('shows only the three requested sections, and denies non-admin access', () => {
+  it('shows only the profile and password sections, and denies non-admin access', () => {
     render(<Settings />)
-    for (const name of ['Your profile', 'Password', 'Custom allergens']) {
+    for (const name of ['Your profile', 'Password']) {
       expect(screen.getByRole('region', { name })).toBeInTheDocument()
     }
     expect(screen.queryByText('Publishing rules')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Custom allergens' })).not.toBeInTheDocument()
     act(() => setRole('editor'))
     expect(screen.getByText('Settings are admin-only')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -49,24 +50,17 @@ describe('Focused Admin Settings', () => {
     expect(getSettings()).toBe(oldSettings)
   })
 
-  it('checks missing and case-folded duplicate allergens, then adds and removes a persisted name', async () => {
+  it('does not expose the custom allergen editor or discard existing values', async () => {
     const user = userEvent.setup()
+    expect(addAdminAllergen('admin', 'Lupin').ok).toBe(true)
     render(<Settings />)
-    const field = screen.getByRole('textbox', { name: 'Allergen name' })
-    const add = screen.getByRole('button', { name: 'Add allergen' })
-    await user.click(add)
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter an allergen name.')
-    await user.type(field, '  Lupin  ')
-    await user.click(add)
-    const list = screen.getByRole('list', { name: 'Custom allergen list' })
-    expect(within(list).getByText('Lupin')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Allergen name')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add allergen' })).not.toBeInTheDocument()
+    const name=screen.getByRole('textbox',{name:'Display name'})
+    await user.clear(name)
+    await user.type(name,'Test Editor')
+    await user.click(screen.getByRole('button',{name:'Save name'}))
     expect(JSON.parse(localStorage.getItem(ADMIN_PREFERENCES_KEY) ?? '').allergens).toEqual(['Lupin'])
-    await user.type(field, 'LUPIN')
-    await user.click(add)
-    expect(screen.getByRole('alert')).toHaveTextContent('already on the list')
-    await user.click(within(list).getByRole('button', { name: 'Remove Lupin' }))
-    expect(screen.getByText('No custom allergens yet.')).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(ADMIN_PREFERENCES_KEY) ?? '').allergens).toEqual([])
   })
 
   it('reacts to another tab writing settings while ignoring invalid saved values', () => {
@@ -76,7 +70,7 @@ describe('Focused Admin Settings', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: ADMIN_PREFERENCES_KEY }))
     })
     expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Alex Rivera')
-    expect(within(screen.getByRole('list', { name: 'Custom allergen list' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.queryByRole('list', { name: 'Custom allergen list' })).not.toBeInTheDocument()
   })
 
   it('does not claim a save or show unsaved entries when browser storage fails', () => {
@@ -84,7 +78,7 @@ describe('Focused Admin Settings', () => {
     expect(addAdminAllergen('admin', 'Lupin')).toEqual({ ok: false, message: 'This browser couldn’t save the change. Check that local storage is available, then try again.' })
     blocked.mockRestore()
     render(<Settings />)
-    expect(screen.getByText('No custom allergens yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Custom allergens' })).not.toBeInTheDocument()
   })
 
   it('validates a demo password interaction without storing or sending either field', async () => {

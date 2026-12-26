@@ -122,6 +122,7 @@ export function visitFunnel(p: Population, js: Journey[]): FunnelStep[] {
   const seen = new Set<string>()
   const saved = new Set<string>()
   for (const e of p.events) {
+    if (!e.contentId || !/^(content_recipe_|content_hack_)/.test(e.contentId)) continue
     if (e.kind === 'view') seen.add(e.sessionId)
     if (e.kind === 'save') saved.add(e.sessionId)
   }

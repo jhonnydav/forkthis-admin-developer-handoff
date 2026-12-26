@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { Legend, seriesColor, shortDate } from '@/components/chart/primitives'
+import { Legend, seriesColor, seriesOutline, shortDate } from '@/components/chart/primitives'
 import { Chip } from '@/components/ui'
 import {
   AXIS_TICK,
@@ -51,15 +51,17 @@ const defaultFormat = (n: number) => n.toLocaleString()
  *
  * Keyboard: Recharts' accessibility layer makes the plot one tab stop and
  * arrow keys step the tooltip across points. The text summary below and every
- * ChartFrame's "Show data" table are the non-visual route.
+ * ChartFrame's semantic exact-value table are the non-visual route.
  */
 export function LineChart({
   series: all,
   height = 210,
+  palette,
 }: {
   series: LineSeries[]
   /** Taller where it sits beside a panel that is taller than a line chart. */
   height?: number
+  palette?: readonly string[]
 }) {
   /** A previous-period line is an extra thing to read, so it starts hidden and
    * the reader asks for it. The chart answers one question by default. */
@@ -74,7 +76,7 @@ export function LineChart({
    * otherwise a two-series chart with one baseline paints its real series
    * orange and its next one violet, skipping blue. */
   const hueOf = (si: number) => series.slice(0, si).filter((s) => !s.baseline).length
-  const colorOf = (si: number) => (series[si].baseline ? REFERENCE_STROKE : seriesColor(hueOf(si)))
+  const colorOf = (si: number) => (series[si].baseline ? REFERENCE_STROKE : seriesColor(hueOf(si), palette))
 
   const data = points.map((p, i) => ({
     date: p.date,
@@ -145,7 +147,7 @@ export function LineChart({
               type="monotone"
               stroke="none"
               fill={colorOf(0)}
-              fillOpacity={0.09}
+              fillOpacity={0.22}
               isAnimationActive={false}
               activeDot={false}
               legendType="none"
@@ -158,7 +160,7 @@ export function LineChart({
               dataKey={`s${si}`}
               name={s.label}
               type="monotone"
-              stroke={colorOf(si)}
+              stroke={s.baseline ? REFERENCE_STROKE : (palette ? seriesColor(hueOf(si), palette) : seriesOutline(hueOf(si)))}
               strokeWidth={2}
               strokeOpacity={s.baseline ? 0.45 : 1}
               strokeDasharray={s.baseline ? RULE_DASH : undefined}
@@ -167,8 +169,8 @@ export function LineChart({
               activeDot={{
                 r: 4,
                 fill: colorOf(si),
-                stroke: 'var(--color-surface-card)',
-                strokeWidth: 2,
+                stroke: s.baseline ? REFERENCE_STROKE : (palette ? seriesColor(hueOf(si), palette) : seriesOutline(hueOf(si))),
+                strokeWidth: 1.5,
               }}
               isAnimationActive={animate}
             />
@@ -180,6 +182,7 @@ export function LineChart({
         <Legend
           className=""
           labels={series.map((s) => ({ label: s.label, baseline: s.baseline }))}
+          palette={palette}
         />
         {hasBaseline && (
           <Chip selected={compare} onClick={() => setCompare((c) => !c)}>
@@ -189,7 +192,7 @@ export function LineChart({
       </div>
 
       {/* The pointer tooltip is visual, so the series is also read out as
-          text. Every ChartFrame additionally carries a "Show data" table. */}
+          text. Every ChartFrame with exact rows carries a semantic data table. */}
       <p className="sr-only">
         {series
           .map(
@@ -223,7 +226,7 @@ export function Sparkline({ points }: { points: TimePoint[] }) {
       <Line
         dataKey="value"
         type="monotone"
-        stroke={seriesColor(0)}
+        stroke={seriesOutline(0)}
         strokeWidth={2}
         strokeLinecap="round"
         dot={false}

@@ -8,8 +8,8 @@ it('builds every packaging entry with one of two angles, the grey backdrop and n
     expect(new Set(restaurant.items.map(item => item.id)).size).toBe(restaurant.items.length)
     for (const item of restaurant.items) {
       const prompt = buildRestaurantPrompt(restaurant.id, item.id, food)
-      expect(Number(prompt.includes('Straight-on horizontal')) + Number(prompt.includes("Top-down bird's-eye"))).toBe(1)
-      expect(prompt).toContain('#CDCDCD')
+      expect(Number(prompt.includes('Low three-quarter')) + Number(prompt.includes("Top-down bird's-eye"))).toBe(1)
+      expect(prompt).toContain('#F7F7F7')
       expect(prompt).not.toContain(restaurant.name)
     }
   }

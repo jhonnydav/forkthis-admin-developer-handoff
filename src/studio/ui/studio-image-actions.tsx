@@ -1,4 +1,4 @@
-import { BookmarkSimple, DownloadSimple, MagicWand } from "@phosphor-icons/react";
+import { BookmarkSimple, DownloadSimple, MagicWand } from "@/theme/AdminGlyphs";
 
 export interface StudioImageActionTarget {
   imageUrl: string;

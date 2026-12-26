@@ -1,3 +1,4 @@
+import { motion, useReducedMotion, type HTMLMotionProps } from 'framer-motion'
 import { createElement, type HTMLAttributes, type ReactNode, type Ref } from 'react'
 import clsx from 'clsx'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -16,8 +17,12 @@ export function EmptyState({ title, description, icon = 'search', actions, kind 
     <Heading>{title}</Heading>{description && <div className="ui-empty-description">{description}</div>}{actions && <div className="ui-state-actions">{actions}</div>}
   </section>
 }
-export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} aria-hidden="true" data-ui="skeleton" className={clsx('ui-skeleton', className)} />
+export function Skeleton({ className, ...props }: HTMLMotionProps<'div'>) {
+  const reduce = useReducedMotion() ?? true
+  return <motion.div {...props} aria-hidden="true" data-ui="skeleton" initial={false}
+    animate={reduce ? {opacity:1} : {opacity:[.58,1,.58]}}
+    transition={{duration:reduce?0:1.6,ease:'easeInOut',repeat:reduce?0:Infinity}}
+    className={clsx('ui-skeleton', className)} />
 }
 export function LoadingState({ label = 'Loading this section…', children, compact = false }: { label?: string; children?: ReactNode; compact?: boolean }) {
   return <div className={clsx('ui-loading', compact && 'ui-loading-compact')} aria-busy="true" data-ui="loading-state">
@@ -27,7 +32,7 @@ export function LoadingState({ label = 'Loading this section…', children, comp
 export function Progress({ label, value, max = 100 }: { label: string; value?: number; max?: number }) {
   const limit = Number.isFinite(max) && max > 0 ? max : 100
   const validValue = value !== undefined && Number.isFinite(value) ? Math.min(limit, Math.max(0, value)) : undefined
-  return <label className="ui-progress"><span>{label}{validValue !== undefined && <span>{Math.round(validValue / limit * 100)}%</span>}</span><progress aria-label={label} max={limit} value={validValue} /></label>
+  return <div className="ui-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={validValue}><span>{label}<span className="font-semibold tabular-nums text-brand-navy">{validValue === undefined ? "Working…" : `${validValue.toLocaleString()} / ${limit.toLocaleString()}`}</span></span></div>
 }
 /** Inline announcements keep compact counters and messages out of banner layouts. */
 export function LiveMessage({ as: Tag = 'p', role = 'status', ...props }: HTMLAttributes<HTMLElement> & { as?: 'div' | 'p' | 'span'; ref?: Ref<HTMLElement> }) {

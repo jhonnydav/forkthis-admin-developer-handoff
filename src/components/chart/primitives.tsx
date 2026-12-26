@@ -1,7 +1,6 @@
-import { Button } from "@/components/ui/Button"
 import clsx from 'clsx'
-import { useState, type ReactNode } from 'react'
-import { CHART_OTHER, CHART_PALETTE } from '@/theme/tokens'
+import type { ReactNode } from 'react'
+import { CHART_OTHER, CHART_PALETTE, COLORS } from '@/theme/tokens'
 import { Panel } from '@/components/ui/Panel'
 
 /**
@@ -12,7 +11,7 @@ import { Panel } from '@/components/ui/Panel'
  *
  * 1. **Text wears text tokens, never the series colour.** A coloured swatch
  *    beside a label carries identity; the label itself stays in ink.
- * 2. **A table view always exists.** It is the relief for anyone who cannot
+ * 2. **Exact semantic data remains available.** It is the relief for anyone who cannot
  *    separate two hues, and the thing that makes a chart checkable.
  */
 
@@ -25,8 +24,13 @@ import { Panel } from '@/components/ui/Panel'
  * the real fix at the call site is `topWithOther`, which folds the tail into
  * a labelled bucket instead of asking for a fifth colour.
  */
-export const seriesColor = (i: number): string =>
-  i < CHART_PALETTE.length ? CHART_PALETTE[i] : CHART_OTHER
+export const ORANGE_ANALYTICS_PALETTE = [COLORS.accent, COLORS.brandNavy, "#5D89C6", "#B94708"] as const
+
+export const seriesColor = (i: number, palette: readonly string[] = CHART_PALETTE): string =>
+  i < palette.length ? palette[i] : CHART_OTHER
+
+/** Ink for standalone trend lines, never an outline on a filled metric. */
+export const seriesOutline = (i: number): string => i === 0 ? COLORS.metricTealInk : seriesColor(i)
 
 export function ChartFrame({
   title,
@@ -47,7 +51,7 @@ export function ChartFrame({
    */
   takeaway?: string
   children: ReactNode
-  /** Rows rendered by the "Show data" toggle. */
+  /** Exact rows remain available as a semantic table without changing the plot. */
   table?: { headers: string[]; rows: (string | number)[][] }
   actions?: ReactNode
   /**
@@ -61,16 +65,15 @@ export function ChartFrame({
    */
   emphasis?: 'lead' | 'default'
 }) {
-  const [showTable, setShowTable] = useState(false)
   const lead = emphasis === 'lead'
 
   return (
     <Panel
       as="section"
-      padding={lead ? 'lg' : 'md'}
-      className={clsx('flex h-full flex-col', lead && 'border-border-strong')}
+      padding={lead ? 'md' : 'sm'}
+      className={clsx('flex min-w-0 flex-col' , lead && 'border-border-strong')}
     >
-      <header className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <header className="mb-2 flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
         {/* With a takeaway the sentence is the message and the title is just
             the label for the picture beneath it, so it steps back; with none,
             the title has to carry the panel. */}
@@ -86,57 +89,27 @@ export function ChartFrame({
         >
           {title}
         </h3>
-        <div className="flex shrink-0 items-center gap-2">
-          {actions}
-          {table && (
-            <div
-              role="group"
-              aria-label={`${title}: view`}
-              className="inline-flex rounded-full border border-border-default bg-background-warm p-0.5"
-            >
-              {(
-                [
-                  [false, 'Chart'],
-                  [true, 'Table'],
-                ] as const
-              ).map(([isTable, label]) => (
-                <Button variant="plain"
-                  key={label}
-                  type="button"
-                  aria-pressed={showTable === isTable}
-                  onClick={() => setShowTable(isTable)}
-                  className={clsx(
-                    'h-6 rounded-full px-2.5 text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
-                    showTable === isTable
-                      ? 'bg-surface-card text-text-primary shadow-sm'
-                      : 'text-text-secondary hover:text-text-primary',
-                  )}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-          )}
-        </div>
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </header>
 
       {takeaway && (
         <p
           className={clsx(
-            'mb-4 font-bold leading-snug tracking-[-0.02em] text-text-primary',
-            lead ? 'text-[19px] sm:text-[22px]' : 'text-[16px] sm:text-[17px]',
+            'mb-2.5 font-bold leading-snug tracking-[-0.02em] text-text-primary',
+            lead ? 'text-[17px] sm:text-[19px]' : 'text-[15px] sm:text-[16px]',
           )}
         >
           {takeaway}
         </p>
       )}
 
-      <div className="min-w-0 flex-1">{showTable && table ? <DataTable {...table} /> : children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
+      {table && <div className="sr-only"><DataTable {...table} label={`${title} exact values`} /></div>}
 
       {/* The explanation sits *below* the chart, not above it: the chart is
           the claim, the sentence is the footnote that qualifies it. */}
       {note && (
-        <p className="mt-4 border-t border-border-divider pt-3 text-[12px] leading-relaxed text-text-secondary">
+        <p className="mt-2 border-t border-border-divider pt-2 text-[12px] leading-snug text-text-secondary">
           {note}
         </p>
       )}
@@ -144,14 +117,14 @@ export function ChartFrame({
   )
 }
 
-export function DataTable({ headers, rows }: { headers: string[]; rows: (string | number)[][] }) {
+export function DataTable({ headers, rows, label }: { headers: string[]; rows: (string | number)[][]; label?:string }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left text-[12px]">
+      <table aria-label={label} className="w-full border-collapse text-left text-[12px]">
         <thead>
           <tr className="border-b border-border-divider text-text-secondary">
             {headers.map((h) => (
-              <th key={h} className="px-2 py-1.5 font-semibold">
+              <th key={h} scope="col" className="px-2 py-1.5 font-semibold">
                 {h}
               </th>
             ))}
@@ -183,14 +156,14 @@ export type LegendItem = { label: string; baseline?: boolean }
  * A legend whose swatch does not match its mark is worse than no legend: it
  * tells the reader to look for a colour that is not on the chart.
  */
-export function Legend({ labels, className = 'mt-3' }: { labels: (string | LegendItem)[]; className?: string }) {
+export function Legend({ labels, className = 'mt-3', palette }: { labels: (string | LegendItem)[]; className?: string; palette?: readonly string[] }) {
   if (labels.length < 2) return null
   const items: LegendItem[] = labels.map((l) => (typeof l === 'string' ? { label: l } : l))
   let hue = 0
   return (
     <ul className={clsx(className, 'flex flex-wrap gap-x-4 gap-y-1')}>
       {items.map((item) => {
-        const swatch = item.baseline ? null : seriesColor(hue++)
+        const swatch = item.baseline ? null : seriesColor(hue++, palette)
         return (
           <li
             key={item.label}

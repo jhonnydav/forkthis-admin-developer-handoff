@@ -72,7 +72,10 @@ const cardTitles = () =>
     .getAllByRole('link')
     .map((l) => l.textContent)
 const status = (id: string) => getContentItems().find((i) => i.id === id)!.status
-const group = (name: string) => screen.getByRole('radiogroup', { name })
+const queueFilterDialog = () => screen.getByRole('dialog',{name:'Queue filters'})
+const group = (name: string) => within(queueFilterDialog()).getByRole('radiogroup', { name })
+async function openQueueFilters() { await userEvent.click(screen.getByRole('button',{name:/^Queue filters/})) }
+async function closeQueueFilters() { await userEvent.click(within(queueFilterDialog()).getByRole('button',{name:/^Done/})) }
 
 beforeEach(() => {
   resetByteStoreForTests()
@@ -93,7 +96,7 @@ describe('ReviewQueue summary', () => {
     expect(cardTitles()).toEqual(['Old soup', 'Mid soup', 'Needs soup', 'New soup'])
   })
 
-  it('an imageless restaurant is not flagged and reads Ready to publish', () => {
+  it('an imageless restaurant is not flagged and reads No review flags', () => {
     const restaurant = initialContentItems().find((i) => i.kind === 'restaurant')! as ContentItem & {
       kind: 'restaurant'
     }
@@ -103,7 +106,7 @@ describe('ReviewQueue summary', () => {
     renderQueue()
     const card = screen.getByRole('link', { name: restaurant.payload.name }).closest('li')!
     expect(within(card).queryByText('No image')).toBeNull()
-    expect(within(card).getByText('Ready to publish')).toBeInTheDocument()
+    expect(within(card).getByText('No review flags')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Backlog' })).getAllByRole('listitem').at(-1)).toHaveTextContent(
       '0 need attention',
     )
@@ -121,6 +124,8 @@ describe('ReviewQueue filters', () => {
   it('a chip sets the URL param, narrows the cards and keeps the backlog total', async () => {
     seed()
     const router = renderQueue()
+    expect(screen.queryByRole('dialog',{name:'Queue filters'})).not.toBeInTheDocument()
+    await openQueueFilters()
     expect(within(group('Age')).getByRole('radio', { name: /^Overdue/ })).toHaveTextContent('Overdue1')
 
     await userEvent.click(within(group('Age')).getByRole('radio', { name: /^Overdue/ }))
@@ -130,12 +135,15 @@ describe('ReviewQueue filters', () => {
     // Counts hold the other cuts: aging includes overdue as a filter.
     expect(within(group('Age')).getByRole('radio', { name: /^Aging/ })).toHaveTextContent('Aging3')
     expect(within(group('Source')).getByRole('radio', { name: /^From import/ })).toHaveTextContent('From import0')
+    await closeQueueFilters()
+    expect(screen.getByRole('button',{name:/^Queue filters/})).toHaveFocus()
   })
 
-  it('ignores an invalid value', () => {
+  it('ignores an invalid value', async () => {
     seed()
     renderQueue('?age=bogus')
     expect(cardTitles()).toHaveLength(4)
+    await openQueueFilters()
     expect(within(group('Age')).getByRole('radio', { name: /^All/ })).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -143,9 +151,26 @@ describe('ReviewQueue filters', () => {
     seed()
     const router = renderQueue('?age=aging&source=import&order=newest')
     expect(cardTitles()).toEqual(['Mid soup'])
-    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    await openQueueFilters()
+    await userEvent.click(within(queueFilterDialog()).getByRole('button', { name: 'Clear' }))
+    await closeQueueFilters()
     expect(router.state.location.search).toBe('?order=newest')
     expect(cardTitles()).toHaveLength(4)
+  })
+
+  it('keeps queue choices in a modal and supports keyboard navigation', async () => {
+    seed()
+    const router=renderQueue()
+    expect(screen.queryByRole('radiogroup',{name:'Age'})).not.toBeInTheDocument()
+    await openQueueFilters()
+    const radios=within(group('Age'))
+    radios.getByRole('radio',{name:/^All/}).focus()
+    await userEvent.keyboard('{End}')
+    expect(router.state.location.search).toContain('age=')
+    expect(radios.getAllByRole('radio').at(-1)).toHaveFocus()
+    await closeQueueFilters()
+    expect(screen.queryByRole('dialog',{name:'Queue filters'})).not.toBeInTheDocument()
+    expect(screen.getByRole('button',{name:/^Queue filters/})).toHaveFocus()
   })
 
   it('the order toggle sets order=newest and reverses the cards', async () => {
@@ -155,6 +180,28 @@ describe('ReviewQueue filters', () => {
     expect(router.state.location.search).toBe('?order=newest')
     expect(cardTitles()).toEqual(['New soup', 'Needs soup', 'Mid soup', 'Old soup'])
     expect(screen.getByRole('button', { name: 'Newest first' })).toBeInTheDocument()
+  })
+})
+
+describe('Review status lanes',()=>{
+  it('only renders the chosen list, and approved items open existing publishing checks',async()=>{
+    resetContentStoreForTests([item('r1','Waiting soup',4),{...item('p1','Approved soup',2),status:'approved'} as ContentItem])
+    const router=renderQueue()
+    expect(screen.queryByRole('link',{name:'Approved soup'})).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button',{name:/Ready to publish/}))
+    expect(router.state.location.search).toContain('stage=publish')
+    expect(screen.queryByRole('link',{name:'Waiting soup'})).not.toBeInTheDocument()
+    const approved=within(screen.getByRole('list',{name:'Items ready to publish'}))
+    expect(approved.getByRole('link',{name:'Approved soup'})).toHaveAttribute('href','/review/p1')
+    expect(approved.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button',{name:'Approve selected'})).not.toBeInTheDocument()
+    await userEvent.click(approved.getByRole('link',{name:'Approved soup'}))
+    expect(router.state.location.pathname).toBe('/review/p1')
+  })
+  it('search filters visible rows within a lane',async()=>{
+    seed();renderQueue()
+    await userEvent.type(screen.getByRole('searchbox',{name:'Search review items'}),'Old soup')
+    expect(cardTitles()).toEqual(['Old soup'])
   })
 })
 
@@ -180,7 +227,9 @@ describe('ReviewQueue bulk approve', () => {
     renderQueue()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Old soup' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select New soup' }))
+    await openQueueFilters()
     await userEvent.click(within(group('Source')).getByRole('radio', { name: /^From import/ }))
+    await closeQueueFilters()
     await userEvent.click(screen.getByRole('button', { name: 'Approve selected' }))
     expect(status('r4')).toBe('approved')
     expect(status('r1')).toBe('in_review')
@@ -247,7 +296,9 @@ describe('ReviewQueue bulk approve', () => {
     seed()
     const router = renderQueue()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Old soup' }))
+    await openQueueFilters()
     await userEvent.click(within(group('Source')).getByRole('radio', { name: /^From import/ }))
+    await closeQueueFilters()
     await userEvent.click(screen.getByRole('checkbox', { name: '2 visible' }))
     expect(screen.getByRole('checkbox', { name: 'Select Mid soup' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Select New soup' })).toBeChecked()

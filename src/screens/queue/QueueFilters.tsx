@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import clsx from 'clsx'
 import { FilterBar } from '@/components/chart/FilterBar'
-import { Badge, Button, Chip } from '@/components/ui'
+import { Badge, Button, Chip, Dialog } from '@/components/ui'
 import {
   AGE_OPTIONS,
   IMAGE_OPTIONS,
@@ -18,7 +17,7 @@ const QUEUE_CUTS_ID = 'queue-cuts'
  * catalogue cuts stay in the console's shared FilterBar (status excluded —
  * this screen *is* `in_review`), and order is a single toggle.
  *
- * Queue-specific cuts stay behind a disclosure until needed. The active
+ * Queue-specific cuts stay in a focused modal until needed. The active
  * count remains visible so a filtered queue cannot be mistaken for the total.
  */
 export function QueueFilters({
@@ -27,12 +26,14 @@ export function QueueFilters({
   oldestFirst,
   canBulk,
   onPatch,
+  showAge=true,
 }: {
   cuts: Cuts
   counts: CutCounts
   oldestFirst: boolean
   canBulk: boolean
   onPatch: (next: Record<string, string | null>) => void
+  showAge?:boolean
 }) {
   const [open, setOpen] = useState(false)
   const active = activeCutCount(cuts)
@@ -43,14 +44,16 @@ export function QueueFilters({
         <Button
           variant="secondary"
           size="sm"
+          icon="filter"
+          aria-haspopup="dialog"
           aria-expanded={open}
-          aria-controls={QUEUE_CUTS_ID}
-          onClick={() => setOpen((o) => !o)}
+          aria-controls={open ? QUEUE_CUTS_ID : undefined}
+          onClick={() => setOpen(true)}
         >
           Queue filters
           {active > 0 && <Badge variant="count">{active}</Badge>}
         </Button>
-        <FilterBar families={['catalogue']} showRange={false} exclude={['status']} inline />
+        <FilterBar families={['catalogue']} showRange={false} exclude={['status']} inline compact />
         <Button
           variant="secondary"
           size="sm"
@@ -62,45 +65,31 @@ export function QueueFilters({
         </Button>
       </div>
 
-      <div
+      <Dialog
+        open={open}
         id={QUEUE_CUTS_ID}
-        className={clsx(
-          'mt-3 flex-col gap-3 rounded-xl bg-surface-card p-4 shadow-raised md:flex-row md:flex-wrap md:items-center md:gap-x-5 md:gap-y-2',
-          open ? 'flex' : 'hidden',
-        )}
+        aria-labelledby={QUEUE_CUTS_ID+'-title'}
+        aria-describedby={QUEUE_CUTS_ID+'-hint'}
+        onDismiss={()=>setOpen(false)}
+        className="max-w-[32rem] p-0"
       >
-        <ChipGroup
-          label="Age"
-          options={AGE_OPTIONS}
-          value={cuts.age}
-          counts={counts.age}
-          onPick={(v) => onPatch({ age: v })}
-        />
-        <ChipGroup
-          label="Source"
-          options={SOURCE_OPTIONS}
-          value={cuts.source}
-          counts={counts.source}
-          onPick={(v) => onPatch({ source: v })}
-        />
-        <ChipGroup
-          label="Image"
-          options={IMAGE_OPTIONS}
-          value={cuts.image}
-          counts={counts.image}
-          onPick={(v) => onPatch({ image: v })}
-        />
-        {active > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onPatch({ age: null, source: null, image: null })}
-            className="self-start md:self-auto"
-          >
-            Clear
-          </Button>
-        )}
-      </div>
+        <header className="flex items-start justify-between gap-3 border-b border-border-divider p-4 sm:p-5">
+          <div className="min-w-0">
+            <h2 id={QUEUE_CUTS_ID+'-title'} className="text-xl font-bold text-brand-navy">Queue filters</h2>
+            <p id={QUEUE_CUTS_ID+'-hint'} className="mt-1 text-xs text-text-secondary">{showAge?"Narrow items by review age, source and image status.":"Narrow approved items by source and image status."} Changes apply immediately.</p>
+          </div>
+          <Button className="size-11 min-h-11 p-0" variant="ghost" icon="close" aria-label="Close queue filters" onClick={()=>setOpen(false)} />
+        </header>
+        <div className="space-y-4 p-4 sm:p-5">
+          {showAge&&<ChipGroup label="Age" options={AGE_OPTIONS} value={cuts.age} counts={counts.age} onPick={(v) => onPatch({ age: v })}/>}
+          <ChipGroup label="Source" options={SOURCE_OPTIONS} value={cuts.source} counts={counts.source} onPick={(v) => onPatch({ source: v })}/>
+          <ChipGroup label="Image" options={IMAGE_OPTIONS} value={cuts.image} counts={counts.image} onPick={(v) => onPatch({ image: v })}/>
+        </div>
+        <footer className="flex items-center justify-between gap-2 border-t border-border-divider p-4 sm:p-5">
+          <Button className="min-h-11" variant="ghost" disabled={active===0} onClick={() => onPatch({ ...(showAge?{age:null}:{}), source: null, image: null })}>Clear</Button>
+          <Button className="min-h-11" onClick={()=>setOpen(false)}>Done{active>0?' ('+active+')':''}</Button>
+        </footer>
+      </Dialog>
 
       <p className="mt-3 hidden text-[12px] text-text-tertiary md:block">
         J/K to move · Enter to open{canBulk ? ' · X to select' : ''}
@@ -123,11 +112,20 @@ function ChipGroup<V extends string>({
   onPick: (v: V) => void
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span aria-hidden className="w-14 text-[12px] font-semibold text-text-secondary md:w-auto">
+    <div className="space-y-2 rounded-xl border border-border-default p-3">
+      <span aria-hidden className="block text-sm font-bold text-brand-navy">
         {label}
       </span>
-      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5" onKeyDown={event=>{
+        if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return
+        const options=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'))
+        const index=options.indexOf(document.activeElement as HTMLButtonElement)
+        if(index<0||!options.length)return
+        const next=event.key==='Home'?0:event.key==='End'?options.length-1:(index+(['ArrowRight','ArrowDown'].includes(event.key)?1:options.length-1))%options.length
+        event.preventDefault()
+        options[next]?.focus()
+        options[next]?.click()
+      }}>
         {options.map((o) => (
           <Chip key={o.value} radio selected={value === o.value} count={counts[o.value]} onClick={() => onPick(o.value)}>
             {o.label}

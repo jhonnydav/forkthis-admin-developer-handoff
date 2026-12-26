@@ -1,19 +1,24 @@
+import { Field, Select, Input, Textarea } from "@/components/ui/Field";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { studioFetch as fetch, STUDIO_DEMO } from "@/studio/demoApi";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CloudArrowUp,
   DownloadSimple,
   FileCsv,
   FilePdf,
-  ArrowsClockwise,
   CheckCircle,
   Warning,
   FileZip,
-  Play,
   Sparkle,
   WarningCircle,
-} from "@phosphor-icons/react";
+  ArrowRight,
+  CaretDown,
+  MagnifyingGlass,
+  Image,
+  X,
+} from "@/theme/AdminGlyphs";
 import {
   API_BASE,
   GenerationResult,
@@ -38,6 +43,14 @@ export interface BulkRow {
   result?: GenerationResult;
 }
 
+export interface BulkDraftSession {
+  file: File | null;
+  kind: "csv" | "pdf" | null;
+  ocrSource: string;
+  rows: BulkRow[];
+  fileNotice: string;
+}
+
 interface BulkRunnerViewProps {
   activeModel: ImageModelConfig;
   config?: StudioConfig | null;
@@ -49,89 +62,72 @@ interface BulkRunnerViewProps {
   }) => void;
   onCardUploaded?: (card: import("../types").ConsumerCard) => void;
   onToast: (msg: string) => void;
+  onBusyChange?: (busy: boolean) => void;
+  draftSession?: BulkDraftSession | null;
+  onDraftChange?: (draft: BulkDraftSession) => void;
 }
 
-function parseCsvLines(text: string): Record<string, string>[] {
-  const lines = text
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .filter((l) => l.trim().length > 0);
-  if (lines.length < 2) return [];
+const MAX_ROWS = 250;
 
-  const splitRow = (line: string): string[] => {
-    const out: string[] = [];
-    let cur = "";
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (inQuotes && line[i + 1] === '"') {
-          cur += '"';
-          i++;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (ch === "," && !inQuotes) {
-        out.push(cur.trim());
-        cur = "";
-      } else {
-        cur += ch;
-      }
-    }
-    out.push(cur.trim());
-    return out;
-  };
-
-  const headers = splitRow(lines[0]).map((h) => h.toLowerCase());
-  return lines.slice(1, 251).map((line) => {
-    const vals = splitRow(line);
-    const rec: Record<string, string> = {};
-    headers.forEach((h, i) => {
-      rec[h] = vals[i] ?? "";
-    });
-    return rec;
-  });
-}
-
-function scoreRow(
-  itemName: string,
-  category: string,
-  visualDesc: string,
-  restaurants: Record<string, { display_name: string; packaging_type: string }>
-): {
-  match_score: number;
-  match_status: "exact_match" | "partial_match" | "no_match";
-  guidance: string;
-} {
-  const cat = category.toLowerCase().trim();
-  const matched = restaurants[cat];
-  let score = 0;
-  if (matched) score += 70;
-  else if (cat) score += 25;
-  if (visualDesc.length >= 12) score += 20;
-  else if (visualDesc.length >= 4) score += 10;
-  if (itemName.length >= 3) score += 10;
-
-  if (score === 100 && matched) {
-    return {
-      match_score: 100,
-      match_status: "exact_match",
-      guidance: `100% matched to ${matched.display_name} — ready to generate.`,
-    };
+function parseCsvLines(text: string): { records: Record<string, string>[]; truncated: boolean } {
+  const values: string[][] = [];
+  let row: string[] = [], cell = "", quoted = false;
+  const finishCell = () => { row.push(cell.trim()); cell = ""; };
+  const finishRow = () => { finishCell(); if (row.some(Boolean)) values.push(row); row = []; };
+  const source = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === '"') {
+      if (quoted && source[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = !quoted;
+    } else if (ch === "," && !quoted) finishCell();
+    else if ((ch === "\n" || ch === "\r") && !quoted) {
+      if (ch === "\r" && source[i + 1] === "\n") i++;
+      finishRow();
+    } else cell += ch;
   }
-  if (score >= 50) {
-    return {
-      match_score: score,
-      match_status: "partial_match",
-      guidance: matched
-        ? `Matched ${matched.display_name} — add a fuller dish description (12+ chars) to reach 100%.`
-        : `Select a restaurant from the dropdown to reach 100%.`,
-    };
+  if (quoted) throw new Error("An opening quote is missing its closing quote. Fix the CSV and try again.");
+  if (cell || row.length) finishRow();
+  if (values.length < 2) throw new Error("The CSV is empty. Include a header and at least one dish.");
+  const headers = values[0].map((h) => h.toLowerCase());
+  if (!["item_name","dish_name"].some(h => headers.includes(h))) {
+    throw new Error("Missing dish-name column. Download the sample CSV to check the required headings.");
   }
   return {
+    records: values.slice(1, MAX_ROWS + 1).map(vals => Object.fromEntries(headers.map((h, i) => [h, vals[i] ?? ""]))),
+    truncated: values.length > MAX_ROWS + 1,
+  };
+}
+
+function categoryOptions(config: StudioConfig | null | undefined, dishType: string) {
+  return dishType === "home_cook"
+    ? Object.entries(config?.home_cook_plates || {}).map(([slug, label]) => ({ slug, label, name: slug.split("_").map(word => word[0].toUpperCase()+word.slice(1)).join(" ") }))
+    : Object.entries(config?.restaurants || {}).map(([slug, restaurant]) => ({ slug, label: restaurant.packaging_type, name: restaurant.display_name }));
+}
+
+function rowIssues(row: Pick<BulkRow, "item_name" | "category" | "visual_description" | "dish_type">, config?: StudioConfig | null) {
+  const required = [];
+  if (!row.item_name.trim()) required.push("Dish name");
+  if (!row.category.trim()) required.push(row.dish_type === "home_cook" ? "Serving style" : "Restaurant");
+  if (!row.visual_description.trim()) required.push("Dish description");
+  const suggestions = [];
+  if (row.item_name.trim() && row.item_name.trim().length < 3) suggestions.push("Use a fuller dish name");
+  if (row.category.trim() && !categoryOptions(config, row.dish_type).some(option => option.slug === row.category.toLowerCase().trim())) suggestions.push(row.dish_type === "home_cook" ? "Verify serving style" : "Select a known restaurant");
+  if (row.visual_description.trim() && row.visual_description.trim().length < 12) suggestions.push("Add a fuller dish description (12+ characters)");
+  return { required, suggestions };
+}
+
+function scoreRow(row: Pick<BulkRow, "item_name" | "category" | "visual_description" | "dish_type">, config?: StudioConfig | null): Pick<BulkRow, "match_score" | "match_status" | "guidance"> {
+  const match = categoryOptions(config, row.dish_type).find(option=>option.slug===row.category.toLowerCase().trim());
+  const name = row.item_name.trim(), description = row.visual_description.trim();
+  const score = (match ? 70 : row.category.trim() ? 25 : 0) + (description.length >= 12 ? 20 : description.length >= 4 ? 10 : 0) + (name.length >= 3 ? 10 : 0);
+  const {required, suggestions} = rowIssues(row, config);
+  return {
     match_score: score,
-    match_status: "no_match",
-    guidance: "Needs a restaurant selection and dish description before generating.",
+    match_status: score === 100 ? "exact_match" : score >= 50 ? "partial_match" : "no_match",
+    guidance: required.length ? "Fill in " + required.join(", ").toLowerCase() + " before generating."
+      : suggestions.length ? suggestions.join(". ") + "."
+      : "Details match " + (match?.name || "the chosen style") + ". Ready to generate.",
   };
 }
 
@@ -152,816 +148,348 @@ export default function BulkRunnerView({
   config,
   onBuildCard,
   onCardUploaded,
-  onToast,
+  onBusyChange,
+  draftSession,
+  onDraftChange,
 }: BulkRunnerViewProps) {
-  const [batchFile, setBatchFile] = useState<File | null>(null);
-  const [fileKind, setFileKind] = useState<"csv" | "pdf" | null>(null);
-  const [ocrSource, setOcrSource] = useState<string>("");
-  const [rows, setRows] = useState<BulkRow[]>([]);
+  const [batchFile, setBatchFile] = useState<File | null>(draftSession?.file ?? null);
+  const [fileKind, setFileKind] = useState<"csv" | "pdf" | null>(draftSession?.kind ?? null);
+  const [ocrSource, setOcrSource] = useState(draftSession?.ocrSource ?? "");
+  const [rows, setRows] = useState<BulkRow[]>(draftSession?.rows ?? []);
   const [isDragging, setIsDragging] = useState(false);
-  const [isParsingPdf, setIsParsingPdf] = useState(false);
+  const [isReading, setIsReading] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [isUploadingAll, setIsUploadingAll] = useState(false);
   const [isZipDownloading, setIsZipDownloading] = useState(false);
   const [activityNotice, setActivityNotice] = useState<string | null>(null);
+  const [fileError, setFileError] = useState("");
+  const [fileNotice, setFileNotice] = useState(draftSession?.fileNotice ?? "");
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [confirmIds, setConfirmIds] = useState<number[] | null>(null);
+  const [filter, setFilter] = useState<"all"|"review"|"ready"|"generated"|"saved">("all");
+  const [query, setQuery] = useState("");
+  const [openRows, setOpenRows] = useState<number[]>([]);
+  const [runProgress, setRunProgress] = useState<{done:number;total:number;label:string}|null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const reviewRef = useRef<HTMLElement>(null);
+  const focusReviewPending = useRef(false);
+  const confirmRef = useRef<HTMLDivElement>(null);
+  const busyRef = useRef(false);
+  const busy = isReading || isRunning || isUploadingAll || isZipDownloading;
+  const lock = () => { if (busyRef.current) return false; busyRef.current = true; onBusyChange?.(true); return true; };
+  const unlock = () => { busyRef.current = false; onBusyChange?.(false); };
+  useEffect(() => { onDraftChange?.({file:batchFile,kind:fileKind,ocrSource,rows,fileNotice}); },[batchFile,fileKind,ocrSource,rows,fileNotice,onDraftChange]);
+  useEffect(() => {
+    if (!focusReviewPending.current || !rows.length) return;
+    focusReviewPending.current = false;
+    reviewRef.current?.scrollIntoView?.({block:"nearest"});
+    reviewRef.current?.focus({preventScroll:true});
+  }, [batchFile, rows.length]);
 
-  const restaurantEntries = useMemo(
-    () => Object.entries(config?.restaurants || {}),
-    [config]
-  );
-
-  function loadCsvFile(file: File) {
-    setBatchFile(file);
-    setFileKind("csv");
-    setOcrSource("");
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const text = String(ev.target?.result || "");
-      const parsed = parseCsvLines(text);
-      const restaurants = config?.restaurants || {};
-      const mapped: BulkRow[] = parsed.map((r, idx) => {
-        const item_name = (r.item_name || r.dish_name || "").trim();
-        const category = (r.category || r.chain_slug || "").trim();
-        const visual_description = (
-          r.visual_description ||
-          r.ingredients_list ||
-          ""
-        ).trim();
-        const scored = scoreRow(
-          item_name,
-          category,
-          visual_description,
-          restaurants
-        );
-        return {
-          rowNum: idx + 1,
-          rank: idx + 1,
-          item_name,
-          category,
-          visual_description,
-          dish_type: (r.dish_type || r.mode || "restaurant").trim(),
-          camera_angle: (r.camera_angle || "").trim() || undefined,
-          ...scored,
-          status: "pending",
-        };
-      });
-      setRows(prioritizeRows(mapped));
-      onToast(`Loaded ${mapped.length} CSV rows`);
-    };
-    reader.readAsText(file);
-  }
-
-  async function loadPdfFile(file: File) {
-    setBatchFile(file);
-    setFileKind("pdf");
-    setIsParsingPdf(true);
+  async function loadFile(file: File) {
+    if (!lock()) return;
+    setIsReading(true); setFileError(""); setPendingFile(null);
+    const kind = file.name.toLowerCase().endsWith(".pdf") ? "pdf" : "csv";
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch(`${API_BASE}/api/bulk/parse-pdf`, {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "PDF OCR failed");
-
-      setOcrSource(data.source || "pdf_text");
-      const items: BulkRow[] = (data.items || []).map(
-        (it: Partial<BulkRow>, idx: number) => ({
-          rowNum: it.rowNum || idx + 1,
-          rank: it.rank || idx + 1,
-          item_name: it.item_name || `Item #${idx + 1}`,
-          category: it.category || "chipotle",
-          visual_description: it.visual_description || it.item_name || "",
-          dish_type: it.dish_type || "restaurant",
-          match_score: it.match_score ?? 0,
-          match_status: it.match_status || "no_match",
-          guidance: it.guidance || "Verify restaurant and description.",
-          status: "pending",
-        })
-      );
-      setRows(prioritizeRows(items));
-      if (items.length === 0) {
-        onToast(
-          "No menu text extracted from PDF — add GEMINI_API_KEY for scanned PDFs"
-        );
+      let mapped: BulkRow[], warning = "", source = "";
+      if (kind === "csv") {
+        const text = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Could not read the file. Try selecting it again."));
+          reader.readAsText(file);
+        });
+        const parsed = parseCsvLines(text);
+        if (parsed.truncated) warning = "This batch includes the first 250 CSV items. Split the remaining items into a separate file.";
+        mapped = parsed.records.map((r, idx) => {
+          const fields = {
+            item_name: (r.item_name || r.dish_name || "").trim(),
+            category: (r.category || r.chain_slug || "").trim(),
+            visual_description: (r.visual_description || r.ingredients_list || "").trim(),
+            dish_type: (r.dish_type || r.mode || "restaurant").trim(),
+          };
+          return { rowNum: idx + 1, rank: idx + 1, ...fields, camera_angle: (r.camera_angle || "").trim() || undefined, ...scoreRow(fields,config), status:"pending" };
+        });
       } else {
-        onToast(`OCR extracted ${items.length} items from ${file.name}`);
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch(`${API_BASE}/api/bulk/parse-pdf`, { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "PDF extraction failed.");
+        source = data.source || "pdf_text";
+        const items: Partial<BulkRow>[] = data.items || [];
+        mapped = items.map((it, idx) => {
+          const fields = {
+            item_name: it.item_name || `Item #${idx+1}`,
+            category: it.category || "chipotle",
+            visual_description: it.visual_description || it.item_name || "",
+            dish_type: it.dish_type || "restaurant",
+          };
+          return { rowNum: it.rowNum || idx+1, rank: it.rank || idx+1, ...fields, camera_angle:it.camera_angle,
+            match_score: it.match_score ?? 0, match_status:it.match_status || "no_match",
+            guidance: it.guidance || "Verify the restaurant and description before generating.", status:"pending" };
+        });
+        warning = "PDF extraction can misread names and ingredients. Check the original menu before generating.";
       }
-    } catch (err: unknown) {
-      onToast(err instanceof Error ? err.message : "Failed to parse PDF");
-    } finally {
-      setIsParsingPdf(false);
-    }
+      if (!mapped.length) throw new Error(kind === "pdf" ? "No menu items were extracted. Try a text-based PDF or the sample CSV." : "No menu items found. Add at least one dish to the CSV.");
+      const ranked = prioritizeRows(mapped);
+      focusReviewPending.current = true;
+      setRows(ranked); setBatchFile(file); setFileKind(kind); setOcrSource(source);
+      setFileNotice(warning); setFilter("all"); setQuery(""); setConfirmIds(null); setActivityNotice(null); setRunProgress(null);
+      setOpenRows(ranked.filter(r => r.match_score < 100).slice(0,1).map(r=>r.rowNum));
+
+
+    } catch (err) {
+      setFileError(err instanceof Error ? err.message : "The file could not be read.");
+    } finally { setIsReading(false); unlock(); }
   }
 
   function handleFileSelected(file: File) {
-    const lower = file.name.toLowerCase();
-    if (lower.endsWith(".pdf")) loadPdfFile(file);
-    else if (lower.endsWith(".csv")) loadCsvFile(file);
-    else onToast("Please upload a .csv or .pdf file");
+    if (busyRef.current) return;
+    if (!/\.(pdf|csv)$/i.test(file.name)) { setFileError("Choose a CSV or PDF file."); return; }
+    if (rows.length) setPendingFile(file);
+    else void loadFile(file);
   }
 
-  function updateRowField(
-    rowNum: number,
-    patch: Partial<Pick<BulkRow, "category" | "visual_description">>
-  ) {
-    const restaurants = config?.restaurants || {};
-    setRows((prev) =>
-      prioritizeRows(
-        prev.map((r) => {
-          if (r.rowNum !== rowNum) return r;
-          const nextCat = patch.category ?? r.category;
-          const nextDesc = patch.visual_description ?? r.visual_description;
-          const scored = scoreRow(r.item_name, nextCat, nextDesc, restaurants);
-          return {
-            ...r,
-            ...patch,
-            ...scored,
-          };
-        })
-      )
-    );
+  function updateRowField(rowNum: number, patch: Partial<Pick<BulkRow, "item_name" | "category" | "visual_description">>) {
+    if (busyRef.current) return;
+    // Keep the row stationary while the user types; regroup when its editor closes.
+    setRows(prev => prev.map(r => {
+      if (r.rowNum !== rowNum || r.app_status === "uploaded" || r.result) return r;
+      const updated = {...r,...patch};
+      return {...updated,...scoreRow(updated,config), status:"pending", error:undefined};
+    }));
   }
 
   async function processSingleRow(row: BulkRow): Promise<BulkRow> {
-    if (!row.item_name || !row.category || !row.visual_description) {
-      return {
-        ...row,
-        status: "failed",
-        error: "Missing item_name, category, or visual_description",
-      };
-    }
+    if (rowIssues(row,config).required.length) return {...row,status:"failed",error:"Fill in the missing fields before generating."};
     try {
       const res = await fetch(`${API_BASE}/api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          item_name: row.item_name,
-          category: row.category,
-          visual_description: row.visual_description,
-          dish_type: row.dish_type,
-          camera_angle: row.camera_angle,
-          aspect_ratio: "1:1",
-          resolution: "2K",
-          output_format: "png",
-          model_config_data: activeModel,
-        }),
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({item_name:row.item_name,category:row.category,visual_description:row.visual_description,
+          dish_type:row.dish_type,camera_angle:row.camera_angle,aspect_ratio:"1:1",resolution:"2K",output_format:"png",model_config_data:activeModel}),
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `HTTP ${res.status}`);
-      }
-      const data: GenerationResult = await res.json();
-      return { ...row, status: "success", result: data, error: undefined };
-    } catch (err: unknown) {
-      return {
-        ...row,
-        status: "failed",
-        error: err instanceof Error ? err.message : "Generation failed",
-      };
-    }
+      if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.detail||`HTTP ${res.status}`);}
+      const data:GenerationResult=await res.json();
+      return {...row,status:"success",result:data,error:undefined};
+    } catch(err) { return {...row,status:"failed",error:err instanceof Error?err.message:"Generation failed"}; }
   }
 
   async function uploadRowToApp(row: BulkRow): Promise<BulkRow> {
     if (!row.result) return row;
     try {
-      const displayChain =
-        config?.restaurants?.[row.category]?.display_name || row.category;
-      const res = await fetch(`${API_BASE}/api/cards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          card_type: row.dish_type === "home_cook" ? "recipe" : "food_hack",
-          title: row.item_name,
-          subtitle: row.visual_description,
-          chain_or_prep: row.dish_type === "home_cook" ? "" : displayChain,
-          image_url: row.result.image_url,
-          dietary_tags: row.dish_type === "home_cook" ? ["High-Protein"] : [],
-          ingredients: [],
-          steps: [],
-          totals: {
-            calories: 0,
-            protein_g: 0,
-            carbs_g: 0,
-            fat_g: 0,
-            fiber_g: 0,
-          },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Upload failed");
-      if (data.card) onCardUploaded?.(data.card);
-      return { ...row, app_status: "uploaded" };
-    } catch {
-      return { ...row, app_status: "upload_failed" };
-    }
+      const displayChain=config?.restaurants?.[row.category]?.display_name||row.category;
+      const res=await fetch(`${API_BASE}/api/cards`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+        card_type:row.dish_type==="home_cook"?"recipe":"food_hack",title:row.item_name,subtitle:row.visual_description,
+        chain_or_prep:row.dish_type==="home_cook"?"":displayChain,image_url:row.result.image_url,dietary_tags:row.dish_type==="home_cook"?["High-Protein"]:[],
+        ingredients:[],steps:[],totals:{calories:0,protein_g:0,carbs_g:0,fat_g:0,fiber_g:0},
+      })});
+      const data=await res.json(); if(!res.ok)throw new Error(data.detail||"Upload failed");
+      if(data.card)onCardUploaded?.(data.card);
+      return {...row,app_status:"uploaded",error:undefined};
+    } catch(err) {return {...row,app_status:"upload_failed",error:err instanceof Error?err.message:"Unable to save. Try again."};}
   }
 
-  async function uploadSingleToApp(rowNum: number) {
-    const idx = rows.findIndex((r) => r.rowNum === rowNum);
-    if (idx === -1 || !rows[idx].result) return;
-    const next = [...rows];
-    next[idx] = { ...next[idx], app_status: "uploading" };
-    setRows(next);
-    setActivityNotice(`Uploading "${next[idx].item_name}" to app...`);
-    next[idx] = await uploadRowToApp(next[idx]);
-    setRows([...next]);
-    if (next[idx].app_status === "uploaded") {
-      setActivityNotice(`"${next[idx].item_name}" is now live in Overview.`);
-      onToast(STUDIO_DEMO ? `Saved "${next[idx].item_name}" in this browser` : `Uploaded "${next[idx].item_name}" to App`);
-    } else {
-      setActivityNotice(`Failed to upload "${next[idx].item_name}".`);
-      onToast("Upload failed");
-    }
-  }
-
-  async function uploadAllGeneratedToApp() {
-    const targets = rows.filter(
-      (r) => r.status === "success" && r.result && r.app_status !== "uploaded"
-    );
-    if (targets.length === 0) return;
-    setIsUploadingAll(true);
-    let uploadedNow = 0;
-    const updated = [...rows];
-    for (let i = 0; i < updated.length; i++) {
-      if (
-        updated[i].status === "success" &&
-        updated[i].result &&
-        updated[i].app_status !== "uploaded"
-      ) {
-        updated[i] = { ...updated[i], app_status: "uploading" };
-        setRows([...updated]);
-        setActivityNotice(
-          `Uploading ${uploadedNow + 1} of ${targets.length}: "${updated[i].item_name}"...`
-        );
-        updated[i] = await uploadRowToApp(updated[i]);
-        if (updated[i].app_status === "uploaded") uploadedNow++;
-        setRows([...updated]);
+  function eligible(row: BulkRow) {return row.status !== "success" && !rowIssues(row,config).required.length;}
+  async function runBatch(ids: number[]) {
+    const targets = rows.filter(r=>ids.includes(r.rowNum)&&eligible(r));
+    if (!targets.length || !lock()) return;
+    setIsRunning(true); setActivityNotice(null); setConfirmIds(null);
+    setRunProgress({done:0,total:targets.length,label:targets[0].item_name});
+    const updated=[...rows];
+    let done=0, ok=0;
+    try {
+      for (const target of targets) {
+        const i=updated.findIndex(r=>r.rowNum===target.rowNum);
+        setRunProgress({done,total:targets.length,label:target.item_name});
+        updated[i]={...updated[i],status:"running",error:undefined};setRows([...updated]);
+        updated[i]=await processSingleRow(updated[i]);setRows([...updated]);
+        done++; if(updated[i].status==="success")ok++;
       }
-    }
-    setIsUploadingAll(false);
-    setActivityNotice(
-      STUDIO_DEMO ? `Saved ${uploadedNow}/${targets.length} demo cards. View them in Overview.` : `Uploaded ${uploadedNow}/${targets.length} items to the app. View them in Overview.`
-    );
-    onToast(STUDIO_DEMO ? `Saved ${uploadedNow} demo cards` : `Uploaded ${uploadedNow} items to App`);
+      setActivityNotice(`${ok} of ${targets.length} ${STUDIO_DEMO?"sample photos prepared":"photos generated"}.${ok<targets.length?" Review failed rows and try again.":" Preview them before saving."}`);
+
+      setFilter("all");
+    } finally {setIsRunning(false);setRunProgress(null);unlock();}
   }
 
-  async function runBatch(onlyReady = false) {
-    if (rows.length === 0) return;
-    setIsRunning(true);
-    setActivityNotice("Generating dish photos...");
-    const updated = [...rows];
-    for (let i = 0; i < updated.length; i++) {
-      if (onlyReady && updated[i].match_score < 100) continue;
-      updated[i] = { ...updated[i], status: "running" };
-      setRows([...updated]);
-      updated[i] = await processSingleRow(updated[i]);
-      setRows([...updated]);
-    }
-    setIsRunning(false);
-    const okCount = updated.filter((r) => r.status === "success").length;
-    setActivityNotice(
-      STUDIO_DEMO ? `Prepared ${okCount}/${updated.length} sample photos. Save the demo cards to continue.` : `Generated ${okCount}/${updated.length} photos. Click "Upload All to App" to publish them.`
-    );
-    onToast(`Generated ${okCount}/${updated.length} assets`);
+  function requestSave(ids: number[]) {
+    if (busyRef.current) return;
+    const valid = rows.filter(r=>ids.includes(r.rowNum)&&r.status==="success"&&r.result&&r.app_status!=="uploaded").map(r=>r.rowNum);
+    if (!valid.length)return;
+    setConfirmIds(valid);
+    requestAnimationFrame(()=>{confirmRef.current?.scrollIntoView?.({block:"nearest"});confirmRef.current?.focus({preventScroll:true});});
   }
 
-  async function retryRow(rowNum: number) {
-    const idx = rows.findIndex((r) => r.rowNum === rowNum);
-    if (idx === -1) return;
-    const next = [...rows];
-    next[idx] = { ...next[idx], status: "running", error: undefined };
-    setRows(next);
-    next[idx] = await processSingleRow(next[idx]);
-    setRows([...next]);
+  async function confirmSave() {
+    const targets=rows.filter(r=>confirmIds?.includes(r.rowNum)&&r.status==="success"&&r.result&&r.app_status!=="uploaded");
+    if(!targets.length||!lock())return;
+    setConfirmIds(null);setIsUploadingAll(true);setActivityNotice(null);
+    const updated=[...rows];let done=0,ok=0;
+    try{
+      for(const target of targets){
+        const i=updated.findIndex(r=>r.rowNum===target.rowNum);
+        setRunProgress({done,total:targets.length,label:target.item_name});
+        updated[i]={...updated[i],app_status:"uploading"};setRows([...updated]);
+        updated[i]=await uploadRowToApp(updated[i]);setRows([...updated]);done++;
+        if(updated[i].app_status==="uploaded")ok++;
+      }
+      setActivityNotice(`${ok} of ${targets.length} ${STUDIO_DEMO?"cards saved in this browser":"cards uploaded to the app"}.${ok<targets.length?" Review failed saves to try again.":""}`);
+
+    } finally {setIsUploadingAll(false);setRunProgress(null);unlock();}
   }
 
   async function downloadServerZip() {
-    if (!batchFile || fileKind !== "csv") return;
+    if(!batchFile||fileKind!=="csv"||!lock())return;
     setIsZipDownloading(true);
     try {
-      const formData = new FormData();
-      formData.append("file", batchFile);
-      const res = await fetch(`${API_BASE}/api/batch-csv`, {
-        method: "POST",
-        body: formData,
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || "Batch ZIP export failed");
-      }
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "forkthis_studio_batch.zip";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-      onToast("Downloaded forkthis_studio_batch.zip");
-    } catch (err: unknown) {
-      onToast(err instanceof Error ? err.message : "ZIP export failed");
-    } finally {
-      setIsZipDownloading(false);
-    }
+      const formData=new FormData();formData.append("file",batchFile);
+      const res=await fetch(`${API_BASE}/api/batch-csv`,{method:"POST",body:formData});
+      if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.detail||"Batch ZIP export failed");}
+      const url=window.URL.createObjectURL(await res.blob()), a=document.createElement("a");
+      a.href=url;a.download="forkthis_studio_batch.zip";document.body.appendChild(a);a.click();a.remove();window.URL.revokeObjectURL(url);
+      setActivityNotice("Downloaded image ZIP");
+    } catch(err){setActivityNotice(err instanceof Error?err.message:"ZIP export failed");}
+    finally{setIsZipDownloading(false);unlock();}
   }
 
-  const needsReviewRows = rows.filter((r) => r.match_score < 100);
-  const readyRows = rows.filter((r) => r.match_score === 100);
-
-  const completedCount = rows.filter(
-    (r) => r.status === "success" || r.status === "failed"
-  ).length;
-  const uploadedCount = rows.filter((r) => r.app_status === "uploaded").length;
-  const pendingUploadCount = rows.filter(
-    (r) => r.status === "success" && r.app_status !== "uploaded"
-  ).length;
-  const pct =
-    rows.length > 0 ? Math.round((completedCount / rows.length) * 100) : 0;
+  const pendingRows=rows.filter(r=>r.status!=="success");
+  const reviewRows=pendingRows.filter(r=>r.match_score<100 || rowIssues(r,config).required.length>0 || r.status==="failed");
+  const readyRows=pendingRows.filter(r=>r.match_score===100&&eligible(r)&&r.status!=="failed");
+  const completeRows=pendingRows.filter(eligible);
+  const generatedRows=rows.filter(r=>r.status==="success"&&r.result&&r.app_status!=="uploaded");
+  const savedRows=rows.filter(r=>r.app_status==="uploaded");
+  const stage = !batchFile ? 0 : generatedRows.length || savedRows.length ? 2 : 1;
+  const filtered=rows.filter(r=>{
+    const group = filter==="all" ? rows : filter==="review" ? reviewRows : filter==="ready" ? readyRows : filter==="generated" ? generatedRows : savedRows;
+    return (group.includes(r) || (filter==="review" && openRows.includes(r.rowNum) && r.status!=="success"))&&[r.item_name,r.category,r.visual_description].join(" ").toLowerCase().includes(query.trim().toLowerCase());
+  });
+  const selected=rows.filter(r=>confirmIds?.includes(r.rowNum));
+  const toggleRow=(id:number)=>setOpenRows(current=>current.includes(id)?current.filter(x=>x!==id):[...current,id]);
+  const fileLabel=batchFile?.name || "Choose a menu file";
+  const sampleLink=`${API_BASE}/${STUDIO_DEMO?"sample-menu.csv":"api/sample-csv"}`;
 
   return (
-    <div className="space-y-6">
-      {/* Top Action Header (Download is tertiary) */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h2 className="text-lg font-bold text-brand-navy">
-            Bulk Upload &amp; PDF OCR
-          </h2>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Review items under 100%, generate photos, then upload them directly to your app.
-          </p>
+    <div className="space-y-5">
+      <header className="space-y-2">
+        <h2 className="text-xl font-bold tracking-tight text-brand-navy">Turn a menu into dish photos</h2>
+        {!batchFile&&<p className="max-w-2xl text-sm leading-relaxed text-text-secondary">Import a menu, check each dish, then generate photos and save the cards you want to keep.</p>}
+        <ol aria-label="Bulk upload progress" className="grid grid-cols-3 gap-1.5 pt-2 sm:gap-3">
+          {["Choose file","Check dishes","Preview & save"].map((label,i)=><li key={label} aria-current={stage===i?"step":undefined} className={`min-w-0 flex items-center gap-1.5 rounded-xl border p-2 text-[11px] font-semibold leading-tight sm:gap-2 sm:p-3 sm:text-xs ${stage===i?"border-accent bg-accent-soft text-brand-navy":"border-border-default bg-surface-card text-text-secondary"}`}>
+            <span className={`grid size-6 shrink-0 place-items-center rounded-full ${stage>=i?"bg-accent text-brand-navy":"bg-background-warm text-text-secondary"}`}>{stage>i?<CheckCircle size={15} aria-hidden/>:i+1}</span><span>{label}</span>
+          </li>)}
+        </ol>
+      </header>
+
+      <section aria-label="Choose menu file" className="overflow-hidden rounded-2xl border border-border-default bg-surface-card">
+        <input ref={fileInputRef} type="file" accept=".csv,.pdf" aria-label="Choose CSV or PDF file" className="hidden" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)handleFileSelected(f);}} />
+        <div onDragOver={e=>{e.preventDefault();if(!busy)setIsDragging(true);}} onDragLeave={()=>setIsDragging(false)}
+          onDrop={e=>{e.preventDefault();setIsDragging(false);const f=e.dataTransfer.files?.[0];if(f)handleFileSelected(f);}}
+          className={`m-3 rounded-xl border-2 border-dashed transition-colors motion-reduce:transition-none sm:m-4 ${isDragging?"border-accent bg-accent-soft":"border-border-default bg-background-warm"} ${batchFile?"p-3 sm:p-4":"p-5 sm:p-8"}`}>
+          {batchFile?<div className="flex flex-wrap items-center gap-3">
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">{fileKind==="pdf"?<FilePdf size={23}/>:<FileCsv size={23}/>}</div>
+            <div className="min-w-[7rem] flex-1"><p className="break-all text-sm font-semibold text-brand-navy">{fileLabel}</p><p role="status" className="mt-0.5 text-xs text-text-secondary">{rows.length} items loaded {ocrSource? `· ${ocrSource==="gemini_ocr"?"Gemini OCR":"PDF text extraction"}`:""}</p></div>
+            <Button variant="secondary" disabled={busy} onClick={()=>fileInputRef.current?.click()} className="min-h-11" aria-label="Replace file">Replace</Button>
+          </div>:<div className="flex flex-col items-center text-center">
+            <div className="grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent-ink"><CloudArrowUp size={29}/></div>
+            <h3 className="mt-3 text-base font-semibold text-brand-navy">Drop a menu here</h3>
+            <p className="mt-1 text-xs leading-relaxed text-text-secondary">CSV or PDF. Use the sample template for consistent dish details.</p>
+            <Button loading={isReading} loadingLabel="Reading menu…" onClick={()=>fileInputRef.current?.click()} className="mt-4 min-h-11">Choose file</Button>
+          </div>}
         </div>
-
-        <div className="flex items-center gap-2">
-          {pendingUploadCount > 0 && (
-            <button
-              type="button"
-              disabled={isUploadingAll}
-              onClick={uploadAllGeneratedToApp}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary-hover disabled:opacity-50 shadow-xs transition"
-            >
-              <CheckCircle className="w-4 h-4" weight="fill" />
-              <span>
-                {isUploadingAll
-                  ? STUDIO_DEMO ? "Saving demo cards..." : "Uploading to App..."
-                  : `${STUDIO_DEMO ? "Save demo cards" : "Upload All to App"} (${pendingUploadCount})`}
-              </span>
-            </button>
-          )}
-
-          <a
-            href={`${API_BASE}/${STUDIO_DEMO ? "sample-menu.csv" : "api/sample-csv"}`}
-            download="sample_menu_batch.csv"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-brand-navy hover:bg-slate-100 transition"
-          >
-            <FileCsv className="w-4 h-4" weight="duotone" />
-            <span>Sample CSV</span>
-          </a>
-
-          {STUDIO_DEMO && <a className="px-3 py-2 text-xs font-medium text-slate-600" href={`${API_BASE}/sample-menu.pdf`} download>Sample PDF</a>}
-          {!STUDIO_DEMO && fileKind === "csv" && (
-            <button
-              type="button"
-              disabled={!batchFile || isZipDownloading}
-              onClick={downloadServerZip}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-brand-navy hover:bg-slate-100 disabled:opacity-40 transition"
-              title="Tertiary: Download generated images as ZIP"
-            >
-              <FileZip className="w-4 h-4" weight="duotone" />
-              <span>{isZipDownloading ? "Zipping..." : "ZIP"}</span>
-            </button>
-          )}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-4 sm:px-5">
+          <a className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-brand-navy underline-offset-4 hover:underline" href={sampleLink} download="sample_menu_batch.csv"><DownloadSimple size={15}/> Sample CSV</a>
+          {STUDIO_DEMO&&<a href={`${API_BASE}/sample-menu.pdf`} download className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-brand-navy underline-offset-4 hover:underline"><FilePdf size={15}/> Sample PDF</a>}
+          {!STUDIO_DEMO&&fileKind==="csv"&&<Button variant="ghost" disabled={busy} onClick={downloadServerZip}><FileZip size={16}/> {isZipDownloading?"Preparing ZIP…":"Image ZIP (original CSV)"}</Button>}
+          <span className="text-xs text-text-secondary">CSV: up to 250 items per batch.</span>
         </div>
-      </div>
+        {isReading&&batchFile&&<p role="status" className="px-4 pb-3 text-sm text-brand-navy">Reading the new file…</p>}
+        {fileError&&<div role="alert" className="mx-4 mb-4 rounded-xl border border-error-red/30 bg-surface-card p-3 text-sm text-error-red"><p className="font-semibold">Could not load the menu</p><p className="mt-1">{fileError}</p>{batchFile&&<p className="mt-1 text-text-secondary">Your current batch is unchanged.</p>}</div>}
+        {fileNotice&&<div role="status" className="mx-4 mb-4 flex gap-2 rounded-xl bg-accent-soft p-3 text-xs leading-relaxed text-brand-navy"><Warning size={18} className="shrink-0 text-accent-ink"/>{fileNotice}</div>}
+        {pendingFile&&<div className="mx-4 mb-4 rounded-xl border border-border-default p-3" role="group" aria-label="Confirm file replacement">
+          <p className="break-words text-sm font-semibold text-brand-navy">Replace with {pendingFile.name}?</p>
+          <p className="mt-1 text-xs text-text-secondary">Unsaved dish changes and photo previews will be cleared. Cards already saved are kept.</p>
+          <div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary" onClick={()=>setPendingFile(null)}>Keep current file</Button><Button onClick={()=>void loadFile(pendingFile)}>Replace batch</Button></div>
+        </div>}
+      </section>
 
-      {/* Upload Dropzone (Compact bar once loaded, full dropzone when empty) */}
-      <div
-        role="button"
-        tabIndex={0}
-        aria-label="Upload CSV or PDF menu file"
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            fileInputRef.current?.click();
-          }
-        }}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setIsDragging(false);
-          const f = e.dataTransfer.files?.[0];
-          if (f) handleFileSelected(f);
-        }}
-        onClick={() => fileInputRef.current?.click()}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed transition ${
-          rows.length > 0 ? "px-5 py-3.5 flex items-center justify-between gap-4" : "p-9 text-center"
-        } ${
-          isDragging
-            ? "border-primary bg-icon-well"
-            : "border-slate-300 bg-slate-50/70 hover:border-primary"
-        }`}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".csv,.pdf"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFileSelected(f);
-          }}
-        />
-        <div
-          className={
-            rows.length > 0
-              ? "flex items-center gap-3"
-              : "flex flex-col items-center gap-2"
-          }
-        >
-          <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-accent-ink shrink-0">
-            {fileKind === "pdf" ? (
-              <FilePdf className="w-5 h-5" weight="duotone" />
-            ) : (
-              <CloudArrowUp className="w-5 h-5" weight="duotone" />
-            )}
+      {rows.length>0&&<>
+        <section ref={reviewRef} tabIndex={-1} aria-labelledby="bulk-review-title" className="rounded-2xl border border-border-default bg-surface-card p-3 outline-none sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h3 id="bulk-review-title" className="text-base font-semibold text-brand-navy">Your batch</h3><p className="mt-1 max-w-lg text-xs leading-relaxed text-text-secondary">Match scores reflect completeness, not verified nutrition or photo accuracy. Your batch remains available while this workspace is open.{STUDIO_DEMO?" Saved cards stay in this browser.":""}</p></div>
+
           </div>
-          <div className={rows.length > 0 ? "text-left" : "text-center"}>
-            <div className="text-xs font-semibold text-text-primary">
-              {isParsingPdf
-                ? "Scanning PDF & ranking matches..."
-                : batchFile
-                ? `${batchFile.name} · ${rows.length} items`
-                : "Drop a menu .CSV or .PDF here, or click to browse"}
-            </div>
-            {rows.length === 0 && (
-              <div className="text-[11px] text-slate-500 mt-0.5">
-                PDFs are parsed via OCR and ranked so items needing review appear first.
-              </div>
-            )}
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              {id:"review",label:"Needs attention",count:reviewRows.length,icon:WarningCircle},
+              {id:"ready",label:"Ready to generate",count:readyRows.length,icon:CheckCircle},
+              {id:"generated",label:"Photo previews",count:generatedRows.length,icon:Image},
+              {id:"saved",label:"Saved",count:savedRows.length,icon:CheckCircle}
+            ].map(({id,label,count,icon:Icon})=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(filter===id?"all":id as typeof filter)}
+              className={`min-h-20 min-w-0 rounded-xl border p-3 text-left outline-none transition-colors hover:bg-background-warm focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none ${filter===id?"border-accent bg-accent-soft":"border-border-default bg-surface-card"}`}>
+              <div className="flex items-center justify-between gap-1"><span className="text-xl font-bold tabular-nums text-brand-navy">{count}</span><Icon size={18} aria-hidden className={id==="review"&&count?"text-accent-ink":"text-text-tertiary"}/></div><p className="mt-1 text-xs font-medium leading-tight text-text-secondary">{label}</p>
+            </button>)}
           </div>
-        </div>
-        {rows.length > 0 && (
-          <span className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-brand-navy shrink-0">
-            Replace File
-          </span>
-        )}
-      </div>
-
-      {/* Live Feedback & Batch Controls */}
-      {rows.length > 0 && (
-        <div
-          aria-live="polite"
-          className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3"
-        >
-          {activityNotice && (
-            <div className="px-3.5 py-2 rounded-xl bg-icon-well border border-[#BFDBFE] text-xs font-medium text-brand-navy flex items-center justify-between gap-2">
-              <span>{activityNotice}</span>
-              {uploadedCount > 0 && (
-                <span className="font-mono font-bold text-[#0D6E52] shrink-0">
-                  {uploadedCount} {STUDIO_DEMO ? "Saved locally" : "Live in App"}
-                </span>
-              )}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold">
-                {needsReviewRows.length} Priority Review (&lt;100%)
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-[#D1F2E4] text-[#0D6E52] font-semibold">
-                {readyRows.length} Ready (100%)
-              </span>
-              {uploadedCount > 0 && (
-                <span className="px-2.5 py-1 rounded-full bg-icon-well text-brand-navy font-semibold">
-                  {uploadedCount} {STUDIO_DEMO ? "Saved locally" : "Uploaded to App"}
-                </span>
-              )}
-              {ocrSource && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-brand-navy font-medium">
-                  <Sparkle className="w-3 h-3 text-accent-ink" weight="fill" />
-                  {ocrSource === "gemini_ocr" ? "Gemini OCR" : "PDF Text"}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {readyRows.length > 0 && needsReviewRows.length > 0 && (
-                <button
-                  type="button"
-                  disabled={isRunning}
-                  onClick={() => runBatch(true)}
-                  className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:border-primary text-xs font-semibold text-brand-navy transition"
-                >
-                  Run 100% Ready ({readyRows.length})
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={isRunning}
-                onClick={() => runBatch(false)}
-                className="h-9 px-4 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary-hover disabled:opacity-50 inline-flex items-center gap-1.5 transition"
-              >
-                <Play className="w-3.5 h-3.5" weight="fill" />
-                <span>{isRunning ? `Running (${pct}%)` : "Run All"}</span>
-              </button>
-            </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border-default pt-4">
+            {completeRows.length>0&&<Button loading={isRunning} loadingLabel="Generating…" disabled={busy} onClick={()=>void runBatch((readyRows.length?readyRows:completeRows).map(r=>r.rowNum))} className="min-h-11"><Sparkle size={16}/>{readyRows.length?`Generate ready (${readyRows.length})`:`Generate complete (${completeRows.length})`}</Button>}
+            {readyRows.length>0&&completeRows.length>readyRows.length&&<Button variant="secondary" disabled={busy} onClick={()=>void runBatch(completeRows.map(r=>r.rowNum))} className="min-h-11">Generate all complete ({completeRows.length})</Button>}
+            {generatedRows.length>0&&<Button variant={completeRows.length?"secondary":"primary"} className="min-h-11" disabled={busy} onClick={()=>requestSave(generatedRows.map(r=>r.rowNum))}>{STUDIO_DEMO?"Review & save":"Review & upload"} ({generatedRows.length})<ArrowRight size={16}/></Button>}
+            {pendingRows.some(r=>rowIssues(r,config).required.length>0)&&<span className="text-xs text-text-secondary">Items with missing required fields stay in review.</span>}
           </div>
-
-          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-            <div
-              className="h-full bg-accent transition-all duration-300"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 1: PRIORITY REVIEW (< 100% MATCH) */}
-      {needsReviewRows.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <WarningCircle className="w-4 h-4 text-accent-ink" weight="fill" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
-              Priority Review — Under 100% ({needsReviewRows.length})
-            </h3>
-          </div>
-
-          <div className="space-y-3">
-            {needsReviewRows.map((row) => (
-              <div
-                key={row.rowNum}
-                className="rounded-2xl border-2 border-[#FDE68A] bg-[#FFFBEB]/40 p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-[11px] font-bold">
-                      {row.match_score}% Match
-                    </span>
-                    <span className="text-sm font-bold text-brand-navy">
-                      {row.item_name}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={row.status === "running"}
-                    onClick={() => retryRow(row.rowNum)}
-                    className="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:border-primary text-xs font-semibold text-brand-navy inline-flex items-center gap-1.5 transition"
-                  >
-                    <ArrowsClockwise className="w-3.5 h-3.5" />
-                    <span>
-                      {row.status === "running" ? "Running..." : "Generate Anyway"}
-                    </span>
-                  </button>
-                </div>
-
-                <p className="text-xs text-[#92400E]">{row.guidance}</p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div>
-                    <label
-                      htmlFor={`rev-cat-${row.rowNum}`}
-                      className="block text-[10px] font-semibold text-slate-600 mb-1"
-                    >
-                      Restaurant
-                    </label>
-                    <select
-                      id={`rev-cat-${row.rowNum}`}
-                      value={row.category}
-                      onChange={(e) =>
-                        updateRowField(row.rowNum, { category: e.target.value })
-                      }
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs text-text-primary"
-                    >
-                      <option value="">Select restaurant...</option>
-                      {restaurantEntries.map(([slug, info]) => (
-                        <option key={slug} value={slug}>
-                          {info.display_name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label
-                      htmlFor={`rev-desc-${row.rowNum}`}
-                      className="block text-[10px] font-semibold text-slate-600 mb-1"
-                    >
-                      Dish Description
-                    </label>
-                    <input
-                      id={`rev-desc-${row.rowNum}`}
-                      type="text"
-                      value={row.visual_description}
-                      onChange={(e) =>
-                        updateRowField(row.rowNum, {
-                          visual_description: e.target.value,
-                        })
-                      }
-                      className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-text-primary"
-                    />
-                  </div>
-                </div>
-
-                {row.status === "success" && row.result && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-amber-200/60">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={`${API_BASE}${row.result.image_url}`}
-                        alt={row.item_name}
-                        className="w-16 h-16 rounded-xl bg-white border border-slate-200 object-contain p-1"
-                      />
-                      <button
-                        type="button"
-                        disabled={
-                          row.app_status === "uploading" ||
-                          row.app_status === "uploaded"
-                        }
-                        onClick={() => uploadSingleToApp(row.rowNum)}
-                        className={`h-8 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-                          row.app_status === "uploaded"
-                            ? "bg-[#D1F2E4] text-[#0D6E52]"
-                            : "bg-primary hover:bg-primary-hover text-white"
-                        }`}
-                      >
-                        <CheckCircle className="w-3.5 h-3.5" weight="fill" />
-                        <span>
-                          {row.app_status === "uploaded"
-                            ? "Live in App"
-                            : row.app_status === "uploading"
-                            ? "Uploading..."
-                            : STUDIO_DEMO ? "Save demo card" : "Upload to App"}
-                        </span>
-                      </button>
-                      {onBuildCard && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onBuildCard({
-                              item_name: row.item_name,
-                              category: row.category,
-                              dish_type: row.dish_type,
-                              image_url: row.result!.image_url,
-                            })
-                          }
-                          className="h-8 px-3 rounded-xl border border-slate-200 bg-white text-brand-navy text-xs font-semibold"
-                        >
-                          Edit Card →
-                        </button>
-                      )}
-                    </div>
-                    <a
-                      href={`${API_BASE}${row.result.image_url}`}
-                      download={row.result.filename}
-                      aria-label={`Download ${row.item_name} PNG`}
-                      className="text-xs font-medium text-slate-400 hover:text-brand-navy inline-flex items-center gap-1"
-                    >
-                      <DownloadSimple className="w-3.5 h-3.5" />
-                      <span>PNG</span>
-                    </a>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          {runProgress&&<div role="status" className="mt-4 rounded-xl bg-background-warm p-3">
+            <div className="flex flex-wrap justify-between gap-1 text-xs font-semibold text-brand-navy"><span>{isUploadingAll?"Saving":"Generating"} {Math.min(runProgress.done+1,runProgress.total)} of {runProgress.total}</span><span>{runProgress.done} / {runProgress.total} complete</span></div>
+            <p className="mt-2 break-words text-xs text-text-secondary">{runProgress.label}</p>
+          </div>}
+          {activityNotice&&<p role="status" className="mt-4 flex gap-2 rounded-xl bg-background-warm p-3 text-sm leading-relaxed text-brand-navy"><CheckCircle size={18} className="shrink-0 text-accent-ink"/>{activityNotice}</p>}
         </section>
-      )}
 
-      {/* SECTION 2: 100% READY ITEMS */}
-      {readyRows.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 text-[#0D6E52]" weight="fill" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
-              Ready to Generate — 100% Match ({readyRows.length})
-            </h3>
+        {confirmIds&&<div ref={confirmRef} tabIndex={-1} role="group" aria-label="Confirm card save" className="rounded-2xl border border-accent bg-surface-card p-4 outline-none sm:p-5">
+          <div className="flex items-start justify-between gap-3"><div><h3 className="text-base font-semibold text-brand-navy">Save {selected.length} {selected.length===1?"card":"cards"}?</h3>
+            <p className="mt-1 text-xs leading-relaxed text-text-secondary">{STUDIO_DEMO?"These cards are saved in this browser, not published.":"These cards will be uploaded to the app."} Review photos first. Nutrition, ingredients and steps are not imported from the photo batch; complete them in Edit Card.</p></div>
+            <Button variant="ghost" aria-label="Cancel save review" onClick={()=>setConfirmIds(null)}><X size={18}/></Button></div>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">{selected.map(row=><li key={row.rowNum} className="flex min-w-0 items-center gap-3 rounded-xl border border-border-default p-2"><img alt="" src={`${API_BASE}${row.result!.image_url}`} className="size-12 shrink-0 rounded-lg object-cover"/><span className="min-w-0 break-words text-xs font-semibold text-brand-navy">{row.item_name}</span></li>)}</ul>
+          <div className="mt-4 flex flex-wrap justify-end gap-2"><Button variant="secondary" onClick={()=>setConfirmIds(null)}>Keep reviewing</Button><Button disabled={busy} onClick={()=>void confirmSave()}>{STUDIO_DEMO?"Save cards":"Confirm upload"} ({selected.length})</Button></div>
+        </div>}
+
+        <section aria-labelledby="bulk-items-title" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 id="bulk-items-title" className="text-base font-semibold text-brand-navy">Dish details</h3><p className="mt-0.5 text-xs text-text-secondary">{filtered.length} of {rows.length} items</p></div>
+            <div className="relative min-w-[10rem] flex-1 sm:max-w-xs"><MagnifyingGlass className="pointer-events-none absolute left-3 top-3.5 text-text-tertiary" size={16}/><Input aria-label="Find an imported dish" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a dish…" className="pl-9"/></div>
+            {filter!=="all"&&<Button variant="ghost" onClick={()=>setFilter("all")}>Clear filter</Button>}
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {readyRows.map((row) => (
-              <div
-                key={row.rowNum}
-                className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-2.5">
-                  <div className="aspect-square max-h-[220px] w-full rounded-2xl bg-slate-50/70 border border-slate-200 flex items-center justify-center overflow-hidden p-3">
-                    {row.status === "success" && row.result ? (
-                      <img
-                        src={`${API_BASE}${row.result.image_url}`}
-                        alt={row.item_name}
-                        className="w-full h-full object-contain"
-                      />
-                    ) : row.status === "running" ? (
-                      <div className="text-xs font-medium text-brand-navy">
-                        Rendering...
-                      </div>
-                    ) : row.status === "failed" ? (
-                      <div className="text-xs text-red-700 text-center p-2">
-                        <Warning className="w-5 h-5 mx-auto mb-1" />
-                        {row.error}
-                      </div>
-                    ) : (
-                      <span className="text-xs font-medium text-slate-400">
-                        Ready to shoot
-                      </span>
-                    )}
+          {!filtered.length?<div className="rounded-xl border border-border-default bg-surface-card p-5 text-center text-sm text-text-secondary">No matching dishes. <button onClick={()=>{setQuery("");setFilter("all");}} className="font-semibold text-brand-navy underline">Show all items</button></div>:<div className="space-y-2">
+            {filtered.map(row=>{
+              const issues=rowIssues(row,config), open=openRows.includes(row.rowNum), generated=row.status==="success"&&row.result, saved=row.app_status==="uploaded";
+              const style=categoryOptions(config,row.dish_type), category=style.find(o=>o.slug===row.category)?.name||row.category||"No category";
+              const status=saved?"Saved":row.app_status==="upload_failed"?"Save failed":row.app_status==="uploading"?"Saving…":generated?"Photo ready":row.status==="running"?"Generating…":row.status==="failed"?"Generation failed":issues.required.length?"Missing details":row.match_score<100?"Check details":"Ready";
+              return <article key={row.rowNum} data-bulk-item={row.rowNum} className="overflow-hidden rounded-xl border border-border-default bg-surface-card">
+                <div className="flex min-w-0 flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-4">
+                  {generated?<img src={`${API_BASE}${row.result!.image_url}`} alt={row.item_name+" photo preview"} className="size-16 shrink-0 rounded-lg bg-background-warm object-cover sm:size-20"/>:<div className="grid size-10 shrink-0 place-items-center rounded-lg bg-background-warm text-xs font-semibold tabular-nums text-text-secondary">{row.rowNum}</div>}
+                  <div className="min-w-[6rem] flex-1"><p className="break-words text-sm font-semibold text-brand-navy">{row.item_name||"Unnamed dish"}</p><p className="mt-0.5 break-words text-xs text-text-secondary">{category} · {row.dish_type==="home_cook"?"Recipe":"Restaurant"}</p>
+                    <span className={`mt-1.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${issues.required.length||row.status==="failed"||row.app_status==="upload_failed"?"bg-accent-soft text-accent-ink":"bg-background-warm text-brand-navy"}`}>{status}{!generated&&row.match_score<100?` · ${row.match_score}% match`:""}</span>
                   </div>
-
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono uppercase text-brand-navy font-semibold">
-                        {config?.restaurants?.[row.category]?.display_name ||
-                          row.category}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#D1F2E4] text-[#0D6E52] text-[10px] font-bold">
-                        100%
-                      </span>
-                    </div>
-                    <h4 className="text-sm font-bold text-text-primary truncate mt-0.5">
-                      {row.item_name}
-                    </h4>
-                    <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">
-                      {row.visual_description}
-                    </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {generated?<><Button variant="secondary" disabled={busy||saved} onClick={()=>requestSave([row.rowNum])}>{saved?"Saved":row.app_status==="upload_failed"?"Retry save":STUDIO_DEMO?"Review & save":"Review & upload"}</Button>{onBuildCard&&<Button variant="ghost" disabled={busy} onClick={()=>onBuildCard({item_name:row.item_name,category:row.category,dish_type:row.dish_type,image_url:row.result!.image_url})}>Edit Card</Button>}<a className={buttonClass({variant:"ghost",className:"min-h-10"})} aria-label={`Download ${row.item_name} PNG`} href={`${API_BASE}${row.result!.image_url}`} download={row.result!.filename}><DownloadSimple size={16}/></a></>:<>
+                      <Button variant="secondary" disabled={busy||issues.required.length>0} onClick={()=>void runBatch([row.rowNum])}>{row.status==="failed"?"Retry":row.match_score<100?"Generate anyway":"Generate"}</Button>
+                      <Button variant="ghost" disabled={busy} aria-expanded={open} aria-controls={`bulk-fields-${row.rowNum}`} aria-label={`Edit details for ${row.item_name||`item ${row.rowNum}`}`} onClick={()=>toggleRow(row.rowNum)}>Details <CaretDown size={16} className={open?"rotate-180":""}/></Button>
+                    </>}
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-                  {row.status === "success" && row.result ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={
-                          row.app_status === "uploading" ||
-                          row.app_status === "uploaded"
-                        }
-                        onClick={() => uploadSingleToApp(row.rowNum)}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition ${
-                          row.app_status === "uploaded"
-                            ? "bg-[#D1F2E4] text-[#0D6E52]"
-                            : "bg-primary hover:bg-primary-hover text-white"
-                        }`}
-                      >
-                        <CheckCircle className="w-3.5 h-3.5" weight="fill" />
-                        <span>
-                          {row.app_status === "uploaded"
-                            ? "Live in App"
-                            : row.app_status === "uploading"
-                            ? "Uploading..."
-                            : STUDIO_DEMO ? "Save demo card" : "Upload to App"}
-                        </span>
-                      </button>
-                      {onBuildCard && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onBuildCard({
-                              item_name: row.item_name,
-                              category: row.category,
-                              dish_type: row.dish_type,
-                              image_url: row.result!.image_url,
-                            })
-                          }
-                          className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:border-primary text-xs font-semibold text-brand-navy transition"
-                        >
-                          Edit
-                        </button>
-                      )}
-                      <a
-                        href={`${API_BASE}${row.result.image_url}`}
-                        download={row.result.filename}
-                        aria-label={`Download ${row.item_name} PNG`}
-                        title="Download PNG (tertiary)"
-                        className="p-2 rounded-xl text-slate-400 hover:text-brand-navy hover:bg-slate-100 transition"
-                      >
-                        <DownloadSimple className="w-3.5 h-3.5" />
-                      </a>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={row.status === "running"}
-                      onClick={() => retryRow(row.rowNum)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-text-primary hover:border-primary disabled:opacity-50 transition"
-                    >
-                      <ArrowsClockwise className="w-3.5 h-3.5" />
-                      <span>
-                        {row.status === "failed" ? "Retry" : "Generate"}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+                {!!row.error&&<p role="alert" className="mx-3 mb-3 break-words rounded-lg bg-accent-soft p-2.5 text-xs text-accent-ink sm:mx-4"><Warning size={14} className="mr-1 inline"/>{row.error}</p>}
+                {!generated&&(issues.required.length>0||row.match_score<100)&&<div className="border-t border-border-default bg-background-warm px-3 py-2 text-xs leading-relaxed text-brand-navy sm:px-4">{issues.required.length?`Required: ${issues.required.join(", ")}.`:row.guidance}</div>}
+                {open&&!generated&&<div id={`bulk-fields-${row.rowNum}`} className="grid min-w-0 gap-3 border-t border-border-default p-3 sm:grid-cols-2 sm:p-4">
+                  <Field label="Dish name" required error={!row.item_name.trim()?"Add the dish name.":undefined}><Input value={row.item_name} disabled={busy} onChange={e=>updateRowField(row.rowNum,{item_name:e.target.value})}/></Field>
+                  <Field label={row.dish_type==="home_cook"?"Serving style":"Restaurant"} required error={!row.category.trim()?"Choose a style.":undefined}><Select value={row.category} disabled={busy} onChange={e=>updateRowField(row.rowNum,{category:e.target.value})}>
+                    <option value="">Choose style…</option>{row.category&&!style.some(option=>option.slug===row.category)&&<option value={row.category}>{row.category} (from file)</option>}{style.map(o=><option key={o.slug} value={o.slug}>{o.name}</option>)}
+                  </Select></Field>
+                  <div className="sm:col-span-2"><Field label="Dish description" required error={!row.visual_description.trim()?"Add the visible ingredients or presentation.":undefined} hint="Describe what should appear in the photo."><Textarea rows={2} className="min-h-20" disabled={busy} value={row.visual_description} onChange={e=>updateRowField(row.rowNum,{visual_description:e.target.value})}/></Field></div>
+                  <div className="flex justify-end sm:col-span-2"><Button disabled={busy} variant="secondary" onClick={()=>toggleRow(row.rowNum)}>Done reviewing</Button></div>
+                </div>}
+                {generated&&<p className="border-t border-border-default px-3 py-2 text-xs leading-relaxed text-text-secondary sm:px-4">{row.visual_description}</p>}
+              </article>;
+            })}
+          </div>}
         </section>
-      )}
+      </>}
     </div>
   );
 }

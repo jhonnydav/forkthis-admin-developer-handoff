@@ -1,3 +1,4 @@
+import { getContentItems, dispatchContent } from '@/state/contentStore'
 import { localWorkspaceAllowed } from '@/lib/handoffMode'
 import config from './demo-config.json'
 import type { ConsumerCard, LibraryItem, UsdaFoodItem } from './types'
@@ -132,6 +133,8 @@ export async function studioFetch(input: string, init?: RequestInit): Promise<Re
       const payload = json() as ConsumerCard
       if (!payload.title?.trim()) return unavailable('Enter a dish name first.')
       const card = { ...payload, id: payload.id || crypto.randomUUID(), updated_at: new Date().toISOString() }
+      const existingReview = getContentItems().find(item => item.studioCardId === card.id)
+      if (existingReview && existingReview.status !== 'draft') return unavailable('Return this card to draft from Review before editing.', 409)
       write('cards', [card, ...rows('cards', deck).filter(item => item.id !== card.id)])
       return Response.json({ card })
     }
@@ -141,7 +144,11 @@ export async function studioFetch(input: string, init?: RequestInit): Promise<Re
       return Response.json({ item })
     }
     if (method === 'DELETE' && route.startsWith('/api/cards/')) {
-      write('cards', rows('cards', deck).filter(item => item.id !== route.split('/').pop()))
+      const id = route.split('/').pop()
+      const existingReview = getContentItems().find(item => item.studioCardId === id)
+      if (existingReview && existingReview.status !== 'draft') return unavailable('Return this card to draft from Review before deleting.', 409)
+      write('cards', rows('cards', deck).filter(item => item.id !== id))
+      if (existingReview) dispatchContent({type:'delete',id:existingReview.id})
       return Response.json({ ok: true })
     }
     if (method === 'DELETE' && route.startsWith('/api/library/')) {

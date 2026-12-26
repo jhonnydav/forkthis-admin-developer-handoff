@@ -27,11 +27,13 @@ export function Donut({
   total,
   totalLabel,
   onSelect,
+  palette,
 }: {
   slices: Slice[]
   total?: number
   totalLabel?: string
   onSelect?: (slice: Slice) => void
+  palette?: readonly string[]
 }) {
   const [hover, setHover] = useState<number | null>(null)
   const animate = useChartAnimation()
@@ -39,7 +41,7 @@ export function Donut({
   if (sum === 0) return <EmptyBox>Nothing to show.</EmptyBox>
 
   return (
-    <div className="relative flex flex-wrap items-center gap-5">
+    <div className="relative mx-auto flex w-full max-w-[34rem] flex-wrap items-center justify-center gap-4">
       <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
         <PieChart
           width={SIZE}
@@ -81,7 +83,7 @@ export function Donut({
             {slices.map((s, i) => (
               <Cell
                 key={s.label}
-                fill={seriesColor(s.colorIndex ?? i)}
+                fill={seriesColor(s.colorIndex ?? i, palette)}
                 fillOpacity={hover === null || hover === i ? 1 : 0.45}
               />
             ))}
@@ -106,7 +108,7 @@ export function Donut({
           ("Body recomposition"); below it the label truncated and the panel
           silently stopped keeping the promise this component is built on.
           The row wraps the legend under the ring rather than squeezing it. */}
-      <ul className="flex min-w-[210px] flex-1 flex-col gap-1.5">
+      <ul className="flex min-w-[min(100%,210px)] flex-1 flex-col gap-1.5">
         {slices.map((s, i) => {
           const pct = (s.value / sum) * 100
           const row = (
@@ -114,7 +116,7 @@ export function Donut({
               <span
                 aria-hidden
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ background: seriesColor(s.colorIndex ?? i) }}
+                style={{ background: seriesColor(s.colorIndex ?? i, palette) }}
               />
               <span className="flex-1 truncate text-[12px] text-text-primary">{s.label}</span>
               <span className="text-[12px] font-semibold text-text-primary">{pct.toFixed(1)}%</span>

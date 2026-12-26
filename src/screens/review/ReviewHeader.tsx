@@ -27,6 +27,7 @@ export function ReviewHeader({
   canDecide,
   rejectOpen,
   onApprove,
+  canPublish = false, onPublish, onReopen, onEditDraft,
   onToggleReject,
   onGo,
   children,
@@ -38,6 +39,10 @@ export function ReviewHeader({
   canDecide: boolean
   rejectOpen: boolean
   onApprove: () => void
+  canPublish?: boolean
+  onPublish?: () => void
+  onReopen?: () => void
+  onEditDraft?: () => void
   onToggleReject: () => void
   onGo: (id: string) => void
   children?: ReactNode
@@ -77,7 +82,7 @@ export function ReviewHeader({
       <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
         <div className="flex min-w-0 items-center gap-2 sm:flex-1 sm:basis-[260px]">
           <Link
-            to="/review"
+            to={item.status==="approved"||item.status==="published"?"/review?stage=publish":"/review"}
             aria-label="Back to queue"
             className={buttonClass({ variant: 'ghost', size: 'sm', className: 'w-8 px-0 sm:w-auto sm:px-2.5' })}
           >
@@ -89,12 +94,13 @@ export function ReviewHeader({
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[15px] font-bold leading-5 text-brand-navy sm:text-[17px] sm:leading-snug">{title}</h1>
             <p className="truncate text-[12px] leading-4 text-text-tertiary">
-              {KIND_LABEL[item.kind]} · by {item.author} · waiting {days} day{days === 1 ? '' : 's'}
+              {KIND_LABEL[item.kind]} · by {item.author}{item.status === 'in_review' ? ` · waiting ${days} day${days === 1 ? '' : 's'}` : ''}
             </p>
           </div>
-          {role === 'admin' && (
+          {role === 'admin' && item.status === 'draft' && item.studioCardId && onEditDraft && <Button variant="secondary" size="sm" onClick={onEditDraft}>Edit Card</Button>}
+          {role === 'admin' && item.status === 'draft' && !item.studioCardId && (
             <Link
-              to={`/content/${KIND_ROUTE[item.kind]}/${item.id}`}
+              to={item.studioCardId ? `/content?edit=${encodeURIComponent(item.studioCardId)}` : `/content/${KIND_ROUTE[item.kind]}/${item.id}`}
               aria-label="Edit"
               className={buttonClass({ variant: 'ghost', size: 'sm', className: 'w-8 px-0 sm:w-auto sm:px-2.5' })}
             >
@@ -106,7 +112,7 @@ export function ReviewHeader({
           )}
         </div>
 
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <StatusBadge status={item.status} />
 
           {position && (
@@ -153,6 +159,7 @@ export function ReviewHeader({
             </div>
           )}
 
+          {role === 'admin' && item.status === 'approved' && <div className="flex flex-wrap gap-2"><Button variant="secondary" size="sm" onClick={onReopen}>Return to Draft</Button><Button variant="primary" size="sm" disabled={!canPublish} onClick={onPublish}>Publish</Button></div>}
           {role === 'editor' && (
             <p className="min-w-0 text-[12px] leading-4 text-text-tertiary">
               Read-only — approving and rejecting are admin actions.

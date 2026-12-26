@@ -1,5 +1,5 @@
 
-import { CookingPot, Storefront } from "@phosphor-icons/react";
+import { CookingPot, Storefront } from "@/theme/AdminGlyphs";
 
 interface RestaurantLogoProps {
   name: string;

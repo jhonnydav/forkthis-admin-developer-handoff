@@ -17,6 +17,8 @@ import { comparisonSummary } from '@/lib/nutritionCheck'
 import { assetRef, type Asset } from '@/models/asset'
 import type { ContentItem } from '@/models/content'
 
+vi.mock('@/studio/StudioApp', () => ({ default: ({editCardId,onSubmittedToReview}: {editCardId:string; onSubmittedToReview:(id:string)=>void}) => <button onClick={() => { contentStore.dispatchContent({type:'submit',id:`studio-card:${editCardId}`}); onSubmittedToReview(`studio-card:${editCardId}`) }}>Resubmit {editCardId}</button> }))
+
 const recipe = initialContentItems().find((i) => i.kind === 'recipe')! as ContentItem & { kind: 'recipe' }
 const hack = initialContentItems().find((i) => i.kind === 'hack')! as ContentItem & { kind: 'hack' }
 
@@ -146,9 +148,9 @@ describe('ReviewDetail content', () => {
 
     const nutrition = screen.getByRole('region', { name: 'Nutrition' })
     const fat = within(nutrition).getByText('Fat').nextElementSibling
-    expect(fat).toHaveTextContent('0 g')
+    expect(fat).toHaveTextContent('0g')
     const usualProtein = within(nutrition).getAllByText('Protein').at(-1)!.nextElementSibling
-    expect(usualProtein).toHaveTextContent('0 g')
+    expect(usualProtein).toHaveTextContent('0g')
     expect(within(nutrition).queryByText('—')).toBeNull()
   })
 
@@ -194,29 +196,52 @@ describe('ReviewDetail decisions', () => {
     expect(screen.getByText('2 of 3')).toBeInTheDocument()
   })
 
-  it('approving lands on the next item in review and says what happened', async () => {
+  it('approval stays in the same workspace and permits explicit publishing', async () => {
     three()
     const router = renderAt('r1')
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
-
-    expect(router.state.location.pathname).toBe('/review/h2')
+    expect(router.state.location.pathname).toBe('/review/r1')
     expect(stored('r1').status).toBe('approved')
-    expect(screen.getByRole('status')).toHaveTextContent(`Approved ${titleFor(stored('r1'))}.`)
-    expect(screen.getByRole('heading', { level: 1, name: titleFor(hack) })).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByText(`Approved ${titleFor(recipe)}. Ready to publish from this review.`)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    expect(stored('r1').status).toBe('published')
+    expect(router.state.location.pathname).toBe('/review/r1')
+    expect(screen.getByText('Published in this browser only. Nothing was sent to production.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Review next item' }))
     expect(router.state.location.pathname).toBe('/review/h2')
   })
 
-  it('approving the last item in review returns to an empty queue that says so', async () => {
-    resetContentStoreForTests([queued(recipe, 'r1', 1)])
+  it('approval of an incomplete item cannot publish; corrections invalidate approval', async () => {
+    const incomplete = queued(recipe,'r1',1) as ContentItem & {kind:'recipe'}
+    resetContentStoreForTests([{...incomplete,payload:{...incomplete.payload,description:''}}])
     const router = renderAt('r1')
-    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    await userEvent.click(screen.getByRole('button',{name:'Approve'}))
+    expect(router.state.location.pathname).toBe('/review/r1')
+    expect(screen.getByRole('button',{name:'Publish'})).toBeDisabled()
+    await userEvent.click(screen.getByRole('button',{name:'Return to Draft'}))
+    expect(stored('r1').status).toBe('draft')
+    expect(screen.queryByRole('button',{name:'Publish'})).toBeNull()
+    const region=screen.getByRole('region',{name:'Quick corrections'})
+    await userEvent.type(within(region).getByLabelText('Description'),'Corrected recipe description')
+    await userEvent.click(within(region).getByRole('button',{name:'Save Corrections'}))
+    await userEvent.click(within(region).getByRole('button',{name:'Send to Review'}))
+    expect(stored('r1').status).toBe('in_review')
+    expect(router.state.location.pathname).toBe('/review/r1')
+    expect(screen.getByRole('button',{name:'Approve'})).toBeInTheDocument()
+    expect(screen.queryByRole('button',{name:'Publish'})).toBeNull()
+  })
 
-    expect(router.state.location.pathname).toBe('/review')
-    expect(screen.getByText('All caught up')).toBeInTheDocument()
-    expect(screen.getByText(`Approved ${titleFor(recipe)}.`)).toBeInTheDocument()
+  it('opens the source Studio editor inside the review route after reopening', async () => {
+    resetContentStoreForTests([{...recipe,id:'studio-card:abc',studioCardId:'abc',status:'approved'}])
+    const router=renderAt('studio-card:abc')
+    await userEvent.click(screen.getByRole('button',{name:'Return to Draft'}))
+    expect(stored('studio-card:abc').status).toBe('draft')
+    expect(screen.getByRole('region',{name:'Edit submitted card'})).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button',{name:'Resubmit abc'}))
+    expect(router.state.location.pathname).toBe('/review/studio-card:abc')
+    expect(stored('studio-card:abc').status).toBe('in_review')
+    expect(screen.getByRole('button',{name:'Approve'})).toBeInTheDocument()
+    expect(screen.queryByRole('region',{name:'Edit submitted card'})).toBeNull()
   })
 
   it('a queue that is only empty because of a filter never claims to be caught up', () => {
@@ -236,7 +261,7 @@ describe('ReviewDetail decisions', () => {
     expect(screen.queryByText('All caught up')).toBeNull()
   })
 
-  it('rejecting needs a reason, then sends the item back and moves on', async () => {
+  it('rejecting needs a reason, then sends the item back while preserving context', async () => {
     three()
     const router = renderAt('r1')
     const reject = screen.getByRole('button', { name: 'Reject' })
@@ -250,10 +275,12 @@ describe('ReviewDetail decisions', () => {
     await userEvent.type(within(dialog).getByLabelText('What needs to change?'), 'Needs a clearer photo')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send back' }))
 
-    expect(router.state.location.pathname).toBe('/review/h2')
+    expect(router.state.location.pathname).toBe('/review/r1')
     expect(stored('r1').status).toBe('draft')
     expect(stored('r1').rejectionReason).toBe('Needs a clearer photo')
     expect(screen.getByRole('status')).toHaveTextContent(`Sent ${titleFor(recipe)} back to its author.`)
+    await userEvent.click(screen.getByRole('button',{name:'Review next item'}))
+    expect(router.state.location.pathname).toBe('/review/h2')
     // The panel does not follow the reviewer to the next item.
     expect(screen.queryByRole('dialog')).toBeNull()
   })

@@ -33,10 +33,12 @@ export function ColumnChart({
   rows,
   seriesLabels,
   format = (n) => n.toLocaleString(),
+  palette,
 }: {
   rows: ColumnRow[]
   seriesLabels: string[]
   format?: (n: number) => string
+  palette?: readonly string[]
 }) {
   const animate = useChartAnimation()
   if (rows.length === 0) return <EmptyBox>No data in this range.</EmptyBox>
@@ -54,11 +56,11 @@ export function ColumnChart({
 
   return (
     <div>
-      <ChartContainer height={210}>
+      <div role="region" aria-label="Column chart plot" tabIndex={0} className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-focus"><div data-compact-column-plot className="mx-auto w-full" style={{ minWidth: Math.max(160, rows.length * 14 + VALUE_AXIS_WIDTH), maxWidth: Math.max(160, rows.length * 54 + VALUE_AXIS_WIDTH) }}><ChartContainer height={210}>
         <BarChart
           data={data}
           margin={{ top: 14, right: 0, bottom: 0, left: 0 }}
-          barCategoryGap="20%"
+          barCategoryGap="12%"
           accessibilityLayer
           role="group"
           aria-label={seriesLabels.join(', ')}
@@ -98,7 +100,7 @@ export function ColumnChart({
                     key: l,
                     name: l,
                     value: format(row[l] ?? 0),
-                    color: seriesColor(i),
+                    color: seriesColor(i, palette),
                   }))}
                   footer={`Total ${format(total)}`}
                 />
@@ -110,18 +112,18 @@ export function ColumnChart({
               key={l}
               dataKey={l}
               stackId="parts"
-              fill={seriesColor(i)}
+              fill={seriesColor(i, palette)}
               stroke="var(--color-surface-card)"
               strokeWidth={1}
               radius={i === lastIdx ? [3, 3, 0, 0] : 0}
-              maxBarSize={22}
+              maxBarSize={48}
               isAnimationActive={animate}
             />
           ))}
         </BarChart>
-      </ChartContainer>
+      </ChartContainer></div></div>
 
-      <Legend labels={seriesLabels} />
+      <Legend labels={seriesLabels} palette={palette} />
     </div>
   )
 }

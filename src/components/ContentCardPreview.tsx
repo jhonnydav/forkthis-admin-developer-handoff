@@ -31,11 +31,17 @@ export function ContentCardPreview({ item, softCard = false, unknownNutrition = 
   }
 
   const p = item.payload
+  const metric = (key: 'calories'|'protein'|'carbs'|'fat', unit='') => {
+    const value = p[key]
+    return !Number.isFinite(value) || item.parityUnknownNutrition?.includes(key) || (unknownNutrition && !value) ? '—' : String(value)+unit
+  }
   return (
     <div className={softCard
       ? 'overflow-hidden rounded-2xl border-0 bg-surface-card shadow-raised'
       : 'overflow-hidden rounded-2xl bg-surface-card shadow-raised'}>
-      <AppImage src={p.image} alt={p.title} className="h-40 w-full object-cover" />
+      <div data-preview-image-frame className="relative aspect-square w-full overflow-hidden bg-[#F7F7F7]">
+        <AppImage src={p.image} alt={p.title} className="block h-full w-full object-contain object-center" />
+      </div>
       <div className="p-4">
         {item.kind === 'hack' && (
           <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-navy">
@@ -49,10 +55,10 @@ export function ContentCardPreview({ item, softCard = false, unknownNutrition = 
         <p className="mt-2 text-[13px] text-text-primary">{p.description || 'Description…'}</p>
 
         <div className="mt-3 flex gap-4 border-t border-border-divider pt-3 text-[12px]">
-          <Macro label="Cal" value={unknownNutrition && !p.calories ? '—' : p.calories} color="text-text-primary" />
-          <Macro label="Protein" value={unknownNutrition && !p.protein ? '—' : `${p.protein}g`} color="text-brand-navy" />
-          <Macro label="Carbs" value={unknownNutrition && !p.carbs ? '—' : `${p.carbs}g`} color="text-text-primary" />
-          <Macro label="Fat" value={unknownNutrition && !p.fat ? '—' : `${p.fat}g`} color="text-text-primary" />
+          <Macro label="Cal" value={metric('calories')} color="text-text-primary" />
+          <Macro label="Protein" value={metric('protein','g')} color="text-brand-navy" />
+          <Macro label="Carbs" value={metric('carbs','g')} color="text-text-primary" />
+          <Macro label="Fat" value={metric('fat','g')} color="text-text-primary" />
         </div>
 
         {item.kind === 'recipe' && (

@@ -1,5 +1,6 @@
+import { Input } from "@/components/ui/Field";
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, MagnifyingGlass, X } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowRight, MagnifyingGlass, X } from '@/theme/AdminGlyphs'
 import { cardPhotoUrl } from '../cardPhoto'
 import { API_BASE } from '../types'
 import type { CatalogTemplate } from '../catalogTemplates'
@@ -40,8 +41,8 @@ const TYPES = [
   { kind: 'recipe', name: 'Home Recipe', copy: 'Create a dish people can cook.', img: local('home-recipe-hero') },
 ] as const
 
-const CONTROL = 'grid size-9 place-items-center rounded-full border border-border-default bg-white text-[#131F38] transition-colors hover:border-[#131F38] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#131F38]'
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#131F38]'
+const CONTROL = 'grid size-9 place-items-center rounded-full border border-border-default bg-white text-brand-navy transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-focus'
 
 type TemplateResult = {
   id: string
@@ -142,18 +143,18 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
 
   return <div className="mx-auto w-full max-w-5xl min-w-0 pb-12">
     <header className="pb-5 pt-1 text-center sm:pb-6">
-      <h1 className="text-balance text-[clamp(1.65rem,3vw,2.35rem)] font-bold leading-tight tracking-tight text-[#131F38]">What are you creating?</h1>
+      <h1 className="text-balance text-[clamp(1.65rem,3vw,2.35rem)] font-bold leading-tight tracking-tight text-brand-navy">What are you creating?</h1>
     </header>
     <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-5">
       {TYPES.map(({kind, name, copy, img}) =>
         <button type="button" key={kind} onClick={() => onChoose(kind)}
-          className={`group flex min-w-0 flex-col items-center justify-between rounded-2xl border border-border-default bg-white px-2 pb-4 pt-2 text-center transition-colors hover:border-[#131F38] sm:px-5 sm:pb-5 ${FOCUS}`}>
+          className={`group flex min-w-0 flex-col items-center justify-between rounded-2xl border border-border-default bg-white px-2 pb-4 pt-2 text-center transition-colors hover:border-primary sm:px-5 sm:pb-5 ${FOCUS}`}>
           <img src={img} alt="" className="h-[clamp(5.7rem,16vw,11rem)] w-full object-contain" width="620" height="620" />
           <span className="mt-2 flex min-w-0 flex-col items-center gap-1">
-            <span className="text-balance text-sm font-bold text-[#131F38] sm:text-xl">{name}</span>
+            <span className="text-balance text-sm font-bold text-brand-navy sm:text-xl">{name}</span>
             <span className="text-balance text-[11px] leading-snug text-[#4E5C72] sm:text-sm">{copy}</span>
           </span>
-          <span aria-hidden="true" className="mt-3 grid size-7 place-items-center rounded-full bg-background-warm text-accent-ink group-hover:bg-[#131F38] group-hover:text-white sm:size-8"><ArrowRight size={15} weight="bold" /></span>
+          <span aria-hidden="true" className="mt-3 grid size-7 place-items-center rounded-full bg-background-warm text-accent-ink group-hover:bg-primary group-hover:text-white sm:size-8"><ArrowRight size={15} weight="bold" /></span>
         </button>)}
     </div>
 
@@ -162,7 +163,7 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
       <label htmlFor={searchId} className="sr-only">Search recipes and Fast Hacks</label>
       <div role="search" aria-label="Find a template" className="relative">
         <MagnifyingGlass aria-hidden="true" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-        <input id={searchId} type="search" ref={searchRef} value={query} maxLength={120}
+        <Input id={searchId} type="search" ref={searchRef} value={query} maxLength={120}
           onChange={event => setQuery(event.target.value)} placeholder="Search recipes and Fast Hacks"
           className="min-h-11 w-full min-w-0 rounded-xl border border-border-strong bg-white py-2.5 pl-10 pr-11 text-sm text-brand-navy placeholder:text-text-secondary focus:outline-2 focus:outline-offset-2 focus:outline-brand-navy [&::-webkit-search-cancel-button]:hidden" />
         {query && <button type="button" aria-label="Clear template search"
@@ -195,7 +196,7 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
 
     <section aria-labelledby="quick-templates-heading" className="mt-7 min-w-0 sm:mt-8">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id="quick-templates-heading" className="text-lg font-bold text-[#131F38] sm:text-xl">Quick templates</h2>
+        <h2 id="quick-templates-heading" className="text-lg font-bold text-brand-navy sm:text-xl">Quick templates</h2>
         <div className="flex gap-1.5">
           <button type="button" aria-label="Previous template" onClick={() => step(-1)} className={CONTROL}><ArrowLeft size={16} /></button>
           <button type="button" aria-label="Next template" onClick={() => step(1)} className={CONTROL}><ArrowRight size={16} /></button>
@@ -213,10 +214,10 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
           <button key={`${copy}-${i}`} type="button" onClick={() => onTemplate(template)}
             aria-hidden={copy !== 1 || undefined} tabIndex={copy === 1 ? 0 : -1}
             onMouseDown={copy === 1 ? undefined : event => event.preventDefault()}
-            className={`flex w-[calc((100%-.625rem)/2)] shrink-0 flex-col overflow-hidden rounded-xl border border-border-default bg-white p-2 text-left transition-colors hover:border-[#131F38] sm:w-[calc((100%-1.5rem)/3)] lg:w-[calc((100%-2.25rem)/4)] ${FOCUS}`}>
+            className={`flex w-[calc((100%-.625rem)/2)] shrink-0 flex-col overflow-hidden rounded-xl border border-border-default bg-white p-2 text-left transition-colors hover:border-primary sm:w-[calc((100%-1.5rem)/3)] lg:w-[calc((100%-2.25rem)/4)] ${FOCUS}`}>
             <img src={template.img} alt="" loading={copy === 1 ? 'eager' : 'lazy'} width="640" height="640" className="h-24 w-full object-contain sm:h-28" />
             <span className="min-w-0 px-1 pb-1 pt-2">
-              <span className="block break-words text-xs font-semibold leading-snug text-[#131F38] sm:text-sm">{template.title}</span>
+              <span className="block break-words text-xs font-semibold leading-snug text-brand-navy sm:text-sm">{template.title}</span>
               <span className="mt-0.5 block text-[11px] font-medium text-[#4E5C72]">{template.chain || 'Home Recipe'}</span>
             </span>
           </button>))}

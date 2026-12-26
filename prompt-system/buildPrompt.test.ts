@@ -8,8 +8,8 @@ test("every item builds with one of the two angles, right grey, and no brand nam
     assert.equal(new Set(r.items.map((i) => i.id)).size, r.items.length, `repeated id in ${r.id}`);
     for (const i of r.items) {
       const s = p.buildRestaurantPrompt(r.id, i.id, food);
-      assert.equal(+s.includes("Straight-on horizontal") + +s.includes("Top-down bird's-eye"), 1);
-      assert.ok(s.includes("#CDCDCD") && s.includes(i.packaging) && !s.includes(r.name), `${r.id}/${i.id}`);
+      assert.equal(+s.includes("Low three-quarter") + +s.includes("Top-down bird's-eye"), 1);
+      assert.ok(s.includes("#F7F7F7") && s.includes(i.packaging) && !s.includes(r.name), `${r.id}/${i.id}`);
     }
   }
 });

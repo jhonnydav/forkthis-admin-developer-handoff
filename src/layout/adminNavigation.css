@@ -1,0 +1,22 @@
+/* One visible stroke matches the rest of the Admin design system. */
+.admin-nav-focus:focus-visible { outline:2px solid var(--ui-focus); outline-offset:2px; box-shadow:none; }
+.admin-navigation { scrollbar-width:thin; }
+.admin-navigation[data-collapsed=true] nav > div + div { border-top:1px solid var(--color-border-divider); padding-top:12px; }
+@media (min-width:1024px) {
+  .admin-navigation[data-collapsed=true] nav { gap:12px; }
+}
+.admin-nav-tooltip { position:fixed; z-index:90; padding:.375rem .625rem; border-radius:.5rem; transform:translateY(-50%); background:var(--color-primary); color:var(--color-on-primary); box-shadow:0 4px 12px rgb(19 31 56 / .15); font-size:.75rem; font-weight:600; pointer-events:none; white-space:nowrap; }
+
+
+/* Creation is intentionally a focused workspace, without unmounting the
+   active creator or changing its draft/preview state. Hidden chrome is also
+   removed from keyboard navigation by display:none. */
+.admin-shell:has([data-focused-creator="true"]) #admin-navigation,
+.admin-shell:has([data-focused-creator="true"]) [data-admin-global-chrome],
+.admin-shell:has([data-focused-creator="true"]) [data-content-workspace-tabs],
+.admin-shell:has([data-focused-creator="true"]) nav[aria-label="Breadcrumb"] {
+  display:none;
+}
+.admin-shell:has([data-focused-creator="true"]) #main-content {
+  max-width:1440px;
+}

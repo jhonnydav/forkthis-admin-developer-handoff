@@ -1,3 +1,4 @@
+import { Select, Input, Textarea } from "@/components/ui/Field";
 
 import { useState, useEffect } from "react";
 import {
@@ -7,7 +8,7 @@ import {
   CheckCircle,
   Trash,
   Key,
-} from "@phosphor-icons/react";
+} from "@/theme/AdminGlyphs";
 import { AuthMode, ImageModelConfig, ModelFormat } from "../types";
 
 interface ApiModelsModalProps {
@@ -297,7 +298,7 @@ export default function ApiModelsModal({
                 <label className="block text-xs font-semibold text-text-primary mb-1">
                   Display Name *
                 </label>
-                <input
+                <Input
                   required
                   type="text"
                   value={name}
@@ -310,7 +311,7 @@ export default function ApiModelsModal({
                 <label className="block text-xs font-semibold text-text-primary mb-1">
                   API Payload Format *
                 </label>
-                <select
+                <Select
                   value={format}
                   onChange={(e) => setFormat(e.target.value as ModelFormat)}
                   className="w-full h-9 px-3 rounded-lg bg-white border border-border-default text-xs font-medium focus:outline-none focus:border-primary"
@@ -324,7 +325,7 @@ export default function ApiModelsModal({
                     OpenAI-Compatible (/v1/images/generations)
                   </option>
                   <option value="custom_json">Custom JSON Template</option>
-                </select>
+                </Select>
               </div>
             </div>
 
@@ -333,7 +334,7 @@ export default function ApiModelsModal({
                 <label className="block text-xs font-semibold text-text-primary mb-1">
                   HTTPS Endpoint URL {format === "google_sdk" ? "(Optional)" : "*"}
                 </label>
-                <input
+                <Input
                   required={format !== "google_sdk"}
                   type="text"
                   value={endpoint}
@@ -346,7 +347,7 @@ export default function ApiModelsModal({
                 <label className="block text-xs font-semibold text-text-primary mb-1">
                   Model ID *
                 </label>
-                <input
+                <Input
                   required
                   type="text"
                   value={modelId}
@@ -362,7 +363,7 @@ export default function ApiModelsModal({
                 <label className="block text-xs font-semibold text-text-primary mb-1">
                   Authentication
                 </label>
-                <select
+                <Select
                   value={authMode}
                   onChange={(e) => setAuthMode(e.target.value as AuthMode)}
                   className="w-full h-9 px-2.5 rounded-lg bg-white border border-border-default text-xs font-medium focus:outline-none focus:border-primary"
@@ -372,7 +373,7 @@ export default function ApiModelsModal({
                   <option value="x_api_key">Header: x-api-key</option>
                   <option value="custom_header">Custom Header</option>
                   <option value="none">No Auth</option>
-                </select>
+                </Select>
               </div>
 
               {authMode === "custom_header" && (
@@ -380,7 +381,7 @@ export default function ApiModelsModal({
                   <label className="block text-xs font-semibold text-text-primary mb-1">
                     Header Name
                   </label>
-                  <input
+                  <Input
                     type="text"
                     value={customHeaderName}
                     onChange={(e) => setCustomHeaderName(e.target.value)}
@@ -400,7 +401,7 @@ export default function ApiModelsModal({
                     API Key (optional if set in backend/.env)
                   </label>
                   <div className="relative">
-                    <input
+                    <Input
                       type={showKey ? "text" : "password"}
                       value={apiKey}
                       onChange={(e) => setApiKey(e.target.value)}
@@ -433,7 +434,7 @@ export default function ApiModelsModal({
                     <code className="font-mono">{"{{model}}"}</code>,{" "}
                     <code className="font-mono">{"{{aspect_ratio}}"}</code>)
                   </label>
-                  <textarea
+                  <Textarea
                     rows={3}
                     value={bodyTemplate}
                     onChange={(e) => setBodyTemplate(e.target.value)}
@@ -445,7 +446,7 @@ export default function ApiModelsModal({
                     Optional Response Image Path (dot-path, e.g.{" "}
                     <code className="font-mono">data.0.b64_json</code>)
                   </label>
-                  <input
+                  <Input
                     type="text"
                     value={responsePath}
                     onChange={(e) => setResponsePath(e.target.value)}

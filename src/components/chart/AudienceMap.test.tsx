@@ -33,4 +33,17 @@ describe('AudienceMap', () => {
     expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('Toronto')
     expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('3 active people')
   })
+  it('drills from country to a city with the exact selected count, and clears stale selection when filtered', async () => {
+    const user=userEvent.setup()
+    const {rerender}=render(<AudienceMap countries={countries} cities={cities}/>)
+    const selected=screen.getByRole('list',{name:'Cities in US'})
+    await user.click(within(selected).getByRole('button',{name:/Chicago/}))
+    expect(screen.getByRole('radio',{name:'Cities'})).toHaveAttribute('aria-checked','true')
+    expect(screen.getByText('US · Sample city')).toBeInTheDocument()
+    expect(screen.getByRole('button',{name:/Chicago.*2/})).toHaveAttribute('aria-pressed','true')
+    rerender(<AudienceMap countries={countries.slice(1)} cities={cities.slice(1,2)}/>)
+    expect(screen.getByRole('button',{name:/Toronto/})).toHaveAttribute('aria-pressed','true')
+    expect(screen.queryByRole('button',{name:/Chicago/})).toBeNull()
+  })
+
 })

@@ -83,7 +83,8 @@ describe('shared component states', () => {
     render(<><Notice tone="error">Try generating again.</Notice><Notice tone="success">Image saved.</Notice><Progress label="Import progress" value={200} max={100} /></>)
     expect(screen.getByRole('alert')).toHaveTextContent('Try generating again.')
     expect(screen.getByRole('status')).toHaveTextContent('Image saved.')
-    expect(screen.getByRole('progressbar')).toHaveAttribute('value', '100')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
+    expect(screen.getByRole('progressbar')).toHaveTextContent('100 / 100')
   })
   it('traps a modal sheet focus and restores its trigger on close', async () => {
     function Example() {

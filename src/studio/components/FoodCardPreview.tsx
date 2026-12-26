@@ -1,5 +1,6 @@
+import { useState } from "react";
 
-import { Image as ImageIcon } from "@phosphor-icons/react";
+import { Image as ImageIcon } from "@/theme/AdminGlyphs";
 import RestaurantLogo from "./RestaurantLogo";
 import { CardIngredient } from "../types";
 
@@ -33,6 +34,7 @@ export default function FoodCardPreview({
   nutritionPending = false,
   steps,
 }: FoodCardPreviewProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const cCal = totals.carbs_g * 4;
   const fCal = totals.fat_g * 9;
   const pCal = totals.protein_g * 4;
@@ -44,26 +46,28 @@ export default function FoodCardPreview({
     macroSum > 0 ? Math.max(0, 100 - carbsPct - fatPct) : 0;
 
   return (
-    <div className="w-full rounded-[28px] border border-slate-200/90 bg-white p-4 shadow-[0_10px_30px_-10px_rgba(15,41,74,0.12)] space-y-3.5">
+    <div className="w-full overflow-hidden rounded-[28px] border border-slate-200/90 bg-white shadow-[0_10px_30px_-10px_rgba(15,41,74,0.12)]">
       {/* Clean Top Dish Photo */}
-      <div className="aspect-[4/3] w-full bg-white flex items-center justify-center p-2 overflow-hidden">
-        {imageSrc ? (
+      <div data-preview-image-frame className="relative aspect-square w-full overflow-hidden bg-[#F7F7F7] flex items-center justify-center">
+        {imageSrc && imageSrc !== failedSrc ? (
           <img
             src={imageSrc}
             alt={title || "Dish"}
-            className="w-full h-full object-contain"
+            className="block h-full w-full object-contain object-center"
+            onError={() => setFailedSrc(imageSrc)}
           />
         ) : (
-          <div className="w-24 h-24 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center">
+          <div role="img" aria-label={imageSrc ? "Dish photo unavailable" : "No dish photo selected"} className="w-24 h-24 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center">
             <ImageIcon className="w-7 h-7 text-slate-300" weight="duotone" />
           </div>
         )}
       </div>
 
+      <div className="space-y-3.5 p-4">
       {/* Status Pills + Restaurant/Recipe Mark */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="px-2.5 py-0.5 rounded-full bg-[#D1F2E4] text-[#0D6E52] text-[11px] font-semibold">
+          <span className="px-2.5 py-0.5 rounded-full bg-positive text-positive-ink text-[11px] font-semibold">
             {cardType === "food_hack" ? "Fits" : "Recipe"}
           </span>
           {cardType === "food_hack" ? (
@@ -156,6 +160,7 @@ export default function FoodCardPreview({
         </div>
       </div>
       </>}
+      </div>
     </div>
   );
 }

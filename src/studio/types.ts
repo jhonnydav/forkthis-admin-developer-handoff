@@ -230,6 +230,10 @@ export interface FastHackOrder {
     name: string;
     calories: number;
     protein_g: number;
+    /** Local demo only. Never sent to the live service until its contract supports it. */
+    carbs_g?: number;
+    fat_g?: number;
+    fiber_g?: number;
   };
 }
 
@@ -254,6 +258,10 @@ export interface ConsumerCard {
     fiber_g: number;
   };
   updated_at?: string;
+  /** Demo-only review metadata; never sent to the live service. */
+  review_category?: import("@/data/seed").MealCategory;
+  prep_minutes?: number;
+  difficulty?: string;
 }
 
 export interface StudioQuickPreset {

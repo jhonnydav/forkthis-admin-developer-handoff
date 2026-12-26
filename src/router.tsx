@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AdminShell } from '@/layout/AdminShell'
+import { ContentWorkspace } from '@/layout/ContentWorkspace'
 import { ErrorScreen } from '@/screens/ErrorScreen'
 import { SignIn } from '@/screens/SignIn'
 import { ReviewQueue } from '@/screens/ReviewQueue'
@@ -20,6 +21,7 @@ import { NotFound } from '@/screens/NotFound'
  * The studio is split too. The three analytics routes mirror the
  * three decisions in the Analyse rail: overall health, people and behaviour, and content.
  */
+const LocalParity = import.meta.env.DEV ? lazy(() => import('@/screens/LocalParity').then(m=>({default:m.LocalParity}))) : null
 const StudioRoute = lazy(() => import('@/studio/StudioRoute').then((m) => ({ default: m.StudioRoute })))
 const Overview = lazy(() => import('@/screens/Overview').then((m) => ({ default: m.Overview })))
 const People = lazy(() => import('@/screens/People').then((m) => ({ default: m.People })))
@@ -29,6 +31,7 @@ const ContentPerformance = lazy(() =>
 const Support = lazy(() => import('@/screens/Support').then((m) => ({ default: m.Support })))
 const FeedbackInbox = lazy(() => import('@/screens/FeedbackInbox').then((m) => ({ default: m.FeedbackInbox })))
 const Settings = lazy(() => import('@/screens/Settings').then((m) => ({ default: m.Settings })))
+const DesignSystem = lazy(() => import('@/screens/DesignSystem').then((m) => ({ default: m.DesignSystem })))
 
 /** Matches the shape of what is loading — a bare spinner makes the layout
  * jump when the chunk lands. */
@@ -51,6 +54,7 @@ export const router = createBrowserRouter([
     errorElement: <ErrorScreen />,
     children: [
       { path: '/', element: split(<Overview />) },
+      ...(LocalParity && /^http:\/\/(127\.0\.0\.1|localhost):5294$/.test(location.origin) ? [{path:'/local-parity',element:split(<LocalParity />)}] : []),
       { path: '/users', element: split(<People />) },
       // Keep old analytics bookmarks useful after consolidating five pages
       // into three. The destination owns the same filters and metrics.
@@ -58,8 +62,15 @@ export const router = createBrowserRouter([
       { path: '/tracking', element: <Navigate to="/users" replace /> },
       { path: '/performance', element: split(<ContentPerformance />) },
       // ForkStudio replaced the Content section; old content links land here.
-      { path: '/content', element: split(<StudioRoute />) },
-      { path: '/create', element: <Navigate to="/content" replace /> },
+      {
+        element: <ContentWorkspace />,
+        children: [
+          { path: '/content', element: split(<StudioRoute />) },
+          { path: '/review', element: <ReviewQueue /> },
+          { path: '/review/:id', element: <ReviewDetail /> },
+        ],
+      },
+      { path: '/create', element: <Navigate to="/content?create=1" replace /> },
       { path: '/create/*', element: <Navigate to="/content" replace /> },
       { path: '/content/*', element: <Navigate to="/content" replace /> },
       { path: '/studio', element: <Navigate to="/content" replace /> },
@@ -68,9 +79,7 @@ export const router = createBrowserRouter([
       { path: '/media', element: <Navigate to="/content" replace /> },
       { path: '/media/*', element: <Navigate to="/content" replace /> },
       { path: '/images/*', element: <Navigate to="/content" replace /> },
-      { path: '/review', element: <ReviewQueue /> },
-      { path: '/review/:id', element: <ReviewDetail /> },
-      { path: '/design-system', element: <Navigate to="/content" replace /> },
+      { path: '/design-system', element: split(<DesignSystem />) },
       { path: '/feedback', element: split(<FeedbackInbox />) },
       { path: '/support', element: split(<Support />) },
       { path: '/settings', element: split(<Settings />) },

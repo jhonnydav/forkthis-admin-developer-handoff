@@ -1,7 +1,9 @@
+import { motion, useAnimationControls, useReducedMotion } from 'framer-motion'
 import { Notice } from '@/components/ui'
 import { useStorageFailing } from '@/state/storageHealth'
 import { Button } from "@/components/ui/Button"
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
 import clsx from 'clsx'
@@ -12,8 +14,9 @@ import { useContentItems } from '@/state/contentStore'
 import { BrandLogo } from '@/components/BrandLogo'
 import { AccountMenu, JumpSearch, TopBar } from '@/layout/TopBar'
 import { NotificationCentre } from '@/layout/NotificationCentre'
-import { QuickActions } from '@/layout/QuickActions'
+import './adminNavigation.css'
 import { Breadcrumbs } from '@/layout/Breadcrumbs'
+import { hostedReviewAllowed } from '@/lib/handoffMode'
 
 type Destination = {
   to: string
@@ -47,14 +50,13 @@ const GROUPS: Group[] = [
       { to: '/', label: 'Overview', icon: 'overview' },
       { to: '/users', label: 'People', icon: 'usersGrowth' },
       { to: '/performance', label: 'Content analytics', icon: 'contentPerformance' },
+      { to: '/feedback', label: 'Feedback', icon: 'mail' },
     ],
   },
   {
     label: 'Manage',
     items: [
-      { to: '/content', label: 'Content', icon: 'contentManagement', also: ['/content', '/create', '/studio', '/media', '/presets', '/images'] },
-      { to: '/review', label: 'Review', icon: 'reviewQueue', badge: 'in_review' },
-      { to: '/feedback', label: 'Feedback', icon: 'mail' },
+      { to: '/content', label: 'Content', icon: 'contentManagement', badge: 'in_review', also: ['/content', '/review', '/create', '/studio', '/media', '/presets', '/images'] },
       { to: '/support', label: 'Support', icon: 'support' },
       { to: '/settings', label: 'Settings', icon: 'settings', adminOnly: true },
     ],
@@ -75,8 +77,53 @@ export function AdminShell() {
    * work waiting on a person, and it changes while you are elsewhere. */
   const awaitingReview = items.filter((i) => i.status === 'in_review').length
   const [navOpen, setNavOpen] = useState(false)
+  const [navCollapsed, setNavCollapsed] = useState(false)
+  // The CSS desktop breakpoint and keyboard/AT visibility use the same media query.
+  const [desktop, setDesktop] = useState(() => typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches)
+  const [tip, setTip] = useState<{label:string;left:number;top:number}|null>(null)
+  const tooltipProps = (label:string) => ({
+    onPointerEnter:(event:React.PointerEvent<HTMLElement>)=>{if(desktop && navCollapsed){const rect=event.currentTarget.getBoundingClientRect();setTip({label,left:rect.right+9,top:rect.top+rect.height/2})}},
+    onPointerLeave:()=>setTip(null),
+    onFocus:(event:React.FocusEvent<HTMLElement>)=>{if(desktop && navCollapsed){const rect=event.currentTarget.getBoundingClientRect();setTip({label,left:rect.right+9,top:rect.top+rect.height/2})}},
+    onBlur:()=>setTip(null),
+  })
+  const drawer = useRef<HTMLElement>(null)
+  const openButton = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const mobileDialog = !desktop && navOpen
   const location = useLocation()
+  const pageTransition = useAnimationControls()
+  const reduceMotion = useReducedMotion() ?? true
+  useEffect(() => {
+    pageTransition.set({opacity: reduceMotion ? 1 : .72})
+    if (!reduceMotion) void pageTransition.start({opacity: 1, transition: {duration: .22, ease: 'easeOut'}})
+    return () => pageTransition.stop()
+  }, [location.pathname, pageTransition, reduceMotion])
   const storageFailing = useStorageFailing()
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(min-width: 1024px)')
+    const update = () => { setDesktop(query.matches); if(query.matches) setNavOpen(false); setTip(null) }
+    update(); query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  useEffect(() => {
+    if (!mobileDialog) return
+    const previous = document.activeElement as HTMLElement | null
+    const opener = openButton.current
+    closeButton.current?.focus()
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); setNavOpen(false); return }
+      if (event.key !== 'Tab') return
+      const controls = Array.from(drawer.current?.querySelectorAll<HTMLElement>('a[href],button:not(:disabled)') ?? []).filter(e => e.getClientRects().length > 0)
+      const index = controls.indexOf(document.activeElement as HTMLElement)
+      if (controls.length && ((event.shiftKey && index <= 0) || (!event.shiftKey && (index < 0 || index === controls.length-1)))) {
+        event.preventDefault(); (event.shiftKey ? controls.at(-1) : controls[0])?.focus()
+      }
+    }
+    document.addEventListener('keydown', keydown)
+    return () => { document.removeEventListener('keydown', keydown); if (previous?.isConnected && previous.getClientRects().length) previous.focus(); else if (opener?.isConnected && opener.getClientRects().length) opener.focus() }
+  }, [mobileDialog])
 
   /** Carry the attempted destination across the gate. Without it, a shared
    * link to `/review/:id` opened in a fresh browser signed you in and then
@@ -85,63 +132,67 @@ export function AdminShell() {
   if (!role) return <Navigate to="/sign-in" replace state={{ from: location }} />
 
   return (
-    <div className="flex min-h-screen gap-2.5 bg-background-base lg:p-2.5">
+    <div className="admin-shell flex min-h-screen gap-2.5 bg-background-base lg:p-2.5">
       <a href="#main-content" className="ui-skip-link">Skip to content</a>
       {/* Backdrop for the mobile drawer. Desktop keeps the sidebar in flow. */}
-      {navOpen && (
+      {mobileDialog && (
         <Button variant="plain"
           type="button"
-          aria-label="Close navigation"
+          aria-label="Dismiss navigation backdrop"
+          aria-hidden="true" tabIndex={-1}
           onClick={() => setNavOpen(false)}
           className="fixed inset-0 z-30 bg-text-primary/40 lg:hidden"
         />
       )}
 
       {/* Flush, on the ground colour (crisp neutral, 2026-09-14) — supersedes the floating card from Figma node 99:10879; see ADMIN-UI-REFRESH-SPEC §2. */}
-      <aside
+      <aside ref={drawer} id="admin-navigation" aria-label="Admin navigation" role={mobileDialog ? 'dialog' : undefined} aria-modal={mobileDialog || undefined}
+        inert={!desktop && !navOpen} data-collapsed={desktop && navCollapsed ? 'true' : undefined}
         className={clsx(
           // The web app's rail: a floating white panel, rounded and bordered,
           // inset from the window edge (2026-10-30 — copies app-web's `panel`).
-          'flex shrink-0 flex-col overflow-y-auto rounded-2xl border border-border-default bg-surface-card',
-          'fixed inset-y-2 left-2 z-40 transition-transform',
+          'admin-navigation flex shrink-0 flex-col overflow-y-auto rounded-2xl border border-border-default bg-surface-card',
+          'fixed inset-y-2 left-2 z-40 transition-transform motion-reduce:transition-none',
           'shadow-raised lg:shadow-none',
           'lg:sticky lg:top-2.5 lg:inset-y-auto lg:left-auto lg:h-[calc(100dvh-1.25rem)]',
-          navOpen ? 'translate-x-0' : '-translate-x-[110%]',
-          'lg:translate-x-0',
+          navOpen ? 'visible translate-x-0' : 'invisible -translate-x-[110%]',
+          'lg:visible lg:translate-x-0 w-[min(var(--admin-sidebar-width),calc(100vw-16px))]',
+          navCollapsed && 'lg:w-[68px]',
         )}
-        style={{ width: 'var(--admin-sidebar-width)' }}
       >
-        <Link
-          to="/"
-          onClick={() => setNavOpen(false)}
-          className="mb-1 flex items-center px-5 pb-2 pt-4 outline-none focus-visible:ring-2 focus-visible:ring-focus lg:px-4"
-          aria-label="ForkThis home"
-        >
-          <BrandLogo />
-        </Link>
+        <div className={clsx('flex min-h-[76px] items-center justify-between gap-2 px-4 py-3',navCollapsed && 'lg:justify-center lg:px-0')}>
+          <Link to="/" onClick={() => setNavOpen(false)} className={clsx('admin-nav-focus flex items-center rounded-lg',navCollapsed && 'lg:hidden')} aria-label="ForkThis home">
+            <BrandLogo height={48} />
+          </Link>
+          <Button type="button" variant="ghost" className="hidden size-9 shrink-0 rounded-lg p-0 lg:inline-flex" aria-label={navCollapsed ? 'Expand navigation' : 'Collapse navigation'} title={navCollapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!navCollapsed} aria-controls="admin-nav-links" {...tooltipProps(navCollapsed ? 'Expand navigation' : 'Collapse navigation')} onClick={()=>{setNavCollapsed(v=>!v);setTip(null)}}><HugeiconsIcon icon={navCollapsed ? AppIcons.panelOpen : AppIcons.panelClose} size={19} strokeWidth={1.8} aria-hidden /></Button>
+          <Button ref={closeButton} type="button" variant="ghost" className="size-9 shrink-0 rounded-lg p-0 lg:hidden" aria-label="Close navigation" aria-controls="admin-navigation" onClick={()=>setNavOpen(false)}><HugeiconsIcon icon={AppIcons.close} size={19} strokeWidth={1.8} aria-hidden /></Button>
+        </div>
 
         <Link
-          to="/content"
+          to="/content?create=1"
           onClick={() => setNavOpen(false)}
-          className="group mx-3 mb-5 flex min-h-11 items-center gap-2.5 rounded-xl bg-primary pl-2 pr-4 text-sm font-semibold text-on-primary outline-none transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          aria-label="Create content" title={navCollapsed ? undefined : "Create content"} {...tooltipProps("Create content")}
+          className={clsx("admin-nav-focus group mx-3 mb-5 flex min-h-11 items-center gap-2.5 rounded-xl bg-primary pl-2 pr-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover",navCollapsed && "lg:justify-center lg:px-0")}
         >
           <span aria-hidden className="flex size-7 items-center justify-center rounded-lg bg-on-primary/15">
             <HugeiconsIcon icon={AppIcons.generate} size={16} strokeWidth={1.9} />
           </span>
-          Create content
+          <span className={navCollapsed ? "lg:sr-only" : undefined}>Create content</span>
         </Link>
 
-        <nav className="flex flex-1 flex-col gap-4 px-3 pb-3">
+        <nav id="admin-nav-links" aria-label="Primary navigation" className="flex flex-1 flex-col gap-5 px-3 pb-4">
           {GROUPS.map((group) => {
             return (
-              <div key={group.label} className="flex flex-col gap-0.5">
-                <span className="eyebrow px-3 pb-1">
+              <div key={group.label} className="flex flex-col gap-1">
+                <span className={clsx("px-3 pb-1 text-[11px] font-semibold text-text-tertiary",navCollapsed && "lg:sr-only")}>
                   {group.label}
                 </span>
                 {group.items.filter((d) => !d.adminOnly || role === 'admin').map((d) => (
                   <Fragment key={d.to}>
                   <Link
                     to={d.to}
+                    aria-label={d.label} title={navCollapsed ? undefined : d.label} {...tooltipProps(d.label)}
+                    aria-description={d.badge === 'in_review' && awaitingReview > 0 ? `${awaitingReview} waiting for review` : undefined}
                     aria-current={isActiveDest(d, location.pathname) ? 'page' : undefined}
                     data-active={isActiveDest(d, location.pathname)}
                     /* Closed by the click that navigates, not by an effect
@@ -150,11 +201,12 @@ export function AdminShell() {
                        mistake, and an effect is the wrong tool for it. */
                     onClick={() => setNavOpen(false)}
                     className={clsx(
-                      'group relative flex h-10 items-center gap-3 rounded-full px-3 text-[13px] outline-none transition-[background-color,color,transform] focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.98]',
+                      'admin-nav-focus group relative flex min-h-10 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors',
+                      navCollapsed && 'lg:justify-center lg:px-0',
                       isActiveDest(d, location.pathname)
                         ? // Orange icon, dark-orange label, no plate or bar —
                           // as the web app's rail (2026-10-30).
-                          'font-semibold text-accent-ink'
+                          'font-semibold text-accent-ink hover:bg-accent-soft'
                         : 'font-medium text-text-secondary hover:bg-background-warm hover:text-text-primary',
                     )}
                   >
@@ -162,15 +214,15 @@ export function AdminShell() {
                       icon={AppIcons[d.icon]}
                       size={19}
                       strokeWidth={1.8}
-                      className="transition-transform duration-200 group-hover:translate-x-0.5 group-data-[active=true]:text-accent"
+                      aria-hidden className="shrink-0 group-data-[active=true]:text-accent"
                     />
-                    <span className="flex-1">{d.label}</span>
+                    <span className={clsx("flex-1",navCollapsed && "lg:sr-only")}>{d.label}</span>
                     {d.badge === 'in_review' && awaitingReview > 0 && (
-                      <Badge variant="count">{awaitingReview}</Badge>
+                      <span aria-hidden className={navCollapsed ? "lg:absolute lg:right-0 lg:top-0 lg:scale-75 lg:origin-top-right" : undefined}><Badge variant="count">{awaitingReview}</Badge></span>
                     )}
                   </Link>
                   {d.children && isActiveDest(d, location.pathname) && (
-                    <ul aria-label={`${d.label} sections`} className="ml-[21px] mb-1 flex flex-col gap-0.5 border-l border-border-default pl-2">
+                    <ul aria-label={`${d.label} sections`} className={clsx("ml-[21px] mb-1 flex flex-col gap-0.5 border-l border-border-default pl-2",navCollapsed && "lg:hidden")}>
                       {d.children.map((child) => {
                         const here = location.pathname === child.to || location.pathname.startsWith(`${child.to}/`)
                         return <li key={child.to}>
@@ -179,7 +231,7 @@ export function AdminShell() {
                             aria-current={here ? 'page' : undefined}
                             onClick={() => setNavOpen(false)}
                             className={clsx(
-                              'flex h-8 items-center rounded-full px-3 text-[12.5px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
+                              'admin-nav-focus flex h-8 items-center rounded-lg px-3 text-[12.5px] transition-colors',
                               here ? 'font-semibold text-text-primary' : 'font-medium text-text-secondary hover:bg-background-warm hover:text-text-primary',
                             )}
                           >{child.label}</Link>
@@ -194,22 +246,22 @@ export function AdminShell() {
           })}
         </nav>
 
-        <QuickActions onNavigate={() => setNavOpen(false)} />
       </aside>
+      {desktop && navCollapsed && tip && createPortal(<div aria-hidden="true" className="admin-nav-tooltip" style={{left:tip.left,top:tip.top}}>{tip.label}</div>,document.body)}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div inert={mobileDialog} className="flex min-w-0 flex-1 flex-col">
         {/* Mobile header — the only way to reach navigation below lg, and it
             carries the same search, notifications and account as the top bar. */}
-        <div className="flex flex-col gap-2 border-b border-border-divider bg-surface-card px-4 py-3 lg:hidden">
+        <div data-admin-global-chrome className="flex flex-col gap-2 border-b border-border-divider bg-surface-card px-4 py-3 lg:hidden">
           <div className="flex items-center gap-2">
             <Button variant="plain"
               type="button"
-              onClick={() => setNavOpen(true)}
-              aria-label="Open navigation"
+              ref={openButton} onClick={() => setNavOpen(true)}
+              aria-controls="admin-navigation" aria-label="Open navigation"
               aria-expanded={navOpen}
-              className="rounded-lg border border-border-default px-2.5 py-1.5 text-[13px] font-semibold text-text-primary"
+              className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border-default text-text-primary"
             >
-              ☰
+              <HugeiconsIcon icon={AppIcons.panelOpen} size={19} strokeWidth={1.8} aria-hidden />
             </Button>
             <BrandLogo height={36} />
             <Badge variant="neutral">
@@ -236,12 +288,13 @@ export function AdminShell() {
             element's scrolling ancestor while the window did the scrolling, so
             nothing inside a screen could stick. */}
         <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 px-4 py-6 lg:px-6">
+          {hostedReviewAllowed() && <p className="mb-3 rounded-xl border border-border-divider bg-surface-card px-3 py-2 text-xs text-text-secondary" role="note">Design review · sample data · changes stay in this browser. No production service is connected.</p>}
           {storageFailing && (
             <Notice tone="error" title="Changes are not being saved" className="mb-4">
               This browser's storage is full or blocked. Keep this tab open: your work is only held here.
             </Notice>
           )}
-          <Outlet />
+          <motion.div initial={false} animate={pageTransition} className="min-w-0"><Outlet /></motion.div>
         </main>
       </div>
     </div>

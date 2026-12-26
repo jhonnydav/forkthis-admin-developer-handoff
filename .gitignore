@@ -20,3 +20,6 @@ public/review-studio-api/photos/
 .review-cache/
 public/img/
 public/review-studio-api/mockups/
+
+# Loopback QA catalogue, never commit synthetic runtime state.
+.local-parity/

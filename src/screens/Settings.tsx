@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Dialog, EmptyState, Input } from '@/components/ui'
 import { Button } from '@/components/ui/Button'
-import { addAdminAllergen, demoPasswordError, removeAdminAllergen, saveAdminDisplayName, useAdminPreferences } from '@/state/adminPreferences'
+import { demoPasswordError, saveAdminDisplayName, useAdminPreferences } from '@/state/adminPreferences'
 import { getRole, useRole } from '@/state/session'
 
 const fieldStyle = 'bg-white'
@@ -58,36 +58,21 @@ function DemoPassword({ onClose, onComplete }: { onClose: () => void; onComplete
 
 export function Settings() {
   const role = useRole()
-  const { displayName, allergens } = useAdminPreferences()
+  const { displayName } = useAdminPreferences()
   const [nameEdit, setNameEdit] = useState<string | null>(null)
-  const [allergen, setAllergen] = useState('')
   const [nameFeedback, setNameFeedback] = useState<Feedback | null>(null)
-  const [allergenFeedback, setAllergenFeedback] = useState<Feedback | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [passwordFeedback, setPasswordFeedback] = useState<Feedback | null>(null)
-  const allergenInput = useRef<HTMLInputElement>(null)
   function saveName(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const result = saveAdminDisplayName(role, nameEdit ?? displayName)
     if (result.ok) setNameEdit(null)
     setNameFeedback(result.ok ? { type: 'status', message: 'Name saved in this browser.' } : { type: 'error', message: result.message })
   }
-  function addAllergen(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const result = addAdminAllergen(role, allergen)
-    if (result.ok) setAllergen('')
-    setAllergenFeedback(result.ok ? { type: 'status', message: 'Allergen added.' } : { type: 'error', message: result.message })
-    allergenInput.current?.focus()
-  }
-  function removeAllergen(name: string) {
-    const result = removeAdminAllergen(role, name)
-    setAllergenFeedback(result.ok ? { type: 'status', message: name + ' removed.' } : { type: 'error', message: result.message })
-    if (result.ok) allergenInput.current?.focus()
-  }
   return <div className="mx-auto max-w-[880px]">
     <header className="mb-6"><h1 className="text-3xl font-bold tracking-tight text-text-primary">Settings</h1>
-      <p className="mt-2 text-sm text-text-secondary">Manage your profile and custom allergens.</p></header>
-    {role !== 'admin' ? <EmptyState kind="permission" icon="lock" title="Settings are admin-only" description="An admin can manage their profile and the workspace’s custom allergens." /> :
+      <p className="mt-2 text-sm text-text-secondary">Manage your profile and password.</p></header>
+    {role !== 'admin' ? <EmptyState kind="permission" icon="lock" title="Settings are admin-only" description="An admin can manage their profile and password." /> :
       <div className="grid gap-4">
         <Panel id="profile-heading" title="Your profile" description="Set the name shown in your admin account menu. Changes are saved in this browser.">
           <form onSubmit={saveName} noValidate>
@@ -109,26 +94,7 @@ export function Settings() {
             setPasswordFeedback({ type: 'status', message: 'Demo check passed. No password was changed or saved.' })
           }} />}
         </Panel>
-        <Panel id="allergen-heading" title="Custom allergens" description="Keep a local list of additional allergens for this demo. This list doesn’t change published recipes or food labels.">
-          <form onSubmit={addAllergen} noValidate>
-            <label htmlFor="custom-allergen" className="mb-1.5 block text-sm font-semibold text-text-primary">Allergen name</label>
-            <div className="flex flex-col items-start gap-2 sm:flex-row">
-              <Input id="custom-allergen" ref={allergenInput} className={fieldStyle + ' max-w-md'} placeholder="e.g., Lupin" maxLength={48} value={allergen}
-                aria-invalid={allergenFeedback?.type === 'error' || undefined} aria-describedby={allergenFeedback ? 'allergen-feedback' : undefined}
-                onChange={(e) => { setAllergen(e.target.value); setAllergenFeedback(null) }} />
-              <Button type="submit" className="min-h-11">Add allergen</Button>
-            </div>
-            <Message id="allergen-feedback" feedback={allergenFeedback} />
-          </form>
-          {allergens.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-border-default px-4 py-4 text-sm text-text-secondary">No custom allergens yet.</p> : (
-            <ul aria-label="Custom allergen list" className="mt-5 divide-y divide-border-default rounded-xl border border-border-default">
-              {allergens.map((name) => <li key={name} className="flex items-center justify-between gap-3 px-4 py-2">
-                <span className="min-w-0 break-words text-sm font-medium text-text-primary">{name}</span>
-                <Button variant="ghost" aria-label={'Remove ' + name} onClick={() => removeAllergen(name)}>Remove</Button>
-              </li>)}
-            </ul>
-          )}
-        </Panel>
+
       </div>}
   </div>
 }

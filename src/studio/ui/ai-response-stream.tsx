@@ -1,3 +1,4 @@
+import { Select, Textarea } from "@/components/ui/Field";
 import { StudioImageActions } from "./studio-image-actions";
 
 import { useState, useEffect, useRef, useId, useCallback } from "react";
@@ -1117,7 +1118,7 @@ export function AiResponseStream({
               </div>
             </div>
 
-            {!confirmed && batches && batches.length > 1 && <select aria-label="Image batch" value={modalBatch}
+            {!confirmed && batches && batches.length > 1 && <Select aria-label="Image batch" value={modalBatch}
               className="max-w-40 rounded-xl border border-white/20 bg-zinc-900 px-2 py-2 text-xs text-white"
               onChange={e => {
                 const next = batches.find(batch => batch.id === e.target.value);
@@ -1127,7 +1128,7 @@ export function AiResponseStream({
                 setLightboxIndex(0);
               }}>
               {batches.map(batch => <option key={batch.id} value={batch.id}>{batch.label}</option>)}
-            </select>}
+            </Select>}
             <button
               type="button"
               ref={closeControl}
@@ -1211,7 +1212,7 @@ export function AiResponseStream({
             {inlineEdit.error && <p role="alert" className="mt-2 text-sm text-red-200">{inlineEdit.error}</p>}
             {!inlineEdit.history.length && <div className="mb-2 flex flex-wrap gap-2">{['Brighter lighting', 'More space around the food', 'Softer colors'].map(suggestion => <button key={suggestion} type="button" onClick={() => { setEditText(suggestion); editComposer.current?.focus(); }} className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">{suggestion}</button>)}</div>}
             <form className="mt-3 flex items-end gap-2" onSubmit={e => { e.preventDefault(); submitInlineEdit(); }}>
-              <div className="min-w-0 flex-1"><textarea ref={editComposer} aria-label="Refine photo" placeholder="Describe what you'd like to change…" rows={2} value={editText}
+              <div className="min-w-0 flex-1"><Textarea unstyled ref={editComposer} aria-label="Refine photo" placeholder="Describe what you'd like to change…" rows={2} value={editText}
                 disabled={selectDisabled} onChange={e => setEditText(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submitInlineEdit(); } }}
                 className="w-full resize-none rounded-xl border border-white/20 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70" />

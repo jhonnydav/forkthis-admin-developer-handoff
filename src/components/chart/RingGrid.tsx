@@ -35,7 +35,7 @@ function Ring({ item, format }: { item: RingItem; format: (n: number) => string 
   }, [animate, target])
   const display = animate ? shown : target
 
-  const r = (SIZE - STROKE) / 2
+  const r = (SIZE - STROKE - 2) / 2
   const c = 2 * Math.PI * r
   const segment = c / 30
   const color = seriesColor(0)
@@ -64,7 +64,7 @@ function Ring({ item, format }: { item: RingItem; format: (n: number) => string 
             strokeLinecap="round"
             strokeDasharray={`${segment * 0.4} ${segment * 0.6}`}
           />
-          {item.value > 0 && (
+          {item.value > 0 && <>
             <circle
               cx={SIZE / 2}
               cy={SIZE / 2}
@@ -77,7 +77,7 @@ function Ring({ item, format }: { item: RingItem; format: (n: number) => string 
               strokeDashoffset={c * (1 - display)}
               className="transition-[stroke-dashoffset] duration-[1100ms] ease-[cubic-bezier(0.43,0.13,0.23,0.96)] motion-reduce:transition-none"
             />
-          )}
+          </>}
         </svg>
         <span className="absolute inset-0 flex items-center justify-center text-[20px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-brand-navy">
           {format(item.value)}

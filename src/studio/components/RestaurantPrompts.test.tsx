@@ -24,11 +24,12 @@ it("searches bundled meals, copies the shown prompt, shows recipe rules and retu
   expect(ui.getByText("No matching restaurant meals.")).toBeInTheDocument();
   await user.clear(search);
   await user.type(search, "Chipotle Burrito bowl");
-  await user.selectOptions(ui.getByRole("combobox", { name: "Option" }), "3");
+  await user.click(ui.getByRole("combobox", { name: "Option" }));
+  await user.click((await screen.findAllByRole("option")).find(el=>el.getAttribute("data-value")==="3")!);
   await user.type(ui.getByRole("textbox", { name: "Visible ingredients" }), "rice, black beans, chicken");
   const shown = ui.getByRole("region", { name: "Compiled prompt" }).querySelector("pre")!.textContent!;
   expect(shown).toContain("moulded-fibre bowl");
-  expect(shown).toContain("#CDCDCD");
+  expect(shown).toContain("#F7F7F7");
   expect(shown).toContain("rice, black beans, chicken");
   expect(shown).not.toContain("Chipotle");
   await user.click(ui.getByRole("button", { name: "Copy prompt" }));

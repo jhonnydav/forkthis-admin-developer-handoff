@@ -18,21 +18,23 @@ export const COLORS = {
   surfaceCard: '#FFFFFF',
 
   // Navy carries primary actions and focus. Orange accents never replace text contrast.
-  primary: '#131F38',
-  primaryHover: '#253B5C',
-  primaryPressed: '#0D172B',
-  primarySoft: '#E9EDF4',
+  primary: '#1B3A6B',
+  primaryHover: '#173259',
+  primaryPressed: '#132B4C',
+  primarySoft: '#E9EDF5',
   onPrimary: '#FFFFFF',
-  focus: '#131F38',
+  focus: '#1B3A6B',
 
   errorRed: '#B91C1C',
-  brandNavy: '#131F38',
+  brandNavy: '#1B3A6B',
   brandCream: '#FEF5E6',
-  accent: '#F47B1A',
+  accent: '#FF7A00',
+  accentButton: '#C74E00',
+  onAccentButton: '#FFFFFF',
   accentInk: '#9C410B',
   accentSoft: '#FFF0E2',
 
-  textPrimary: '#131F38',
+  textPrimary: '#1B3A6B',
   textSecondary: '#4E5C72',
   textTertiary: '#5E687A',
   textOnDark: '#FFFFFF',
@@ -49,31 +51,34 @@ export const COLORS = {
   controlOn: '#314A71',
   indicator: '#314A71',
   eyebrow: '#9C410B',
-  iconWell: '#E9EDF4',
+  iconWell: '#E9EDF5',
   iconWellInk: '#314A71',
-  positive: '#E7F8F8',
-  positiveInk: '#056664',
+  metricTeal: '#00CFCF',
+  metricTealInk: '#007A7A',
+  metricTealSoft: '#E5F4F4',
+  positive: '#FFF0E2',
+  positiveInk: '#9C410B',
 
   statusLow: '#EF4444',
-  statusOk: '#131F38',
-  statusGood: '#22A45D',
+  statusOk: '#1B3A6B',
+  statusGood: '#9C410B',
   statusOver: '#E08A1E',
 
   // Admin-only: status-pill fills for the content lifecycle (§6/§9).
   // Tinted fills, never shadows. Review keeps amber (warning semantics);
-  // the rest moved into the teal/navy family on 2026-09-25.
+  // approved uses orange and the rest use navy/neutral; metric teal is chart-only.
   statusDraftFill: '#F3F0EC',
-  statusDraftText: '#253B5C',
+  statusDraftText: '#173259',
   statusDraftDot: '#98A6BC',
   statusReviewFill: '#FEF3C7',
   statusReviewText: '#92400E',
   statusReviewDot: '#D97706',
-  statusApprovedFill: '#E7F8F8',
-  statusApprovedText: '#056664',
-  statusApprovedDot: '#089E9A',
-  statusPublishedFill: '#E9EDF4',
-  statusPublishedText: '#131F38',
-  statusPublishedDot: '#131F38',
+  statusApprovedFill: '#FFF0E2',
+  statusApprovedText: '#9C410B',
+  statusApprovedDot: '#9C410B',
+  statusPublishedFill: '#E9EDF5',
+  statusPublishedText: '#1B3A6B',
+  statusPublishedDot: '#1B3A6B',
   statusUnpublishedFill: '#FFFFFF',
   statusUnpublishedText: '#4E5C72',
   statusUnpublishedDot: '#9CA3AF',
@@ -96,50 +101,19 @@ export const SEMANTIC = {
  * for, the way app-web's own `SHADOWS` does. Never a second shadow value.
  */
 export const SHADOWS = {
-  raised: '0 4px 18px 0 #131F380D',
+  raised: '0 4px 18px 0 #1B3A6B0D',
 } as const
 
-/** Chart colours draw only from this ramp (§8, §9 — QA-gated). */
-/**
- * Categorical chart palette — validated, not chosen by eye.
- *
- * These are darkened/adjusted relatives of the ForkThis hues rather than the
- * literal brand tokens, because the literal ones fail: the brand teal
- * (#0ABAB5) and teal-dark (#2FA69A) sit ΔE 5.9 apart in normal vision, which
- * is indistinguishable, and navy and neutral-500 fall under the chroma floor
- * so they read as gray. Verified with the dataviz validator — all six checks
- * pass against the light chart surface (lightness band, chroma floor, CVD
- * separation, normal-vision floor, contrast >= 3:1).
- *
- * Slots are assigned in fixed order and never cycled. Teal leads because it
- * is the data hue in the navy/teal theme — every single-series chart uses
- * slot 0, and the remaining hues exist only where a real partition needs to
- * be told apart. (2026-09-25: reordered from orange-first. The four values
- * are unchanged, and the all-pairs validation below is order-independent, so
- * the set still passes.)
- *
- * **Four identity hues, not six (2026-09-21).** The previous six-slot set was
- * validated in adjacent-pairs mode, which only compares neighbours. But a
- * donut or a stacked column puts *non-adjacent* slots side by side, and in
- * all-pairs mode the set failed: plum↔violet ΔE 9.4 and amber↔orange ΔE 12.2
- * in NORMAL vision, both under the floor of 15 — and a normal-vision failure
- * is explicitly not excused by direct labels the way a CVD warning is. Tested
- * by subset: these four pass all-pairs cleanly, five (+amber) fail, six
- * (+plum) fail harder. So the palette's honest capacity is four.
- *
- * A fifth category folds into `CHART_OTHER` (see `topWithOther`) rather than
- * taking a generated hue.
- *
- * Re-validate before changing any value — and use --pairs all, which is the
- * mode that reflects what a donut actually shows:
- *   node <dataviz>/scripts/validate_palette.js "<hex,...>" \
- *     --mode light --surface "#FFFFFF" --pairs all
- */
+/** Categoricals use the approved Web metric teal as the primary series.
+ * Navy, accessible blue and orange distinguish subsequent labelled series.
+ * The bright teal uses the contrast-safe teal ink edge on white; use direct labels and
+ * legends rather than expecting colour alone to distinguish categories.
+ * A fifth category folds into the neutral CHART_OTHER bucket. */
 export const CHART_PALETTE = [
-  '#B94708', // burnt orange — the primary data hue
-  COLORS.brandNavy, // navy — the second hue
-  '#6C9AD6', // light blue
-  '#F0A468', // light orange
+  COLORS.metricTeal,
+  COLORS.brandNavy,
+  '#5D89C6',
+  '#B94708',
 ] as const
 
 /**
@@ -152,26 +126,15 @@ export const CHART_PALETTE = [
  */
 export const CHART_OTHER = '#8A8F98'
 
-/**
- * Single-hue ramp for magnitude (retention cells, the activity heatmap).
- * Sequential = one hue, light to dark; never a rainbow.
- *
- * Teal since 2026-09-25 (was orange), built along the pinned teal ramp in
- * design-tokens/colors.json so it matches the navy/teal theme. It keeps the
- * properties the 2026-09-21 orange ramp was rebuilt for: the light end clears
- * the white card surface (2.10:1, floor 2:1), lightness falls monotonically
- * with every OKLab-L step at least 0.06 apart (0.070, 0.061, 0.072, 0.077,
- * 0.088), and steps 0-2 take dark ink >= 4.5:1 while steps 3-5 take white
- * >= 4.5:1, so CohortGrid's flip at 50% still holds. Steps 0-2 and 4 are
- * mixes between neighbouring ramp stops; 3 is teal-700 and 5 is teal-900.
- */
+/** Sequential teal ramp for magnitude. The approved metric teal anchors the
+ * midpoint; steps 0–2 take navy ink, steps 3–5 take white ink (>=4.5:1). */
 export const CHART_SEQUENTIAL = [
-  '#F5B38A',
-  '#E58D59',
-  '#CC713E',
-  '#A84B19',
-  '#84380F',
-  '#602709',
+  '#83BDBD',
+  '#6BAEAE',
+  '#4D9999',
+  COLORS.metricTealInk,
+  '#006363',
+  '#004747',
 ] as const
 
 /** Every ForkThis text style tracks at -3% of its own size. */

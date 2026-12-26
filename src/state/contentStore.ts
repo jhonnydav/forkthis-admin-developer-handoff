@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { initialContentItems } from '@/lib/hydrate'
 import { isLegalTransition } from '@/models/content'
 import type { ContentItem, ContentStatus, Role } from '@/models/content'
+import { markNewQaDraft } from '@/lib/parityAuthoring'
+import { syncParityDecision } from '@/lib/parityCatalogue'
 import { reportWrite } from '@/state/storageHealth'
 
 const STORAGE_KEY = 'forkthis-admin:content'
@@ -99,6 +101,7 @@ export function dispatchContent(action: ContentAction): void {
       break
     case 'save': {
       const exists = items.some((it) => it.id === action.item.id)
+      if (!exists && action.item.status === 'draft' && action.item.kind !== 'restaurant' && !action.item.sourceJobId) markNewQaDraft(action.item.id)
       items = exists
         ? items.map((it) => (it.id === action.item.id ? action.item : it))
         : [...items, action.item]
@@ -128,6 +131,8 @@ export function dispatchContent(action: ContentAction): void {
   }
   persist()
   notify()
+  if (action.type === 'publish' || action.type === 'unpublish') syncParityDecision(items, [action.id], action.type === 'publish' ? 'published' : 'unpublished')
+  else if (action.type === 'bulkSetStatus') syncParityDecision(items, action.ids, action.status)
 }
 
 /** FR-45: absent, not disabled. Screens call this to decide whether to

@@ -1,17 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import { Support } from './Support'
 
 function enter() {
   render(<Support />)
   fireEvent.click(screen.getByRole('button',{name:'Report an issue'}))
 }
-function fill() {
+async function fill() {
   fireEvent.click(screen.getByRole('radio',{name:'Bug'}))
   fireEvent.change(screen.getByLabelText('Title *'),{target:{value:'Editor not saving'}})
   fireEvent.change(screen.getByLabelText('What happened? *'),{target:{value:'Save button did not save the draft.'}})
-  fireEvent.change(screen.getByLabelText('Impact *'),{target:{value:'I can still work'}})
-  fireEvent.change(screen.getByLabelText('Page or feature *'),{target:{value:'Recipe or Fast Hack editor'}})
+  await userEvent.click(screen.getByRole('combobox',{name:'Impact *'})); await userEvent.click(await screen.findByRole('option',{name:'I can still work'}))
+  await userEvent.click(screen.getByRole('combobox',{name:'Page or feature *'})); await userEvent.click(await screen.findByRole('option',{name:'Recipe or Fast Hack editor'}))
 }
 describe('local Support workflow',()=>{
   it('preselects a topic and restores the draft on returning to Support',()=>{
@@ -31,7 +32,7 @@ describe('local Support workflow',()=>{
     expect(screen.getByRole('radio',{name:'Bug'})).toHaveFocus()
   })
   it('locks duplicate submissions and confirms a demo receipt only',async()=>{
-    enter(); fill()
+    enter(); await fill()
     fireEvent.click(screen.getByRole('button',{name:'Send demo report'}))
     expect(screen.getByRole('button',{name:'Sending…'})).toBeDisabled()
     await screen.findByRole('heading',{name:'Demo report received'})
@@ -39,7 +40,7 @@ describe('local Support workflow',()=>{
     expect(screen.getByText('No Jira ticket was created and nothing was sent.')).toBeInTheDocument()
   })
   it('retains input after failure and permits retry',async()=>{
-    enter(); fill()
+    enter(); await fill()
     fireEvent.click(screen.getByText('Preview controls'))
     fireEvent.click(screen.getByRole('checkbox',{name:'Simulate a failed submission'}))
     fireEvent.click(screen.getByRole('button',{name:'Send demo report'}))

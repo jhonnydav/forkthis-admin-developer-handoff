@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { StudioTypeFilter } from "./StudioTypeFilter";
 import {
   BookmarkSimple,
   Storefront,
@@ -8,7 +9,7 @@ import {
   Trash,
   MagicWand,
   CheckCircle,
-} from "@phosphor-icons/react";
+} from "@/theme/AdminGlyphs";
 import { API_BASE, LibraryItem } from "../types";
 
 interface LibraryViewProps {
@@ -36,7 +37,7 @@ export default function LibraryView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E5E7EB]">
         <div>
-          <h2 className="text-lg font-bold text-[#111827]">
+          <h2 className="text-lg font-bold text-brand-navy">
             Studio Library &amp; Assigned Assets
           </h2>
           <p className="text-xs text-[#4B5563]">
@@ -44,41 +45,24 @@ export default function LibraryView({
           </p>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-[#F8FAF9] border border-[#E5E7EB]">
-          {(
-            [
-              { id: "all", label: `All (${items.length})` },
-              { id: "food_hack", label: "Food Hacks" },
-              { id: "recipe", label: "Recipes" },
-              { id: "library", label: "General Library" },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                filter === tab.id
-                  ? "bg-primary text-white"
-                  : "text-[#475569] hover:text-text-primary"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <StudioTypeFilter title="Filter library" value={filter} all="all" onChange={setFilter} options={[
+          {id:"all",label:"All",count:items.length},
+          {id:"food_hack",label:"Food Hacks",count:items.filter(item=>item.assignment_type==="food_hack").length},
+          {id:"recipe",label:"Recipes",count:items.filter(item=>item.assignment_type==="recipe").length},
+          {id:"library",label:"General Library",count:items.filter(item=>item.assignment_type==="library").length},
+        ]}/>
       </div>
 
       {filtered.length === 0 ? (
         <div className="py-16 text-center rounded-2xl border border-dashed border-[#E5E7EB] bg-[#F8FAF9]">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-white border border-[#E5E7EB] flex items-center justify-center text-[#003835] mb-3">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-white border border-[#E5E7EB] flex items-center justify-center text-accent-ink mb-3">
             <BookmarkSimple className="w-6 h-6" weight="duotone" />
           </div>
-          <h3 className="text-sm font-bold text-[#111827]">
-            No saved assets yet
+          <h3 className="text-sm font-bold text-brand-navy">
+            {items.length?"No assets match this filter":"No saved assets yet"}
           </h3>
           <p className="text-xs text-[#4B5563] mt-1 max-w-sm mx-auto">
-            Generate or edit a dish in the <strong>Create</strong> tab, then click <strong>Save / Assign</strong> to store it here.
+            {items.length?"Choose another filter to see saved assets.":<>Generate or edit a dish in the <strong>Create</strong> tab, then click <strong>Save / Assign</strong> to store it here.</>}
           </p>
         </div>
       ) : (
@@ -86,7 +70,7 @@ export default function LibraryView({
           {filtered.map((item) => (
             <article
               key={item.id}
-              className="bg-white rounded-2xl border border-[#E5E7EB] hover:border-[#003835] transition overflow-hidden flex flex-col justify-between p-4 gap-3"
+              className="bg-white rounded-2xl border border-[#E5E7EB] hover:border-accent transition overflow-hidden flex flex-col justify-between p-4 gap-3"
             >
               <div>
                 <div className="relative aspect-square w-full rounded-xl border border-[#E5E7EB] bg-white overflow-hidden flex items-center justify-center">
@@ -114,15 +98,15 @@ export default function LibraryView({
                     )}
                   </span>
                   {item.white_edge_verified && (
-                    <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#ECFDF5] text-[#065F46]">
+                    <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-positive text-positive-ink">
                       <CheckCircle className="w-3 h-3" weight="fill" />
-                      #CDCDCD
+                      Backdrop checked
                     </span>
                   )}
                 </div>
 
                 <div className="mt-3 space-y-1">
-                  <h3 className="text-sm font-bold text-[#111827] truncate">
+                  <h3 className="text-sm font-bold text-brand-navy truncate">
                     {item.assigned_title || item.item_name}
                   </h3>
                   <div className="text-[11px] font-mono text-[#4B5563] truncate">
@@ -158,7 +142,7 @@ export default function LibraryView({
                 <a
                   href={`${API_BASE}${item.image_url}`}
                   download={item.filename}
-                  className="p-2 rounded-xl border border-[#E5E7EB] text-[#4B5563] hover:text-[#111827] hover:bg-[#F8FAF9]"
+                  className="p-2 rounded-xl border border-[#E5E7EB] text-[#4B5563] hover:text-brand-navy hover:bg-[#F8FAF9]"
                   title="Download PNG"
                 >
                   <DownloadSimple className="w-4 h-4" />

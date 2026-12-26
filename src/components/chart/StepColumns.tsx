@@ -2,6 +2,7 @@ import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from 'recharts'
 import { seriesColor } from '@/components/chart/primitives'
 import type { FunnelStep } from '@/lib/metrics/engagement'
 import { ChartContainer, EmptyBox, useChartAnimation } from '@/components/chart/kit'
+import { columnPlotBounds } from '@/components/chart/columnSpacing'
 
 export type Step = {
   label: string
@@ -34,17 +35,17 @@ function lines(text: string, per: number): string[] {
  * a sequence reads left to right, and a column's top is a natural place for
  * the number.
  */
-export function StepColumns({ steps, format = (n) => n.toLocaleString() }: { steps: Step[]; format?: (n: number) => string }) {
+export function StepColumns({ steps, format = (n) => n.toLocaleString(), palette }: { steps: Step[]; format?: (n: number) => string; palette?: readonly string[] }) {
   const animate = useChartAnimation()
   if (steps.length === 0) return <EmptyBox>Nothing to show.</EmptyBox>
   const per = steps.length > 5 ? 8 : 14
 
   return (
-    <ChartContainer height={HEIGHT}>
+    <div role="region" aria-label="Steps chart plot" tabIndex={0} className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-focus"><div data-compact-column-plot className="mx-auto w-full" style={columnPlotBounds(steps.length, 62, 108, 8)}><ChartContainer height={HEIGHT}>
       <BarChart
         data={steps}
         margin={{ top: 36, right: 4, bottom: 0, left: 4 }}
-        barCategoryGap="18%"
+        barCategoryGap="12%"
         accessibilityLayer={false}
         role="group"
         aria-label={steps.map((s) => `${s.label}: ${format(s.value)}${s.sub ? `, ${s.sub}` : ''}`).join('. ')}
@@ -72,9 +73,9 @@ export function StepColumns({ steps, format = (n) => n.toLocaleString() }: { ste
           }}
         />
         <YAxis hide domain={[0, 'dataMax']} />
-        <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={64} isAnimationActive={animate} minPointSize={3}>
+        <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={96} isAnimationActive={animate} minPointSize={3}>
           {steps.map((s) => (
-            <Cell key={s.label} fill={s.flag ? 'var(--color-error-red)' : seriesColor(0)} />
+            <Cell key={s.label} fill={s.flag ? 'var(--color-error-red)' : seriesColor(0, palette)} />
           ))}
           <LabelList
             dataKey="value"
@@ -98,7 +99,7 @@ export function StepColumns({ steps, format = (n) => n.toLocaleString() }: { ste
           />
         </Bar>
       </BarChart>
-    </ChartContainer>
+    </ChartContainer></div></div>
   )
 }
 

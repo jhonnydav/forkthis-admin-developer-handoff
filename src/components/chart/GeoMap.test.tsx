@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { GeoMap } from '@/components/chart/GeoMap'
 
@@ -6,6 +6,7 @@ type MockMapInstance = {
   handlers: globalThis.Map<string, () => void>
   setProjection: ReturnType<typeof vi.fn>
   setSky: ReturnType<typeof vi.fn>
+  jumpTo: ReturnType<typeof vi.fn>
 }
 
 const mocks = vi.hoisted(() => ({
@@ -20,12 +21,17 @@ vi.mock('maplibre-gl', () => {
     handlers = new globalThis.Map<string, () => void>()
     setProjection = vi.fn()
     setSky = vi.fn()
+    jumpTo = vi.fn()
+    fitBounds = vi.fn()
+    container: HTMLElement
 
     constructor(options: { container: HTMLElement }) {
+      this.container=options.container
       options.container.classList.add('maplibregl-map')
       mocks.instances.push(this)
     }
 
+    getContainer(){return this.container}
     addControl() { return this }
     loaded() { return true }
     remove() {}
@@ -38,7 +44,7 @@ vi.mock('maplibre-gl', () => {
   return {
     LngLatBounds: vi.fn(),
     Map,
-    Marker: vi.fn(),
+    Marker: class { setLngLat(){return this} addTo(){return this} remove(){} },
     NavigationControl: vi.fn(),
     ScaleControl: vi.fn(),
     setWorkerUrl: mocks.setWorkerUrl,
@@ -64,7 +70,10 @@ describe('GeoMap', () => {
 
     expect(map?.setProjection).toHaveBeenCalledWith({ type: 'globe' })
     expect(map?.setSky).toHaveBeenCalledWith({
-      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0],
+      'sky-color':'#F8FBFD',
+      'horizon-color':'#DBE8F1',
+      'fog-color':'#F3F7FA',
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.65, 5, 0.3, 7, 0],
     })
   })
 
@@ -84,4 +93,18 @@ describe('GeoMap', () => {
     expect(mapContainer?.parentElement).toHaveClass('absolute', 'inset-0')
     expect(mapContainer).not.toHaveClass('absolute', 'inset-0')
   })
+  it('keeps the coordinate fallback selectable during loading and supports resetting the globe', () => {
+    const onSelect=vi.fn()
+    const point={country:'Canada',label:'Canada',value:3,latitude:56.1,longitude:-106.3}
+    render(<GeoMap mode="countries" points={[point]} selectedLabel="Canada\u0000Canada" focusedLabel={null} onSelect={onSelect}/>)
+    expect(screen.getByRole('region',{name:'Location coordinates overview'})).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button',{name:/Select Canada, 3 active people/}))
+    expect(onSelect).toHaveBeenCalledWith('Canada\u0000Canada')
+    const map=mocks.instances.at(-1)!
+    act(()=>map.handlers.get('load')?.())
+    expect(screen.queryByRole('region',{name:'Location coordinates overview'})).toBeNull()
+    fireEvent.click(screen.getByRole('button',{name:'Reset View'}))
+    expect(map.jumpTo).toHaveBeenCalledWith({center:[-106.3,56.1],zoom:2.4})
+  })
+
 })

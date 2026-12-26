@@ -50,7 +50,7 @@ export function JumpSearch() {
   return (
     <div className="relative min-w-0 flex-1 md:max-w-md">
       <div
-        className={`${PILL} flex h-10 items-center gap-2.5 px-4 focus-within:border-focus focus-within:ring-[3px] focus-within:ring-focus/15`}
+        className="ui-field-surface ui-search-surface flex h-10 items-center gap-2.5 border border-border-default bg-surface-card px-4 transition-colors"
       >
         <HugeiconsIcon icon={AppIcons.search} size={16} strokeWidth={1.8} className="shrink-0 text-text-secondary" aria-hidden />
         <Input unstyled
@@ -93,7 +93,7 @@ export function JumpSearch() {
           id={listId}
           role="listbox"
           aria-label="Matching items"
-          className="absolute left-0 right-0 top-12 z-40 overflow-hidden rounded-2xl border border-border-default bg-surface-card py-1 shadow-raised"
+          className="ui-autocomplete-popup absolute left-0 right-0 top-12 z-40 overflow-hidden border border-border-default bg-surface-card shadow-raised"
         >
           {results.length === 0 ? (
             <li className="px-4 py-3 text-[13px] text-text-secondary">Nothing matches “{q.trim()}”.</li>
@@ -181,7 +181,7 @@ export function AccountMenu() {
  */
 export function TopBar() {
   return (
-    <header className="sticky top-0 z-30 hidden border-b border-border-divider bg-background-base/95 backdrop-blur lg:block">
+    <header data-admin-global-chrome className="sticky top-0 z-30 hidden border-b border-border-divider bg-background-base/95 backdrop-blur lg:block">
       <div className="flex h-16 items-center gap-3 px-6">
         <Breadcrumbs className="hidden min-w-0 xl:block xl:max-w-[360px]" />
         <div className="ml-auto flex min-w-0 flex-1 justify-end"><JumpSearch /></div>

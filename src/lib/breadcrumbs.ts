@@ -15,8 +15,8 @@ export function crumbsFor(pathname: string): Crumb[] {
   switch (first) {
     case 'users': return [{ label: 'Analyse' }, { label: 'People' }]
     case 'performance': return [{ label: 'Analyse' }, { label: 'Content analytics' }]
-    case 'review': return second ? [{ label: 'Review', to: '/review' }, { label: 'Item' }] : [{ label: 'Review' }]
-    case 'feedback': return [{ label: 'Manage' }, { label: 'Feedback' }]
+    case 'review': return second ? [{ label: 'Content', to: '/content' }, { label: 'Review', to: '/review' }, { label: 'Item' }] : [{ label: 'Content', to: '/content' }, { label: 'Review' }]
+    case 'feedback': return [{ label: 'Analyse' }, { label: 'Feedback' }]
     case 'settings': return [{ label: 'Settings' }]
     case 'media': return second === 'queue' ? [content, { label: 'Media library', to: '/media' }, { label: 'Image queue' }] : [content, { label: 'Media library' }]
     case 'images': return [content, { label: 'Generate images' }]
@@ -27,6 +27,7 @@ export function crumbsFor(pathname: string): Crumb[] {
       return [content, { label: KIND[second] ?? 'Create', to: `/content/${second}` }, { label: 'Edit dish' }]
     }
     case 'content': {
+      if (!second) return [{label:'Content'}]
       if (second === 'import') return [content, { label: 'Bulk import' }]
       const kind = { label: KIND[second ?? ''] ?? 'Content', to: second ? `/content/${second}` : undefined }
       if (!third) return [content, { ...kind, to: undefined }]

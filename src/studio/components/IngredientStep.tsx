@@ -1,7 +1,9 @@
-import { Info, MagnifyingGlass, Plus, Sparkle, Trash } from '@phosphor-icons/react'
+import { Select, Input } from "@/components/ui/Field";
+import { CheckCircle, Info, MagnifyingGlass, Plus, Sparkle, Trash, X } from '@/theme/AdminGlyphs'
 import { useEffect, useId, useRef, useState } from 'react'
 import { STUDIO_DEMO, studioFetch } from '../demoApi'
 import { API_BASE, type CardIngredient, type UsdaFoodItem } from '../types'
+import { MEASURE_OPTIONS, isMass, massGrams, amountFromGrams, parseMeasure, measureLabel, type Measure } from '../ingredientMeasures'
 
 type Props = {
   showMeasures?: boolean
@@ -11,7 +13,7 @@ type Props = {
   onDirtyChange?: (dirty: boolean) => void
 }
 
-type DraftRow = { quantity?: string; measure?: string; id: string; label: string; grams: string; base: UsdaFoodItem; source: CardIngredient['source'] }
+type DraftRow = { quantity?: string; measure: Measure; id: string; label: string; grams: string; base: UsdaFoodItem; source: CardIngredient['source'] }
 type Macros = Pick<CardIngredient, 'calories' | 'protein_g' | 'carbs_g' | 'fat_g' | 'fiber_g'>
 const KEYS = ['calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g'] as const
 const ZERO: Macros = { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0 }
@@ -31,8 +33,8 @@ function currentRow(item: CardIngredient): DraftRow {
     name: item.name,
     ...Object.fromEntries(KEYS.map(key => [key, item.grams > 0 ? item[key] / item.grams * 100 : ZERO[key]])) as Macros,
   }
-  const portion = /^(\d+(?:\.\d+)?)\s+(cups?|scoops?|pieces?|servings?)$/i.exec(item.unit_label)
-  return { quantity: portion?.[1] ?? String(item.grams), measure: portion?.[2].replace(/s$/, '') ?? 'g', id: item.id, label: item.name, grams: String(item.grams), source: item.source, base }
+  const portion = parseMeasure(item.unit_label)
+  return { quantity: portion?.quantity ?? String(item.grams), measure: portion?.measure ?? 'g', id: item.id, label: item.name, grams: String(item.grams), source: item.source, base }
 }
 
 function lookupResult(value: unknown): value is UsdaFoodItem {
@@ -141,7 +143,7 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
   const id = useId()
   const confirmedById = new Map(ingredients.map(item => [item.id, item]))
   function labelFor(row: DraftRow) {
-    return showMeasures && row.measure && row.measure !== "g" ? row.quantity + " " + row.measure + (Number(row.quantity) === 1 ? "" : "s") : row.grams + " g"
+    return measureLabel(showMeasures && row.measure !== "g" ? row.quantity ?? "" : row.grams, showMeasures ? row.measure : "g")
   }
   const dirty = rows.length !== ingredients.length || rows.some((row, idx) => row.id !== ingredients[idx]?.id || Number(row.grams) !== ingredients[idx]?.grams || (showMeasures && (row.measure !== currentRow(ingredients[idx]).measure || (row.measure !== "g" && row.quantity !== currentRow(ingredients[idx]).quantity))))
   const canGenerate = dirty && rows.every(row => canScale(row) && (!showMeasures || row.measure === "g" || validGrams(row.quantity ?? "")))
@@ -150,6 +152,12 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
   const activeId = active >= 0 && resultQuery === scope && results[active] ? `${id}-result-${active}` : undefined
   const input = useRef<HTMLInputElement>(null)
   const addSequence = useRef(0)
+  const [lastAdded,setLastAdded] = useState('')
+  const [retry,setRetry] = useState(0)
+  useEffect(()=>{
+    if(active<0 || !visible)return
+    document.getElementById(`${id}-result-${active}`)?.scrollIntoView?.({block:'nearest'})
+  },[active,id,visible])
 
   useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
   useEffect(() => {
@@ -183,11 +191,12 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [scope, open])
+  }, [scope, open, retry])
 
   const add = (food: UsdaFoodItem) => {
     const id = `ing-${Date.now()}-${addSequence.current++}`
     setRows(current => [...current, { id, label: food.name, measure: "g", quantity: "", grams: requireExplicitGrams && !STUDIO_DEMO ? '' : '100', base: food, source: STUDIO_DEMO ? 'manual' : 'usda' }])
+    setLastAdded(food.name)
     setQuery('')
     setResults([])
     setResultQuery('')
@@ -206,31 +215,32 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <div>
         <h2 className="text-xl font-bold text-brand-navy">Ingredients &amp; macros</h2>
-        <p className="mt-1 text-sm text-slate-600">{showMeasures ? "Choose an ingredient, its quantity and measurement. For a household measure, enter the actual total weight to calculate nutrition." : "Choose ingredients and enter grams."}</p>
+        <p className="mt-1 text-sm text-slate-600">{showMeasures ? "Choose an ingredient, its quantity and measurement. Weight units convert to grams automatically. For volume or count, enter the verified total weight." : "Choose ingredients and enter grams."}</p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
+      <div className="rounded-2xl border border-border-default bg-surface-card p-3.5 sm:p-4">
         <div className="-mt-1 flex items-center gap-2">
           <label htmlFor={`${id}-input`} className="text-sm font-semibold text-brand-navy">Search ingredients</label>
           <NutritionSource />
         </div>
         <div className="relative mt-2">
-          <MagnifyingGlass aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500" />
-          <input
+          <div className="relative"><MagnifyingGlass aria-hidden="true" className="pointer-events-none absolute left-3.5 top-3.5 h-5 w-5 text-text-secondary" />
+          <Input
             ref={input}
             id={`${id}-input`}
             role="combobox"
             aria-autocomplete="list"
             aria-expanded={visible}
             aria-controls={`${id}-results`}
+            aria-describedby={`${id}-search-help`}
             aria-activedescendant={activeId}
             autoComplete="off"
             value={query}
             placeholder="Try chicken, rice or mushrooms"
-            className="h-10 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm text-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            className="min-h-12 w-full pl-11 pr-12 text-sm text-brand-navy"
             onFocus={() => setOpen(true)}
             onBlur={() => { setOpen(false); setActive(-1) }}
             onChange={event => { setQuery(event.target.value); setOpen(true); setActive(-1) }}
@@ -250,7 +260,12 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
               }
             }}
           />
-          <div hidden={!visible} className="mt-1 rounded-xl border border-slate-200 bg-white p-1">
+          {query && <button type="button" aria-label="Clear ingredient search" onPointerDown={event=>event.preventDefault()} onClick={()=>{setLastAdded('');setQuery('');setOpen(true);setActive(-1);setResultQuery('');setResults([]);input.current?.focus()}} className="ui-action absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-lg text-text-secondary hover:bg-background-warm"><X size={18}/></button>}
+          </div>
+          <p id={`${id}-search-help`} className="mt-2 text-xs text-text-secondary">Search by food name. Select a match, then set the amount below.</p>
+          {!scope && <div className="mt-2 flex flex-wrap items-center gap-1.5"><span className="mr-1 text-[11px] font-medium text-text-secondary">Try</span>{['Chicken','Rice','Mushrooms'].map(term=><button type="button" className="ui-action min-h-9 rounded-full border border-border-default bg-background-warm px-3 text-xs font-semibold text-brand-navy hover:border-accent-ink hover:bg-accent-soft" key={term} onClick={()=>{setQuery(term);setOpen(true);setLastAdded('');input.current?.focus()}}>{term}</button>)}</div>}
+          {lastAdded&&!scope&&<p role="status" className="mt-2 flex items-center gap-1.5 text-xs font-medium text-brand-navy"><CheckCircle size={15} aria-hidden="true"/>{lastAdded} added. Set its amount or add another ingredient.</p>}
+          <div hidden={!visible} className="mt-2 rounded-xl border border-border-default bg-white p-1.5 shadow-sm">
             <ul id={`${id}-results`} role="listbox" aria-label="Ingredient matches" className="max-h-52 overflow-y-auto">
               {resultQuery === scope && status === 'ready' && results.map((food, index) => (
                 <li
@@ -258,11 +273,13 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
                   id={`${id}-result-${index}`}
                   role="option"
                   aria-selected={active === index}
+                  aria-label={food.name}
+                  aria-describedby={`${id}-result-detail-${index}`}
                   onPointerDown={event => event.preventDefault()}
                   onClick={() => add(food)}
-                  className={`flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm text-brand-navy hover:bg-slate-100 ${active === index ? 'bg-slate-100' : ''}`}
+                  className={`flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm text-brand-navy transition-colors motion-reduce:transition-none hover:bg-background-warm ${active === index ? 'bg-accent-soft' : ''}`}
                 >
-                  <span className="min-w-0 break-words">{food.name}</span><Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0"><span className="block break-words font-semibold leading-snug">{food.name}</span><span id={`${id}-result-detail-${index}`} className="mt-1 block text-xs text-text-secondary">{food.calories} kcal · {food.protein_g} g protein / 100 g{rows.some(row=>row.base.name===food.name)?' · Already added':''}</span></span><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-brand-navy"><Plus aria-hidden="true" size={17}/></span>
                 </li>
               ))}
             </ul>
@@ -270,26 +287,30 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
               {resultQuery !== scope || status === 'idle' || status === 'loading' ? 'Searching…' : status === 'error' ? 'Search unavailable. Try re-entering your ingredient.' : results.length ? `${results.length} ingredient matches` : `No ${STUDIO_DEMO ? 'sample ' : ''}matches. Try a simpler food name.`}
             </p>
           </div>
+          {scope.length>=2&&resultQuery===scope&&status==='error'&&<button type="button" onPointerDown={event=>event.preventDefault()} onClick={()=>{setOpen(true);setRetry(n=>n+1);setStatus('loading');input.current?.focus()}} className="ui-action mt-2 min-h-11 rounded-full border border-border-default px-3 text-xs font-semibold text-brand-navy">Try again</button>}
         </div>
       </div>
 
       <div className="space-y-2" aria-label="Added ingredients">
+        <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-brand-navy">Added ingredients</h3><span className="text-xs tabular-nums text-text-secondary">{rows.length} {rows.length===1?'item':'items'}</span></div>
         {rows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-sm text-slate-600">No ingredients added yet.</p>
+          <div className="flex items-center gap-3 rounded-xl border border-dashed border-border-default bg-background-warm p-4"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-card text-text-secondary"><MagnifyingGlass size={20} aria-hidden="true"/></span><div><p className="text-sm font-semibold text-brand-navy">No ingredients added yet.</p><p className="mt-1 text-xs text-text-secondary">Start with a search above.</p></div></div>
         ) : rows.map(row => {
           const confirmed = confirmedById.get(row.id)
-          const showMacros = confirmed && Number(row.grams) === confirmed.grams
+          const showMacros = confirmed && Number(row.grams) === confirmed.grams && (!showMeasures || row.measure === currentRow(confirmed).measure && (row.measure === 'g' || row.quantity === currentRow(confirmed).quantity))
           return (
-            <div key={row.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="min-w-0 flex-1 basis-32 break-words text-sm font-semibold text-brand-navy">{row.label}</p>
-                {showMeasures ? <div className="flex flex-wrap items-end gap-2">
-                  <label className="grid gap-1 text-xs text-text-secondary">Quantity<input type="number" step="any" min="0" aria-label={`Quantity for ${row.label}`} value={row.measure === "g" ? row.grams : row.quantity ?? ""} onChange={e => {const v=e.target.value; setRows(prev => prev.map(x => x.id !== row.id ? x : x.measure === "g" ? {...x, grams:v, quantity:v} : {...x, quantity:v, grams:""}))}} className="h-10 w-20 rounded-lg border px-2" /></label>
-                  <label className="grid gap-1 text-xs text-text-secondary">Measurement<select aria-label={`Measurement for ${row.label}`} value={row.measure ?? "g"} onChange={e => {const v=e.target.value; setRows(prev => prev.map(x => x.id !== row.id ? x : {...x, measure:v, quantity:"", grams:""}))}} className="h-10 rounded-lg border px-2">{["g","cup","scoop","piece","serving"].map(u => <option key={u} value={u}>{u === "g" ? "Grams" : u[0].toUpperCase()+u.slice(1)+"s"}</option>)}</select></label>
-                  {row.measure && row.measure !== "g" && <label className="grid gap-1 text-xs text-text-secondary">Total weight (g)<input aria-label={`Verified total grams for ${row.label}`} type="number" min="0" step="any" value={row.grams} onChange={e => {const v=e.target.value; setRows(prev => prev.map(x => x.id !== row.id ? x : {...x, grams:v}))}} className="h-10 w-24 rounded-lg border px-2" /></label>}
+            <div key={row.id} className="space-y-2 rounded-xl border border-border-default bg-surface-card p-3">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold text-brand-navy">{row.label}</p><p className="mt-0.5 text-[11px] text-text-secondary">{showMacros?'Calculated for your amount':'Awaiting calculation'}</p></div>
+                <button type="button" aria-label={`Remove ${row.label}`} title="Remove ingredient" onClick={() => setRows(prev => prev.filter(item => item.id !== row.id))} className="ui-action inline-grid size-11 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-background-warm hover:text-error-red"><Trash className="h-4 w-4" aria-hidden="true" /></button>
+              </div>
+                {showMeasures ? <div className={`grid min-w-0 grid-cols-2 items-end gap-2 ${!isMass(row.measure) ? "sm:grid-cols-3" : ""}`}>
+                  <label className="grid min-w-0 gap-1 text-xs font-medium text-text-secondary">Quantity<Input type="number" step="any" min="0" inputMode="decimal" aria-label={`Quantity for ${row.label}`} value={row.measure === "g" ? row.grams : row.quantity ?? ""} onChange={e => {const v=e.target.value; setRows(prev => prev.map(x => x.id !== row.id ? x : {...x, quantity:v, grams:isMass(x.measure) ? massGrams(v,x.measure) : ""}))}} className="h-10 min-w-0 w-full rounded-lg border px-2" /></label>
+                  <label className="grid min-w-0 gap-1 text-xs font-medium text-text-secondary">Measurement<Select aria-label={`Measurement for ${row.label}`} value={row.measure} onChange={e => {const v=e.target.value as Measure; setRows(prev => prev.map(x => x.id !== row.id ? x : isMass(v) && isMass(x.measure) ? {...x, measure:v, quantity:amountFromGrams(x.grams,v)} : {...x, measure:v, quantity:"", grams:""}))}} className="h-10 min-w-0 w-full rounded-lg border px-2">{MEASURE_OPTIONS.map(([u,name]) => <option key={u} value={u}>{name}</option>)}</Select></label>
+                  {!isMass(row.measure) && <label className="col-span-2 grid min-w-0 gap-1 text-xs font-medium text-text-secondary sm:col-span-1">Verified total weight (g)<Input aria-label={`Verified total grams for ${row.label}`} type="number" min="0" step="any" inputMode="decimal" value={row.grams} onChange={e => {const v=e.target.value; setRows(prev => prev.map(x => x.id !== row.id ? x : {...x, grams:v}))}} className="h-10 min-w-0 w-full rounded-lg border px-2" /></label>}
                 </div> : <label className="flex items-center gap-2 text-xs text-slate-600">
                   <span className="sr-only">Grams for {row.label}</span>
-                  <input
+                  <Input
                     type="number"
                     min="0"
                     step="any"
@@ -301,22 +322,20 @@ export function IngredientStep({ ingredients, onIngredientsChange, onDirtyChange
                   />
                   <span aria-hidden="true">g</span>
                 </label>}
-                <button type="button" aria-label={`Remove ${row.label}`} title="Remove ingredient" onClick={() => setRows(prev => prev.filter(item => item.id !== row.id))} className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-                  <Trash className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              {!canScale(row) && <p className="text-xs text-red-700">Enter a valid amount greater than 0 g.</p>}
+              {showMeasures && !isMass(row.measure) && <p className="text-xs text-text-secondary">Enter the verified combined weight; volume and count measures vary by food.</p>}
+              {showMeasures && row.measure!=='g' && isMass(row.measure) && validGrams(row.grams) && <p className="text-xs text-text-secondary">Equivalent weight: {Number(Number(row.grams).toPrecision(8))}g</p>}
+              {(!canScale(row) || showMeasures && row.measure!=='g' && !validGrams(row.quantity??'')) && <p className="text-xs text-error-red">Enter a valid quantity and total grams greater than 0.</p>}
               {showMacros && <MacroValues macros={confirmed} />}
             </div>
           )
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" disabled={!canGenerate} onClick={generate} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-[#173b67] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-700">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-default bg-background-warm p-3">
+        <button type="button" disabled={!canGenerate} onClick={generate} className="ui-action inline-flex min-h-11 items-center gap-2 rounded-full bg-accent-button px-4 py-2 text-sm font-semibold text-on-accent-button hover:brightness-95 disabled:cursor-not-allowed disabled:bg-background-warm disabled:text-text-secondary">
           <Sparkle className="h-4 w-4" aria-hidden="true" /> {rows.length === 0 && dirty ? 'Clear macros' : 'Generate macros'}
         </button>
-        <p className="text-xs text-slate-600" aria-live="polite">{dirty ? 'Calculate to update totals.' : ingredients.length ? 'Macros are up to date.' : ''}</p>
+        <p className="text-xs text-slate-600" aria-live="polite">{dirty ? 'Calculate to update your card’s nutrition.' : ingredients.length ? 'Macros are up to date.' : ''}</p>
       </div>
 
       {ingredients.length > 0 && !dirty && (

@@ -116,6 +116,7 @@ function Summary({ item }: { item: ContentItem }) {
   return (
     <>
       <Facts rows={rows} />
+      {!!item.studioSnapshot?.dietary_tags.length && <div className="mt-3 flex flex-wrap gap-1">{item.studioSnapshot.dietary_tags.map(tag=><span key={tag} className="rounded-full border border-border-default px-2 py-1 text-xs">{tag}</span>)}</div>}
       {item.rejectionReason && (
         // Neutral on purpose: status colours are for status.
         <p className="mt-4 rounded-lg border border-border-strong px-3 py-2 text-[13px] text-text-primary">
@@ -133,7 +134,7 @@ function Stat({ label, value, unit }: { label: string; value: number | null | un
     <div>
       <dt className="text-[11px] text-text-tertiary">{label}</dt>
       <dd className="text-[15px] font-bold tabular-nums text-text-primary">
-        {typeof value === 'number' && Number.isFinite(value) ? `${value} ${unit}` : '—'}
+        {typeof value === 'number' && Number.isFinite(value) ? `${value}${unit}` : '—'}
       </dd>
     </div>
   )
@@ -142,16 +143,19 @@ function Stat({ label, value, unit }: { label: string; value: number | null | un
 function Nutrition({ item }: { item: ContentItem }) {
   if (item.kind === 'restaurant') return null
   const p = item.payload
-  const check = macroCheck(p.calories, p.protein, p.carbs, p.fat)
+  const unknown = item.parityUnknownNutrition ?? []
+  const metric = (key:'calories'|'protein'|'carbs'|'fat') => unknown.includes(key) ? null : p[key]
+  const check = !unknown.length && [p.calories,p.protein,p.carbs,p.fat].every(Number.isFinite) ? macroCheck(p.calories, p.protein, p.carbs, p.fat) : {tone:'none',text:''}
   return (
     <>
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label="Calories" value={p.calories} unit="kcal" />
-        <Stat label="Protein" value={p.protein} unit="g" />
-        <Stat label="Carbs" value={p.carbs} unit="g" />
-        <Stat label="Fat" value={p.fat} unit="g" />
+        <Stat label="Calories" value={metric('calories')} unit="kcal" />
+        <Stat label="Protein" value={metric('protein')} unit="g" />
+        <Stat label="Carbs" value={metric('carbs')} unit="g" />
+        <Stat label="Fat" value={metric('fat')} unit="g" />
         <Stat label="Sodium" value={p.sodium} unit="mg" />
         <Stat label="Sugar" value={p.sugar} unit="g" />
+        {item.studioSnapshot && <Stat label="Fiber" value={item.studioSnapshot.totals.fiber_g} unit="g" />}
       </dl>
       {check.tone !== 'none' && (
         <p className={clsx('mt-3 text-[12px]', check.tone === 'warn' ? 'font-semibold text-status-review-text' : 'text-text-tertiary')}>
@@ -166,6 +170,7 @@ function Nutrition({ item }: { item: ContentItem }) {
 function Comparison({ item }: { item: ContentItem & { kind: 'hack' } }) {
   const p = item.payload
   const summary = comparisonSummary(p.calories, p.protein, p.comparisonCalories, p.comparisonProtein)
+  if (item.studioSnapshot && !item.studioSnapshot.fast_hack_order?.comparison) return <p className="mt-3 text-xs text-text-secondary">Usual order not recorded. No comparison calculated.</p>
   return (
     <>
       <SubHeading>This hack vs the usual order</SubHeading>
@@ -207,6 +212,8 @@ function RecipeBody({ item }: { item: ContentItem }) {
       <TextList items={p.ingredients} label="Ingredients" />
       <SubHeading>Steps ({p.steps.length})</SubHeading>
       <TextList items={p.steps} ordered label="Steps" />
+      {!!item.studioSnapshot?.why_it_works?.length && <><SubHeading>Why it works</SubHeading><TextList items={item.studioSnapshot.why_it_works} label="Why it works"/></>}
+      {!!item.studioSnapshot?.goal_benefits?.length && <><SubHeading>Goal Benefits</SubHeading><TextList items={item.studioSnapshot.goal_benefits} label="Goal Benefits"/></>}
     </>
   )
 }
@@ -218,6 +225,7 @@ function OrderBody({ item }: { item: ContentItem }) {
     <>
       <h3 className="mb-1.5 text-[13px] font-bold text-text-primary">Order script</h3>
       <TextList items={p.orderScript} ordered label="Order script" />
+      {item.studioSnapshot && <><SubHeading>Order details</SubHeading><Facts rows={[{label:"Order name",value:item.studioSnapshot.fast_hack_order?.order_name || <None/>},{label:"Add",value:item.studioSnapshot.fast_hack_order?.additions.join(", ") || <None/>},{label:"Remove",value:item.studioSnapshot.fast_hack_order?.removals.join(", ") || <None/>}]}/></>}
       <SubHeading>Pro tip</SubHeading>
       <p className="text-[13px] leading-relaxed text-text-primary">{p.proTip || <None>No pro tip</None>}</p>
       <SubHeading>Why it works</SubHeading>

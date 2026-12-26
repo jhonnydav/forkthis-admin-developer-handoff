@@ -23,8 +23,8 @@ export function Section({
   children: ReactNode
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="mb-10 scroll-mt-32">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-border-divider pb-3">
+    <section id={id} aria-labelledby={`${id}-title`} className="mb-6 scroll-mt-32 sm:mb-8">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1.5 border-b border-border-divider pb-2">
         <div className="min-w-0">
           <h2 id={`${id}-title`} className="text-[20px] font-extrabold tracking-[-0.02em] text-brand-navy">
             {title}
@@ -38,17 +38,9 @@ export function Section({
   )
 }
 
-/** A horizontal share bar that sits inside a table cell. */
-export function InlineBar({ value, max = 100, tone = 'primary' }: { value: number; max?: number; tone?: 'primary' | 'navy' }) {
-  const width = max <= 0 ? 0 : Math.max(0, Math.min(100, (value / max) * 100))
-  return (
-    <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-full bg-background-warm">
-      <span
-        className={clsx('block h-full rounded-full', tone === 'navy' ? 'bg-brand-navy' : 'bg-primary')}
-        style={{ width: `${width}%` }}
-      />
-    </span>
-  )
+/** Display the measured value against its denominator, without a decorative bar. */
+export function InlineBar({ value, max = 100 }: { value: number; max?: number; tone?: 'primary' | 'navy' }) {
+  return <span className="tabular-nums font-semibold text-brand-navy">{value.toLocaleString()} / {max.toLocaleString()}</span>
 }
 
 export type Column<Row> = {
@@ -104,11 +96,11 @@ export function MetricTable<Row>({
             <tr key={rowKey(row)} className="border-b border-border-divider last:border-0">
               {columns.map((c, i) =>
                 i === 0 ? (
-                  <th key={c.key} scope="row" className="py-3 pl-0 pr-2 text-left font-semibold text-text-primary">
+                  <th key={c.key} scope="row" className="py-2 pl-0 pr-2 text-left font-semibold text-text-primary">
                     {c.render(row)}
                   </th>
                 ) : (
-                  <td key={c.key} className={clsx('px-2 py-3 tabular-nums text-text-primary', c.align === 'right' && 'text-right', c.hideBelow && HIDE[c.hideBelow])}>
+                  <td key={c.key} className={clsx('px-2 py-2 tabular-nums text-text-primary', c.align === 'right' && 'text-right', c.hideBelow && HIDE[c.hideBelow])}>
                     {c.render(row)}
                   </td>
                 ),

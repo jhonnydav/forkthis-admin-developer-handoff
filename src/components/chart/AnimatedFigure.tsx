@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { animate as animateValue } from 'framer-motion'
 import { useChartAnimation } from '@/components/chart/kit'
 
-const DURATION = 700
-const easeOutCubic = (t: number) => 1 - (1 - t) ** 3
+const DURATION = .7
 
 /** "54.1%" → prefix "", number 54.1, suffix "%", 1 decimal. Anything that
  * is not led by a number ("—", "15m 43s") has no animation to give. */
@@ -40,19 +40,14 @@ export function AnimatedFigure({ text, className }: { text: string; className?: 
   const target = parts?.value
 
   useEffect(() => {
-    if (!animate || target === undefined) return
-    const start = performance.now()
-    const origin = from.current
-    let frame = 0
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / DURATION)
-      const v = origin + (target - origin) * easeOutCubic(t)
-      setShown(v)
-      from.current = v
-      if (t < 1) frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
+    if (target === undefined) return
+    if (!animate) { from.current = target; return }
+    const playback = animateValue(from.current, target, {
+      duration: DURATION,
+      ease: 'easeOut',
+      onUpdate: (value) => { setShown(value); from.current = value },
+    })
+    return () => playback.stop()
   }, [animate, target])
 
   if (!parts || !animate || shown === null || shown === target) {

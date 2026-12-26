@@ -27,6 +27,10 @@ export type Restaurant = {
 }
 
 type ContentBase = {
+  /** Preview-only opt-in for one explicitly marked test item. Never use as a backend ID. */
+  localQaProjection?: { publicId: string; knownZeros: ('calories' | 'protein' | 'carbs' | 'fat')[] }
+  /** Optional per-field unknowns on explicitly synthetic preview fixtures only. */
+  parityUnknownNutrition?: ('calories' | 'protein' | 'carbs' | 'fat')[]
   id: string
   status: ContentStatus
   author: string
@@ -38,6 +42,9 @@ type ContentBase = {
   submittedAt?: string
   /** Set when the item came from an import job (A-06). */
   sourceJobId?: string
+  /** Local Studio card that supplied this reviewed snapshot. */
+  studioCardId?: string
+  studioSnapshot?: Pick<import("@/studio/types").ConsumerCard, "ingredients" | "totals" | "dietary_tags" | "why_it_works" | "goal_benefits" | "fast_hack_order">
 }
 
 /** D-5: one union with a `kind` discriminator — recipes, hacks and

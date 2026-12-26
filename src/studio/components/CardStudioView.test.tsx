@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CardStudioView from './CardStudioView'
 import { comparisonError, orderDraft } from './FastHackOrderStep'
+import { getContentItems, resetContentStoreForTests } from '@/state/contentStore'
 import type { ConsumerCard } from '../types'
 
 const { studioFetch } = vi.hoisted(() => ({ studioFetch: vi.fn() }))
@@ -19,6 +20,7 @@ const selectedStep = (name: string) => expect(progress().getByRole('button', { n
 const savedBody = () => JSON.parse(studioFetch.mock.calls.find(([, opt]) => opt?.method === 'POST')?.[1].body ?? '{}')
 
 beforeEach(() => {
+  resetContentStoreForTests([])
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   studioFetch.mockReset()
   studioFetch.mockImplementation(async (_url: string, opts: { body: string }) => Response.json({ card: JSON.parse(opts.body) }))
@@ -54,7 +56,8 @@ describe('Fast Hack and Recipe authoring sequence', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/leave all three blank/)
     await user.type(screen.getByLabelText('Usual order calories (kcal)'), '350')
     await user.type(screen.getByLabelText('Usual order protein (g)'), '40')
-    expect(screen.getByText(/130 kcal less; 9 g less protein/)).toBeInTheDocument()
+    expect(within(screen.getByRole('region',{name:'Calories comparison'})).getByText('−130kcal')).toBeInTheDocument()
+    expect(within(screen.getByRole('region',{name:'Protein comparison'})).getByText('−9g')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     selectedStep('dish photo')
     expect(screen.getByRole('button', { name: 'Generate image' })).toBeInTheDocument()
@@ -88,6 +91,20 @@ describe('Fast Hack and Recipe authoring sequence', () => {
     expect(savedBody().goal_benefits).toEqual(['Adds fiber.'])
   })
 
+  it('offers equal photo source controls and keeps a photo-less local draft out of review', async () => {
+    const user=userEvent.setup();render(<CardStudioView {...settings} proposed selectedCard={{...base,image_url:''}}/>);
+    await user.click(progress().getByRole('button',{name:/dish photo/i}));selectedStep('dish photo')
+    const choices=screen.getByRole('button',{name:'Generate image'}).parentElement!
+    expect(within(choices).getByLabelText('Upload a dish photo')).toBeInTheDocument()
+    expect(within(choices).getByRole('button',{name:'Choose from library'})).toBeInTheDocument()
+    await user.click(progress().getByRole('button',{name:/review & save/i}));selectedStep('dish photo')
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a photo to review')
+    await user.click(screen.getByRole('button',{name:'Save Draft'}))
+    expect(await screen.findByText('Draft saved in this browser without a photo.')).toBeInTheDocument()
+    expect(getContentItems().find(item=>item.studioCardId==='old-card')?.status).toBe('draft')
+    expect(savedBody()).toMatchObject({image_url:''})
+  })
+
   it('allows an unknown usual order but rejects partial or implausible values; photo selection returns to the right step', async () => {
     expect(comparisonError(orderDraft())).toBeNull()
     expect(comparisonError({ ...orderDraft(), usualName: 'Regular', usualCalories: '-1', usualProtein: '0' })).toMatch(/Enter valid calories/)
@@ -98,6 +115,21 @@ describe('Fast Hack and Recipe authoring sequence', () => {
   })
 })
 
+
+describe('empty dish photo launcher',()=>{
+  for(const name of ['Fast-Food Hack','Home Recipe']){
+    it(`opens image studio before entering a title for ${name}`,async()=>{
+      const user=userEvent.setup(),open=vi.fn()
+      render(<CardStudioView {...settings} proposed onOpenImageStudio={open}/>)
+      await user.click(screen.getByRole('button',{name:new RegExp(name==='Fast-Food Hack'?'Fast-Food Hack Customize':'Home Recipe Create')}))
+      await user.click(progress().getByRole('button',{name:/dish photo/i}))
+      const launch=screen.getByRole('button',{name:'Generate image'})
+      expect(launch).toBeEnabled()
+      await user.click(launch)
+      expect(open).toHaveBeenCalledWith(expect.objectContaining({title:'',description:'',promptOverride:'',autoGenerate:false}))
+    })
+  }
+})
 
 describe('Search and reuse saved content as a template', () => {
   it('finds a Fast Hack by ingredient and creates an independent copy including the order, photo, and editorial fields', async () => {
@@ -192,8 +224,9 @@ describe('admin-authored tags in the proposed editor', () => {
       expect(screen.getByText('That tag is already selected.')).toBeVisible()
       expect(within(screen.getByRole('list',{name:'Selected tags'})).getAllByRole('button')).toHaveLength(2)
       await user.click(progress().getByRole('button',{name:/review.*save/i}))
-      await user.click(screen.getByRole('button',{name:'Approve & save'}))
-      expect(await screen.findByText('Card saved in this browser.')).toBeVisible()
+      await user.click(screen.getByRole('button',{name:'Send to Review'}))
+      expect(await screen.findByText('Sent to Review. Nothing has been published.')).toBeVisible()
+      expect(getContentItems()[0]).toMatchObject({status:'in_review',studioCardId:'old-card'})
       expect(savedBody().dietary_tags).toEqual(['Seasonal','Fresh Pick'])
     })
   }

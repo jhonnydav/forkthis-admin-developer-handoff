@@ -54,6 +54,7 @@ export function useAssetUrl(ref: string | undefined): Resolution {
     // and picks 1024 as its default `<img src>`; the suffix lives here so
     // the stored value stays a plain path, matching the consumer app's payload.
     const path = parsed.path
+    if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(path)) return { url: path, loading: false, missing: false }
     const safe = (path.startsWith('/') && !path.startsWith('//') && !path.includes('\\')) || /^https:\/\//i.test(path)
     if (!safe) return { url: null, loading: false, missing: true }
     const url = /\.(?:webp|png|jpe?g|avif)(?:[?#]|$)/i.test(path) || /^https:\/\//i.test(path) ? path : path + '-1024.webp'

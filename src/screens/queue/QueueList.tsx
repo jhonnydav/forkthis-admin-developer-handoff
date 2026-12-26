@@ -21,6 +21,7 @@ export function QueueList({
   selected,
   onToggle,
   onToggleAll,
+  approved=false,publishBlockers,
 }: {
   queue: ContentItem[]
   flagsById: Map<string, QueueFlag[]>
@@ -28,6 +29,8 @@ export function QueueList({
   selected: Set<string>
   onToggle: (id: string) => void
   onToggleAll: () => void
+  approved?:boolean
+  publishBlockers?:Map<string,number>
 }) {
   const visibleSelected = queue.filter((i) => selected.has(i.id)).length
   const allRef = useRef<HTMLInputElement | null>(null)
@@ -60,26 +63,22 @@ export function QueueList({
 
   return (
     <div>
-      {canBulk && (
-        <label className="mb-2 inline-flex items-center gap-2 px-4 text-[12px] font-semibold text-text-secondary">
-          <Input unstyled
-            ref={allRef}
-            type="checkbox"
-            checked={queue.length > 0 && visibleSelected === queue.length}
-            onChange={onToggleAll}
-            className="size-4 accent-control-on"
-          />
-          {queue.length} visible
-        </label>
-      )}
-      <Panel padding="none" className="overflow-hidden border-0 shadow-raised">
-        <ul role="list" aria-label="Items in review" onKeyDown={onKeyDown} className="divide-y divide-border-divider">
+      <Panel padding="none" className="overflow-hidden border border-border-default shadow-none">
+        <div className={`grid min-w-0 items-center gap-3 border-b border-border-divider bg-background-warm px-3 py-2.5 text-xs font-semibold text-text-secondary sm:px-4 ${canBulk?'grid-cols-[40px_minmax(0,1fr)] md:grid-cols-[40px_minmax(0,2fr)_minmax(0,1.3fr)_6rem]':'grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem]'}`}>
+          {canBulk && <label className="grid size-10 cursor-pointer place-items-center rounded-lg hover:bg-surface-card" title={`Select all ${queue.length} visible items`}>
+            <Input unstyled ref={allRef} type="checkbox" checked={queue.length > 0 && visibleSelected === queue.length} onChange={onToggleAll} className="size-4 accent-control-on" aria-label={`${queue.length} visible`} />
+          </label>}
+          <span>Item <span className="text-[11px] font-normal text-text-secondary">· {queue.length} shown{visibleSelected? ` · ${visibleSelected} selected`:''}</span></span>
+          <span className="hidden md:block">Checks</span><span className="hidden md:block">{approved?'Updated':'Wait time'}</span>
+        </div>
+        <ul role="list" aria-label={approved?'Items ready to publish':'Items in review'} onKeyDown={onKeyDown} className="divide-y divide-border-divider">
           {queue.map((item) => (
             <QueueCard
               key={item.id}
               item={item}
               flags={flagsById.get(item.id) ?? []}
               canBulk={canBulk}
+              publishBlocked={publishBlockers?.get(item.id)}
               checked={selected.has(item.id)}
               onToggle={() => onToggle(item.id)}
             />

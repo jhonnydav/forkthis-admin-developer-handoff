@@ -1,19 +1,21 @@
 """Server-side prompt builder for ForkThis. Port of buildPrompt.ts and the dish matching. Standard library only."""
+from pathlib import Path
 import json
 import re
 
-BACKDROP = "#CDCDCD"
 
 # The only two camera angles. The food type decides.
 ANGLE_BY_FOOD = {
-    **dict.fromkeys("burger sandwich breakfast sub wrap burrito taco hotdog fries drink shake bucket".split(), "horizontal"),
+    **dict.fromkeys("burger sandwich breakfast sub wrap shawarma gyro burrito taco hotdog fries drink shake bucket".split(), "horizontal"),
     **dict.fromkeys("bowl plate salad soup nachos pizza nuggets tenders chicken wings sides dessert".split(), "overhead"),
 }
 
-CAMERA = {
-    "horizontal": "Straight-on horizontal side view. The camera is level with the middle of the food, lens parallel to the surface, no downward tilt. Every layer is visible from the side.",
-    "overhead": "Top-down bird's-eye view. The camera points straight down at exactly 90 degrees. Containers show their true outline with no perspective distortion, and no outer sides of the container are visible.",
-}
+POLICY = json.loads(Path(__file__).with_name("plating-policy.json").read_text(encoding="utf-8"))
+BACKDROP = POLICY["backdrop"]
+CAMERA = {k: POLICY[k] for k in ("horizontal", "overhead")}
+PLACEMENTS = {"side": "separate side; its own external plain container",
+              "sauce_on_side": "separate sauce; its own external plain cup",
+              "incorporated": "incorporated in the main; no duplicate cup"}
 
 TEMPLATE = """Create a photorealistic food photograph for a food app. It must look like a real, unretouched studio photo of real food.
 
@@ -24,6 +26,9 @@ VISIBLE INGREDIENTS (complete list)
 {ingredients}.
 Show only these. Do not add garnish, herbs, peppers, seeds, sauce, seasoning or side items that are not listed.{notes}
 
+SERVING LAYOUT
+{plating}{layout}
+
 SETTING
 {setting}
 
@@ -31,10 +36,10 @@ CAMERA
 {camera} Natural 70mm perspective with the whole dish in sharp focus.
 
 FRAMING
-Square 1:1. The food and packaging together are centred and fill about 65 to 70 percent of the frame, leaving at least 15 percent empty space on every side. Nothing is cropped or touches an edge.
+{frame}. The food and packaging together are centred and fill about 65 to 70 percent of the frame, leaving at least 15 percent empty space on every side. Nothing is cropped or touches an edge.
 
 BACKGROUND AND LIGHT
-One seamless, even, plain grey surface and background, hex {backdrop}, with no horizon line, gradient or texture. Soft, even, neutral white studio light. Shadow is minimal: only a faint, soft contact shadow directly under the food.
+{studio_light}
 
 REALISM
 True-to-menu portion size. Fine natural detail on the listed ingredients only: bread shows pores and slight dents, meat shows grain and uneven browning, cheese melts irregularly, vegetables look fresh and moist. Slightly imperfect, as if just made by a cook. No plastic shine, no perfect symmetry, no repeated shapes, no floating or towering layers.
@@ -59,7 +64,7 @@ FALLBACK_PACKAGING = {
 WORDS = {
     "burger": r"burger|big mac|whopper|quarter pounder|double-double|baconator|mcdouble",
     "sandwich": r"sandwich", "breakfast": r"mcmuffin|biscuit|breakfast", "sub": r"\bsub\b|hoagie",
-    "wrap": r"\b(wrap|crunchwrap|pita)\b", "burrito": r"burrito(?! bowl)", "taco": r"\btacos?\b",
+    "wrap": r"\b(wrap|crunchwrap|pita|shawarma|gyro)\b", "burrito": r"burrito(?! bowl)", "taco": r"\btacos?\b",
     "hotdog": r"hot ?dog|coney", "fries": r"\bfries\b|\btots\b", "drink": r"coffee|latte|\btea\b|drink|lemonade|soda",
     "shake": r"shake", "bucket": r"bucket", "bowl": r"bowl|tub", "plate": r"\bplate\b", "salad": r"salad|zalad",
     "soup": r"soup|chili\b", "nachos": r"nachos|chips", "pizza": r"pizza", "nuggets": r"nugget",
@@ -74,7 +79,7 @@ def _clean(text, limit):
     return re.sub(r"\s+", " ", text).strip()[:limit]
 
 
-def build_prompt(dish, ingredients, food_type, packaging=None, notes=None):
+def build_prompt(dish, ingredients, food_type, packaging=None, notes=None, serving=None, aspect_ratio="1:1"):
     angle = ANGLE_BY_FOOD.get(food_type)
     if not angle:
         raise ValueError(f"Unknown food type: {food_type}")
@@ -82,17 +87,27 @@ def build_prompt(dish, ingredients, food_type, packaging=None, notes=None):
     ingredients = [i for i in (_clean(x, 1800) for x in ingredients) if i]
     if not dish or not ingredients:
         raise ValueError("A dish name and at least one ingredient are required")
+    if aspect_ratio not in ("1:1", "4:5", "4:3", "3:4", "16:9"):
+        raise ValueError("Unsupported aspect ratio")
+    seen, lines = set(), []
+    for component in serving or []:
+        name, role = _clean(component.get("name", ""), 120), component.get("placement")
+        if not name or role not in PLACEMENTS or name.lower() in seen:
+            raise ValueError("Clarify duplicate component portions or invalid serving roles before generating")
+        seen.add(name.lower())
+        lines.append(f"{name}: {PLACEMENTS[role]}")
     if packaging:
         setting = (f"How it is served: {_clean(packaging, 400)}. If this mentions a food that is not in the ingredient list, leave that food out. "
                    "Reproduce this packaging's real shape, material, folds and thickness. It is completely blank: no logo, brand name, lettering, pattern or printed graphic.")
     elif food_type in ("drink", "shake"):
-        setting = "One plain clear glass with no print. No other tableware."
+        setting = "One plain clear glass with no print for the main drink."
     elif angle == "horizontal":
-        setting = "The food sits directly on the surface. No plate, board or packaging."
+        setting = "The main food sits directly on the surface. No main plate, board or packaging."
     else:
         setting = "One simple, plain matte ivory ceramic bowl or plate that suits the dish."
     return TEMPLATE.format(dish=dish, ingredients=", ".join(ingredients), setting=setting, camera=CAMERA[angle],
-                           backdrop=BACKDROP, notes=f"\nDetails: {_clean(notes, 300)}" if notes else "")
+                           plating=POLICY["plating"], layout=("\nSpecified serving roles (part of the approved inventory): " + "; ".join(lines) + ".") if lines else "",
+                           frame="Square 1:1" if aspect_ratio == "1:1" else "Aspect ratio " + aspect_ratio, studio_light=POLICY["studioLight"], notes=f"\nDetails: {_clean(notes, 300)}" if notes else "")
 
 
 def name_key(name):

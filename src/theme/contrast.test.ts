@@ -41,7 +41,6 @@ const AA_PAIRS: [string, string, string][] = [
   ['accent ink on canvas', COLORS.accentInk, COLORS.backgroundBase],
   ['accent ink on panel', COLORS.accentInk, COLORS.surfaceCard],
   ['accent ink on accent soft', COLORS.accentInk, COLORS.accentSoft],
-  ['brand orange on navy', COLORS.accent, COLORS.brandNavy],
   ['eyebrow on panel', COLORS.eyebrow, COLORS.surfaceCard],
   ['eyebrow on ground', COLORS.eyebrow, COLORS.backgroundBase],
   ['icon-well ink on well', COLORS.iconWellInk, COLORS.iconWell],
@@ -63,6 +62,9 @@ const AA_PAIRS: [string, string, string][] = [
  * fills checkboxes and radios.
  */
 const GRAPHIC_PAIRS: [string, string, string][] = [
+  // The exact approved orange on approved navy is a graphic pairing only.
+  // Normal text on navy uses onPrimary (white), checked above.
+  ['decorative orange on brand navy', COLORS.accent, COLORS.brandNavy],
   ['indicator on panel', COLORS.indicator, COLORS.surfaceCard],
   ['indicator on ground', COLORS.indicator, COLORS.backgroundBase],
   ['control-on on panel', COLORS.controlOn, COLORS.surfaceCard],
@@ -78,12 +80,17 @@ describe('full consumer look contrast', () => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3)
   })
 
-  it('keeps the exact logo-suite colors and white panels', () => {
-    expect(COLORS.primary).toBe('#131F38')
+  it('keeps the approved bright accent, navy and white panels', () => {
+    expect(COLORS.primary).toBe('#1B3A6B')
+    expect(COLORS.brandNavy).toBe(COLORS.primary)
+    expect(COLORS.focus).toBe(COLORS.primary)
+    expect(COLORS.textPrimary).toBe(COLORS.primary)
+    expect(COLORS.primaryHover).toBe('#173259')
+    expect(COLORS.primaryPressed).toBe('#132B4C')
     expect(COLORS.backgroundBase).toBe('#FFFFFF')
     expect(COLORS.brandCream).toBe('#FEF5E6')
     expect(COLORS.surfaceCard).toBe('#FFFFFF')
-    expect(COLORS.accent).toBe('#F47B1A')
+    expect(COLORS.accent).toBe('#FF7A00')
   })
 
   it('keeps blue selections readable', () => {

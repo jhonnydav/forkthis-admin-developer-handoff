@@ -1,3 +1,5 @@
+import { Dialog } from "@/components/ui";
+import { Input } from "@/components/ui/Field";
 import { studioFetch as fetch } from "@/studio/demoApi";
 
 import { useState, useEffect } from "react";
@@ -7,7 +9,7 @@ import {
   Storefront,
   CookingPot,
   CheckCircle,
-} from "@phosphor-icons/react";
+} from "@/theme/AdminGlyphs";
 import { API_BASE, LibraryItem, SessionAsset } from "../types";
 
 interface SaveLibraryModalProps {
@@ -84,27 +86,22 @@ export default function SaveLibraryModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-gray-900/45 backdrop-blur-[2px] flex items-center justify-center p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="bg-white rounded-2xl border border-[#E5E7EB] studio-composer-shadow w-full max-w-md overflow-hidden">
+    <Dialog aria-label="Save or Assign Studio Asset" onDismiss={onClose} className="w-[min(calc(100vw-2rem),28rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white p-0">
         <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BookmarkSimple
               className="w-4 h-4 text-accent-ink"
               weight="duotone"
             />
-            <h2 className="text-sm font-bold text-[#111827]">
+            <h2 className="text-sm font-bold text-brand-navy">
               Save or Assign Studio Asset
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-[#9CA3AF] hover:text-[#111827]"
+            aria-label="Close save dialog"
+            className="p-1 text-[#9CA3AF] hover:text-brand-navy"
           >
             <X className="w-4 h-4" />
           </button>
@@ -119,7 +116,7 @@ export default function SaveLibraryModal({
               className="w-14 h-14 rounded-lg border border-[#E5E7EB] bg-white object-contain shrink-0"
             />
             <div className="min-w-0">
-              <div className="text-xs font-bold text-[#111827] truncate">
+              <div className="text-xs font-bold text-brand-navy truncate">
                 {asset.item_name}
               </div>
               <div className="text-[11px] font-mono text-[#4B5563] truncate">
@@ -130,12 +127,13 @@ export default function SaveLibraryModal({
 
           {/* Destination selector */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-[#111827]">
+            <label className="block text-xs font-semibold text-brand-navy">
               Where should this asset live?
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Asset destination">
               <button
                 type="button"
+                aria-pressed={assignmentType === "food_hack"}
                 onClick={() => setAssignmentType("food_hack")}
                 className={`p-2.5 rounded-xl border text-left transition ${
                   assignmentType === "food_hack"
@@ -149,6 +147,7 @@ export default function SaveLibraryModal({
 
               <button
                 type="button"
+                aria-pressed={assignmentType === "recipe"}
                 onClick={() => setAssignmentType("recipe")}
                 className={`p-2.5 rounded-xl border text-left transition ${
                   assignmentType === "recipe"
@@ -162,6 +161,7 @@ export default function SaveLibraryModal({
 
               <button
                 type="button"
+                aria-pressed={assignmentType === "library"}
                 onClick={() => setAssignmentType("library")}
                 className={`p-2.5 rounded-xl border text-left transition ${
                   assignmentType === "library"
@@ -177,12 +177,13 @@ export default function SaveLibraryModal({
 
           {assignmentType !== "library" && (
             <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
+              <label className="block text-xs font-semibold text-brand-navy mb-1">
                 {assignmentType === "food_hack"
                   ? "Food Hack Name *"
                   : "Recipe Name *"}
               </label>
-              <input
+              <Input
+                aria-label={assignmentType === "food_hack" ? "Food Hack Name" : "Recipe Name"}
                 required
                 type="text"
                 value={assignedTitle}
@@ -192,21 +193,22 @@ export default function SaveLibraryModal({
                     ? "e.g., High-Protein Chipotle Carnitas Hack"
                     : "e.g., Pan-Seared Lemon-Herb Salmon"
                 }
-                className="w-full h-10 px-3 rounded-xl border border-[#E5E7EB] text-xs focus:outline-none focus:border-[#003835]"
+                className="w-full"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">
+            <label className="block text-xs font-semibold text-brand-navy mb-1">
               Notes / Macros (optional)
             </label>
-            <input
+            <Input
+              aria-label="Notes / Macros (optional)"
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g., 520 kcal · 48g protein · Approved for launch"
-              className="w-full h-9 px-3 rounded-xl border border-[#E5E7EB] text-xs focus:outline-none focus:border-[#003835]"
+              className="w-full"
             />
           </div>
 
@@ -234,7 +236,6 @@ export default function SaveLibraryModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }

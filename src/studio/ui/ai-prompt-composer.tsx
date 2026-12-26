@@ -1,8 +1,10 @@
+import { Textarea } from "@/components/ui/Field";
+import { Button, IconButton } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { RestaurantAutocomplete } from "@/studio/components/RestaurantAutocomplete";
 
 import { useState, useRef, useEffect } from "react";
 import {
-  Sparkle,
   Storefront,
   CookingPot,
   Check,
@@ -11,7 +13,7 @@ import {
   ArrowUp,
   X,
   MagicWand,
-} from "@phosphor-icons/react";
+} from "@/theme/AdminGlyphs";
 import { cn } from "@/studio/utils";
 import { API_BASE, ImageModelConfig, SessionAsset, StudioConfig } from "@/studio/types";
 
@@ -28,6 +30,9 @@ interface AiPromptComposerProps {
   onModeSwitch: (mode: "restaurant" | "home_cook") => void;
   category: string;
   onCategoryChange: (cat: string) => void;
+  restaurantLabel?: string;
+  onAddRestaurant?: (query: string) => void;
+  lockedContext?: boolean;
   aspectRatio: "1:1" | "4:5";
   onAspectRatioChange: (ratio: "1:1" | "4:5") => void;
   batchCount: 1 | 2 | 4;
@@ -53,6 +58,9 @@ export function AiPromptComposer({
   onModeSwitch,
   category,
   onCategoryChange,
+  restaurantLabel,
+  onAddRestaurant,
+  lockedContext = false,
   aspectRatio,
   onAspectRatioChange,
   batchCount,
@@ -71,6 +79,7 @@ export function AiPromptComposer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
+  const optionsButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -98,21 +107,15 @@ export function AiPromptComposer({
   }, []);
 
   return (
-    <div ref={containerRef} className="w-full relative">
+    <div ref={containerRef} className="relative w-full min-w-0" onKeyDown={event=>{if(event.key==="Escape" && openMenu){event.stopPropagation();event.preventDefault();setOpenMenu(null);optionsButton.current?.focus()}}}>
       {/* Options Popover */}
       {openMenu === "options" && !isClarifying && (
-        <div className="absolute bottom-full mb-3 right-0 w-72 bg-white rounded-2xl border border-border-default studio-composer-shadow p-4 space-y-3.5 z-30">
+        <Dialog aria-label="Image generation settings" onDismiss={() => setOpenMenu(null)} className="w-[min(26rem,calc(100vw-2rem))] max-h-[85dvh] overflow-y-auto p-0"><div role="region" aria-label="Studio options" className="space-y-4 p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-text-primary">
+            <span className="text-base font-bold text-text-primary">
               Studio Options
             </span>
-            <button
-              type="button"
-              onClick={() => setOpenMenu(null)}
-              className="text-text-tertiary hover:text-text-primary"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <IconButton variant="ghost" size="sm" label="Close studio options" onClick={()=>{setOpenMenu(null);optionsButton.current?.focus()}}><X className="w-4 h-4" /></IconButton>
           </div>
 
           <div>
@@ -137,8 +140,9 @@ export function AiPromptComposer({
                   key={m.id}
                   type="button"
                   onClick={() => onSelectModel(m.id)}
+ aria-pressed={m.id === activeModel.id}
                   className={cn(
-                    "w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between",
+                    "min-h-10 w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between",
                     m.id === activeModel.id
                       ? "bg-icon-well text-brand-navy font-semibold"
                       : "hover:bg-[#F8FAFC] text-text-primary"
@@ -164,8 +168,9 @@ export function AiPromptComposer({
                     key={r}
                     type="button"
                     onClick={() => onAspectRatioChange(r)}
+ aria-pressed={aspectRatio === r}
                     className={cn(
-                      "py-1 rounded-md text-[11px] font-mono font-semibold",
+                      "min-h-10 py-1 rounded-md text-[11px] font-mono font-semibold",
                       aspectRatio === r
                         ? "bg-primary text-white"
                         : "text-[#475569]"
@@ -187,8 +192,9 @@ export function AiPromptComposer({
                     key={n}
                     type="button"
                     onClick={() => onBatchCountChange(n)}
+ aria-pressed={batchCount === n}
                     className={cn(
-                      "py-1 rounded-md text-[11px] font-mono font-semibold",
+                      "min-h-10 py-1 rounded-md text-[11px] font-mono font-semibold",
                       batchCount === n
                         ? "bg-primary text-white"
                         : "text-[#475569]"
@@ -200,52 +206,34 @@ export function AiPromptComposer({
               </div>
             </div>
           </div>
-        </div>
+        </div></Dialog>
       )}
 
       {/* Minimal Interactive Floating Composer */}
       <div
-        className={cn(
-          "bg-white/95 backdrop-blur-xl rounded-[24px] border px-4 py-3 space-y-2 transition-all duration-200",
-          editingAsset
-            ? "border-accent-ink ring-2 ring-accent-ink/15"
-            : "border-border-default ring-1 ring-black/[0.04] hover:border-primary/30 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10"
-        )}
-        style={{
-          boxShadow: editingAsset
-            ? "0 6px 20px rgba(249, 115, 22, 0.12), 0 24px 52px -12px rgba(15, 41, 74, 0.18)"
-            : "0 4px 16px rgba(15, 23, 42, 0.05), 0 22px 48px -12px rgba(15, 41, 74, 0.14)",
-        }}
+        className="ui-composer-surface min-w-0 border border-border-default bg-white px-3 py-3 space-y-2.5 shadow-sm sm:px-4"
       >
         {/* Active Edit Mode Strip */}
         {editingAsset && (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 -mx-1 rounded-xl bg-accent-soft border border-accent-ink/25">
+          <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border-default bg-background-warm px-2.5 py-2">
             <div className="flex items-center gap-2 min-w-0">
               <img
                 src={`${API_BASE}${editingAsset.image_url}`}
                 alt={editingAsset.item_name}
-                className="w-6 h-6 rounded-md border border-accent-ink/30 object-contain bg-white shrink-0"
+                className="size-9 shrink-0 rounded-md border border-border-default bg-white object-contain"
               />
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-navy truncate">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse shrink-0" />
-                <MagicWand className="w-3.5 h-3.5 text-accent-ink shrink-0" weight="fill" />
-                <span>Editing: {editingAsset.item_name}</span>
+                <MagicWand className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span className="truncate">Editing: {editingAsset.item_name}</span>
               </span>
             </div>
-            <button
-              type="button"
-              onClick={onClearEditing}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-white border border-border-default text-[#475569] hover:text-text-primary hover:border-primary shrink-0 transition"
-            >
-              <X className="w-3 h-3" />
-              <span>Exit</span>
-            </button>
+            <Button variant="secondary" size="sm" onClick={onClearEditing} className="shrink-0"><X className="w-3 h-3" /><span>Exit</span></Button>
           </div>
         )}
 
         {/* Single Clean Input */}
         <div className="flex items-end gap-2">
-          <textarea
+          <Textarea unstyled
             ref={textareaRef}
             rows={1}
             value={promptText}
@@ -256,51 +244,41 @@ export function AiPromptComposer({
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || composing.current || e.nativeEvent.keyCode === 229) return;
               e.preventDefault();
-              if (!e.repeat && !isGenerating && promptText.trim()) onSubmit();
+              if (!e.repeat && !isGenerating && promptText.trim()) {setOpenMenu(null);onSubmit();}
             }}
             placeholder={
               editingAsset
                 ? (DEMO ? 'Try “brighter,” “more space” or “softer colors”…' : 'Describe your edit (e.g., "Brighter", "Zoom in", "Warmer")...')
                 : isClarifying ? "Type your answer…" : "Describe the dish and what should be visible…"
             }
-            className="flex-1 min-h-[38px] max-h-[110px] py-2 px-1 text-sm text-text-primary placeholder:text-text-tertiary resize-none focus:outline-none bg-transparent"
+            className="min-w-0 flex-1 min-h-[40px] max-h-[110px] rounded-lg px-2 py-2 text-[13px] text-text-primary placeholder:text-text-tertiary resize-none bg-transparent"
           />
 
-          <button
-            type="button"
+          <Button
             disabled={isGenerating || !promptText.trim()}
+            loading={isGenerating}
             aria-label={editingAsset ? "Preview edit" : isClarifying ? "Send answer" : "Generate"}
             aria-keyshortcuts="Enter"
-            onClick={onSubmit}
-            className={cn(
-              "h-10 px-3.5 rounded-full text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all active:scale-95 shrink-0 disabled:opacity-35",
-              "bg-primary hover:bg-primary-hover"
-            )}
+            onClick={()=>{setOpenMenu(null);onSubmit();}}
+            className="h-10 shrink-0 gap-1.5 whitespace-nowrap"
           >
-            {isGenerating ? (
-              <Sparkle className="w-4 h-4 animate-spin" weight="fill" />
-            ) : (
-              <>
-                <span>{editingAsset ? "Preview edit" : isClarifying ? "Send" : "Generate"}</span>
-                <ArrowUp className="w-3.5 h-3.5" weight="bold" />
-              </>
-            )}
-          </button>
+            {!isGenerating&&<><span>{editingAsset ? "Preview edit" : isClarifying ? "Send" : "Generate"}</span><ArrowUp className="size-3.5" weight="bold" /></>}
+          </Button>
         </div>
 
-        {!isClarifying && <div className="flex items-center justify-between gap-2 pt-2 border-t border-border-divider">
+        {!isClarifying && <div className="flex flex-wrap items-end justify-between gap-2 pt-2 border-t border-border-divider">
           {editingAsset ? (
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto p-0.5">
               {QUICK_EDITS.map(chip => (
-                <button key={chip} type="button" onClick={() => onPromptTextChange(chip)}
-                  className="rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#475569] hover:bg-accent-soft whitespace-nowrap">
+                <Button key={chip} variant="secondary" size="sm" disabled={isGenerating} onClick={() => {onPromptTextChange(chip);textareaRef.current?.focus()}}
+                  className="whitespace-nowrap border-border-default">
                   {chip}
-                </button>
+                </Button>
               ))}
             </div>
           ) : (
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              <div role="group" aria-label="Image type" className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-50 p-0.5">
+              {!lockedContext && <div role="group" aria-label="Image type" className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-50 p-0.5">
                 <button type="button" aria-pressed={dishType === "restaurant"} onClick={() => onModeSwitch("restaurant")}
                   className={cn("inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-semibold", dishType === "restaurant" ? "bg-primary text-white" : "text-slate-600 hover:text-brand-navy")}>
                   <Storefront className="h-3.5 w-3.5" aria-hidden="true" /> Fast Hack
@@ -309,23 +287,25 @@ export function AiPromptComposer({
                   className={cn("inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-semibold", dishType === "home_cook" ? "bg-primary text-white" : "text-slate-600 hover:text-brand-navy")}>
                   <CookingPot className="h-3.5 w-3.5" aria-hidden="true" /> Recipe
                 </button>
-              </div>
+              </div>}
+              {lockedContext && dishType === "home_cook" && <span className="text-xs font-medium text-text-secondary">Recipe photo</span>}
               {dishType === "restaurant" && (
-                <div className="min-w-36 max-w-58 flex-1 [&_input]:h-8 [&_input]:text-xs [&_ul]:bottom-full [&_ul]:top-auto [&_ul]:mt-0 [&_ul]:mb-2">
-                  <RestaurantAutocomplete value={category}
-                    options={Object.entries(config?.restaurants ?? {}).map(([id, restaurant]) =>
-                      ({ id, label: restaurant.display_name.replace(/ Style$/, "") }))}
-                    onChange={onCategoryChange} />
+                <div className="min-w-0 max-w-58 flex-1 basis-36 [&_input]:h-11 [&_input]:text-xs [&_ul]:bottom-full [&_ul]:top-auto [&_ul]:mt-0 [&_ul]:mb-2">
+                  {lockedContext && <span className="mb-1 block text-[11px] font-medium text-text-secondary">Photo restaurant style only</span>}
+                  <RestaurantAutocomplete value={restaurantLabel ? "__pending_restaurant__" : category}
+                    options={[...Object.entries(config?.restaurants ?? {}).map(([id, restaurant]) =>
+                      ({ id, label: restaurant.display_name.replace(/ Style$/, "") })), ...(restaurantLabel ? [{id:"__pending_restaurant__",label:restaurantLabel}] : [])]}
+                    onChange={id=>{if(id!=="__pending_restaurant__")onCategoryChange(id)}} onAddRestaurant={onAddRestaurant} />
                 </div>
               )}
             </div>
           )}
-          <button type="button" onClick={() => setOpenMenu(m => m === "options" ? null : "options")}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-2 text-slate-600 hover:bg-[#F8FAFC]"
-            aria-label="Model and studio options" title="Model and studio options" aria-expanded={openMenu === "options"}>
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            <span className={cn("h-1.5 w-1.5 rounded-full", isModelReady ? "bg-accent" : "bg-amber-400")} aria-hidden="true" />
-          </button>
+          <Button ref={optionsButton} variant="secondary" size="sm" aria-label="Model and studio options" onClick={() => setOpenMenu(m => m === "options" ? null : "options")}
+            className="min-h-11 max-w-full gap-2 whitespace-nowrap" aria-expanded={openMenu === "options"} title={activeModel.name}>
+            <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
+            <span className="max-w-[13ch] truncate">{activeModel.name.replace(" (Mockup Mode)", "")}</span><span className="shrink-0 tabular-nums">{batchCount}×</span>
+            <span className={cn("size-1.5 shrink-0 rounded-full", isModelReady ? "bg-accent" : "bg-accent-ink")} aria-hidden="true" />
+          </Button>
         </div>}
       </div>
     </div>

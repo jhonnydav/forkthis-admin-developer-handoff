@@ -15,7 +15,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
       return <Button variant="plain" key={option.value} type="button" role="radio" aria-checked={active}
         tabIndex={option.value === tabStop ? 0 : -1} disabled={disabled || option.disabled}
         onKeyDown={event => choiceKeys(event, enabled, option.value, onChange)} onClick={() => onChange(option.value)}
-        className={clsx('ui-choice inline-flex items-center gap-1 rounded-lg border px-3.5 py-1 font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus', size === 'sm' ? 'min-h-7 text-[12px]' : 'min-h-9 text-[13px]', active ? SELECTED_CHIP : 'border-transparent text-text-secondary hover:text-text-primary')}>
+        className={clsx('ui-choice inline-flex items-center gap-1 rounded-lg border px-3.5 py-1 font-semibold outline-none transition-colors', size === 'sm' ? 'min-h-7 text-[12px]' : 'min-h-9 text-[13px]', active ? SELECTED_CHIP : 'border-transparent text-text-secondary hover:text-text-primary')}>
         {active && <SelectedCheck size={12} />}{option.label}
       </Button>
     })}

@@ -1,6 +1,6 @@
 
 import { createContext, useContext } from "react";
-import { Check } from "@phosphor-icons/react";
+import { Check } from "@/theme/AdminGlyphs";
 
 type Orientation = "horizontal" | "vertical";
 
@@ -121,7 +121,7 @@ export function StepperIndicator({ className = "" }: { className?: string }) {
         state === "completed"
           ? "bg-primary text-white"
           : state === "active"
-          ? "bg-accent text-brand-navy ring-4 ring-accent-soft"
+          ? "bg-accent-button text-on-accent-button ring-4 ring-accent-soft"
           : "border border-slate-300 bg-white text-slate-400 group-hover/step:border-slate-400"
       } ${className}`}
     >

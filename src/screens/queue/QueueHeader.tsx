@@ -1,5 +1,4 @@
 import { LiveMessage, Button } from '@/components/ui'
-import clsx from 'clsx'
 import { HugeiconsIcon } from '@hugeicons/react'
 
 import { AppIcons } from '@/theme/icons'
@@ -19,12 +18,16 @@ export function QueueHeader({
   shown,
   oldestFirst,
   onStart,
+  stage,approvedCount,onStage,
 }: {
   summary: BacklogSummary
   shown: number
   oldestFirst: boolean
   /** Absent when the view is empty. */
   onStart?: () => void
+  stage:"review"|"publish"
+  approvedCount:number
+  onStage:(stage:"review"|"publish")=>void
 }) {
   const stats: { label: string; value: number; tone?: 'attention' }[] = [
     { label: 'waiting', value: summary.waiting },
@@ -33,37 +36,20 @@ export function QueueHeader({
     { label: 'need attention', value: summary.attention, tone: 'attention' },
   ]
   return (
-    <header className="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-      <div className="min-w-0">
-        <h1 className="text-[28px] font-medium leading-tight tracking-[-0.045em] text-brand-navy">Review</h1>
-        <p className="mt-1 text-[13px] text-text-secondary">Review each item, then approve it or send it back with a note.</p>
-        <ul aria-label="Backlog" className="mt-2 flex flex-wrap gap-1.5">
-          {stats.map((s) => (
-            <li
-              key={s.label}
-              className={clsx(
-                'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[12px]',
-                s.value === 0
-                  ? 'border-border-default bg-surface-card text-text-tertiary'
-                  : s.tone === 'attention'
-                    ? 'border-status-review-dot/40 bg-status-review-fill text-status-review-text'
-                    : 'border-border-strong bg-surface-card text-text-secondary',
-              )}
-            >
-              <span className="font-bold tabular-nums">{s.value}</span> {s.label}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-[13px] text-text-tertiary">
-          Showing {shown}
-          {shown !== summary.waiting ? ` of ${summary.waiting}` : ''}, {oldestFirst ? 'oldest' : 'newest'} first.
-        </p>
+    <header className="mb-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.035em] text-brand-navy">Review</h1>
+        {onStart&&<Button variant="primary" icon="next" onClick={onStart}>{stage==='review'?'Start reviewing':'Open publishing checks'}</Button>}
       </div>
-      {onStart && (
-        <Button variant="primary" icon="next" onClick={onStart}>
-          Start reviewing
-        </Button>
-      )}
+      <p className="text-[13px] text-text-secondary">Review submitted items, then complete publishing checks.</p>
+      <div role="group" aria-label="Review status" className="grid grid-cols-2 gap-1 rounded-xl border border-border-default bg-background-warm p-1 sm:inline-grid">
+        {([{key:'review',label:'Ready for review',count:summary.waiting},{key:'publish',label:'Ready to publish',count:approvedCount}] as const).map(tab=>
+          <Button key={tab.key} variant="plain" aria-pressed={stage===tab.key} onClick={()=>onStage(tab.key)} className={`flex min-h-11 min-w-0 items-center justify-between gap-1 rounded-lg px-2.5 text-left text-xs font-semibold sm:min-w-48 sm:px-3 sm:text-sm ${stage===tab.key?'bg-surface-card text-brand-navy shadow-sm':'text-text-secondary hover:text-brand-navy'}`}><span className="min-w-0 whitespace-normal leading-tight">{tab.label}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${stage===tab.key?'bg-accent-soft text-accent-ink':'bg-surface-card text-text-secondary'}`}>{tab.count}</span></Button>)}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="text-[13px] text-text-secondary">Showing {shown}{shown !== (stage==='review'?summary.waiting:approvedCount) ? ` of ${stage==='review'?summary.waiting:approvedCount}` : ''}, {oldestFirst ? 'oldest' : 'newest'} first.</p>
+        {stage==='review'&&<ul aria-label="Backlog" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">{stats.map(s=><li key={s.label} className={s.tone==='attention'&&s.value>0?'text-status-review-text':undefined}><span className="font-semibold tabular-nums">{s.value}</span> {s.label}</li>)}</ul>}
+      </div>
     </header>
   )
 }

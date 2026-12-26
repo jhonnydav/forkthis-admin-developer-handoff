@@ -1,0 +1,22 @@
+const {chromium}=require(process.env.FORKTHIS_PLAYWRIGHT_MODULE||'playwright')
+const assert=require('node:assert/strict')
+const origin='http://127.0.0.1:5294', endpoint=origin+'/__forkthis_demo/catalogue/v1'
+;(async()=>{const b=await chromium.launch({channel:'chrome',headless:true})
+try {
+ const p=await b.newPage({viewport:{width:390,height:844}})
+ await p.route('**/*',r=>r.request().url().startsWith(origin+'/')||r.request().url().startsWith('data:')?r.continue():r.abort())
+ await p.goto(origin+'/local-parity');await p.getByRole('button',{name:'Open local workspace'}).click()
+ await p.getByRole('button',{name:'Create test recipe'}).click()
+ await p.getByRole('button',{name:'Approve',exact:true}).click()
+ const id=decodeURIComponent(new URL(p.url()).pathname.split('/').pop());assert.match(id,/^parity-bowl-/)
+ let fail=true
+ await p.route(endpoint,req=>{if(fail&&req.request().method()==='POST'){fail=false;return req.fulfill({status:503,contentType:'application/json',body:'{}'})}return req.continue()})
+ await p.getByRole('button',{name:'Publish',exact:true}).click()
+ await p.getByRole('button',{name:'Retry sync'}).click()
+ await p.getByText('Available to the connected Web and mobile previews.').waitFor()
+ const item=(await (await fetch(endpoint)).json()).items.find(i=>i.id===id);assert.deepEqual(item.nutrition,{calories:420,proteinG:12,carbsG:null,fatG:0})
+ await p.getByRole('button',{name:'Unpublish test dish'}).click()
+ await p.getByText('Removed from the local preview catalogue.').waitFor()
+ assert.equal((await(await fetch(endpoint)).json()).items.find(i=>i.id===id),undefined)
+ console.log(JSON.stringify({fixtureCreatedViaUI:true,phoneWidth:390,failedSyncRetainedAdminDecision:true,retrySynced:true,withdrawn:true}))
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)})

@@ -1,0 +1,36 @@
+import { useState,useEffect } from 'react'
+import {Panel,Button,Select,Field,Dialog,LiveMessage,Notice,Textarea} from '@/components/ui'
+import { categoryLabels,statusLabels,feedbackError,type FeedbackDetails,type FeedbackGateway,type StatusKey,type CategoryKey } from '@/lib/feedbackContract'
+
+/** Authorized admin inbox; absent gateway uses the separate demonstration dashboard. */
+const when=(value:string|null)=>{if(!value)return null;const t=new Date(value);return Number.isNaN(t.getTime())?null:t.toLocaleString()}
+export function ConnectedFeedbackInbox({gateway}:{gateway:FeedbackGateway}) {
+ const [rows,setRows]=useState<FeedbackDetails[]>([]),[loading,setLoading]=useState(true),[failure,setFailure]=useState(''),[revision,refresh]=useState(0)
+ const [filters,setFilters]=useState({status:'',category:'',consent:''}),[draft,setDraft]=useState(filters),[open,setOpen]=useState(false)
+ const [selected,setSelected]=useState(''),[detail,setDetail]=useState<FeedbackDetails|null>(null),[notes,setNotes]=useState(''),[status,setStatus]=useState<StatusKey>('new')
+ const [detailError,setDetailError]=useState(''),[busy,setBusy]=useState(false),[outcome,setOutcome]=useState('')
+ function reload(){setLoading(true);setFailure('');setDetail(null);setDetailError('');refresh(x=>x+1)}
+ function select(id:string){if(id===selected)return;setDetail(null);setDetailError('');setOutcome('');setSelected(id)}
+ useEffect(()=>{let active=true;gateway.inbox().then(items=>{if(active)setRows(items)}).catch(e=>{if(active)setFailure(feedbackError(e))}).finally(()=>{if(active)setLoading(false)});return ()=>{active=false}},[gateway,revision])
+ useEffect(()=>{let active=true;if(selected)gateway.detail(selected).then(n=>{if(active){setDetail(n);setNotes(n.adminNotes??'');setStatus(n.status)}}).catch(e=>{if(active)setDetailError(feedbackError(e))});return ()=>{active=false}},[gateway,selected,revision])
+ const visible=rows.filter(n=>(!filters.category||n.category===filters.category)&&(!filters.status||n.status===filters.status)&&(!filters.consent||String(n.consent)===filters.consent))
+ async function save(){if(!detail||busy)return;setBusy(true);setOutcome('')
+  try{const saved=await gateway.update(detail,{status,adminNotes:notes.trim()||null}); setDetail(saved);setRows(r=>r.map(n=>n.id===saved.id?saved:n));setOutcome('Feedback updated. No message was sent.')}
+  catch(e){setDetailError(feedbackError(e));setDetail(null)}finally{setBusy(false)}
+ }
+ return <div className="space-y-4"><header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold text-brand-navy">Feedback</h1><p className="text-sm text-text-secondary">Messages and requests from your users.</p></div><Button variant="secondary" onClick={()=>{setDraft(filters);setOpen(true)}} icon="filter">Filters</Button></header>
+ {loading?<Panel><LiveMessage>Loading feedback…</LiveMessage></Panel>:failure?<Panel><Notice tone="error">{failure}</Notice><Button variant="secondary" onClick={reload}>Retry inbox</Button></Panel>:<>
+ <section aria-label="Feedback summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">{(Object.keys(statusLabels) as StatusKey[]).map(k=><Panel key={k}><p className="text-xs text-text-secondary">{statusLabels[k]}</p><strong className="text-2xl tabular-nums">{rows.filter(n=>n.status===k).length}</strong></Panel>)}</section>
+ <div className="grid gap-4 xl:grid-cols-2"><Panel><h2 className="font-semibold">Messages ({visible.length})</h2>{visible.length?<ul className="divide-y divide-border-divider">{visible.map(n=><li key={n.id}><Button variant="plain" className="block w-full min-h-12 whitespace-normal py-3 text-left" aria-pressed={selected===n.id} disabled={busy} onClick={()=>select(n.id)}><span className="block text-xs">{categoryLabels[n.category]} · {statusLabels[n.status]}</span><span className="block break-words">{n.message}</span></Button></li>)}</ul>:<p className="py-4 text-sm">{rows.length?'No messages match these filters.':'No feedback has arrived yet.'}</p>}</Panel>
+ <Panel><h2 className="font-semibold">Message details</h2>{detailError?<Notice tone="error"><p>{detailError}</p><Button variant="secondary" onClick={reload}>Refresh feedback</Button></Notice>:!detail?<LiveMessage className="text-sm">{selected?'Loading message…':'Select a message to review it.'}</LiveMessage>:<div className="mt-3 space-y-3"><p className="whitespace-pre-wrap break-words">{detail.message}</p><p className="text-xs">{[detail.platform,detail.screen,detail.appVersion,detail.rating===null?null:detail.rating+'/5'].filter(Boolean).join(' · ')}</p>
+ <dl className="grid gap-1 text-xs text-text-secondary">{[['Received',detail.createdAt],['Updated',detail.updatedAt],['Follow-up recorded',detail.followedUpAt],[detail.consent?'Permission granted':'Permission withdrawn',detail.consent?detail.consentedAt:detail.withdrawnAt]].map(([label,date])=>when(date)&&<div key={label} className="flex flex-wrap justify-between gap-2"><dt>{label}</dt><dd>{when(date)}</dd></div>)}</dl>
+ <div className="rounded-xl bg-background-warm p-3 text-sm">{detail.consent?<>Follow-up permitted. <span className="break-all">{[detail.contactEmail,detail.contactPhone].filter(Boolean).join(' · ')||'No contact details returned.'}</span></>:'No permission to contact this person.'}</div>
+ <Field label="Status"><Select disabled={busy} value={status} onChange={e=>setStatus(e.target.value as StatusKey)}>{(Object.keys(statusLabels) as StatusKey[]).map(s=><option key={s} disabled={s==='followed_up'&&!detail.consent} value={s}>{statusLabels[s]}</option>)}</Select></Field>
+ <label className="block text-sm">Internal notes<Textarea className="mt-1 block w-full rounded-xl border p-3" disabled={busy} maxLength={2000} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
+ <Button variant="primary" disabled={busy||(status===detail.status&&notes===(detail.adminNotes??''))} onClick={()=>void save()}>{busy?'Saving…':'Save changes'}</Button></div>}{outcome&&<LiveMessage className="mt-2 text-sm">{outcome}</LiveMessage>}</Panel></div></>}
+ {open&&<Dialog aria-labelledby="feedback-filter-title" onDismiss={()=>setOpen(false)}><h2 id="feedback-filter-title" className="mb-3 text-lg font-semibold">Filter feedback</h2><div className="space-y-3">
+ <Field label="Status"><Select value={draft.status} onChange={e=>setDraft({...draft,status:e.target.value})}><option value="">All statuses</option>{Object.entries(statusLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</Select></Field>
+ <Field label="Category"><Select value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}><option value="">All categories</option>{(Object.keys(categoryLabels) as CategoryKey[]).map(v=><option key={v} value={v}>{categoryLabels[v]}</option>)}</Select></Field>
+ <Field label="Follow-up"><Select value={draft.consent} onChange={e=>setDraft({...draft,consent:e.target.value})}><option value="">Any permission</option><option value="true">Permitted</option><option value="false">Not permitted</option></Select></Field>
+ <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={()=>setOpen(false)}>Cancel</Button><Button variant="primary" onClick={()=>{setFilters(draft);select('');setOpen(false)}}>Apply</Button></div></div></Dialog>}</div>
+}

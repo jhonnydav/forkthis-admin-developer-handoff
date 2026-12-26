@@ -19,7 +19,7 @@ class StudioTest(unittest.TestCase):
         out = normalize_png(png(image))
         self.assertTrue(out["whiteEdgeVerified"])
         result = Image.open(io.BytesIO(base64.b64decode(out["b64"])))
-        self.assertEqual(result.getpixel((0, 25)), (255, 255, 255))
+        self.assertEqual(result.getpixel((0, 25)), (247, 247, 247))
         self.assertEqual(result.getpixel((50, 74)), (180, 180, 180))
 
     def test_does_not_paint_over_object_touching_edge(self):
@@ -39,7 +39,7 @@ class StudioTest(unittest.TestCase):
         self.assertIn("90°", recipe["input"][0]["text"])
         hack = compile_payload("Chicken sandwich", "4:5", "2K", "fast-hack", "side", [], [], False, 0)
         self.assertIn("unbranded takeout packaging", hack["input"][0]["text"])
-        self.assertIn("eye-level 0°", hack["input"][0]["text"])
+        self.assertIn("Low three-quarter", hack["input"][0]["text"])
         self.assertEqual(hack["response_format"]["aspect_ratio"], "4:5")
         self.assertFalse(hack["store"])
 

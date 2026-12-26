@@ -1,0 +1,20 @@
+const {chromium}=require(process.env.FORKTHIS_PLAYWRIGHT_MODULE||'playwright')
+const assert=require('node:assert/strict')
+const O='http://127.0.0.1:5294', endpoint=O+'/__forkthis_demo/catalogue/v1'
+const find=async id=>(await(await fetch(endpoint)).json()).items.find(i=>i.id===id)
+;(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true})
+try {
+ const p=await browser.newPage({viewport:{width:1280,height:840}})
+ await p.route('**/*',r=>r.request().url().startsWith(O+'/')||r.request().url().startsWith('data:')?r.continue():r.abort())
+ await p.goto(O+'/local-parity');await p.getByRole('button',{name:'Open local workspace'}).click()
+ // Reset this test's well-known fixture only; existing user records and recipe are untouched.
+ await p.evaluate(async url=>{let r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'withdraw',id:'parity-citrus-hack'})});if(!r.ok)throw Error('Cleanup failed')},endpoint)
+ await p.getByRole('button',{name:'Create test Fast Hack'}).click();await p.getByRole('button',{name:'Approve',exact:true}).click()
+ assert.equal(await find('parity-citrus-hack'),undefined)
+ await p.getByRole('button',{name:'Publish',exact:true}).click();await p.getByText('Available to the connected Web and mobile previews.').waitFor()
+ const item=await find('parity-citrus-hack')
+ assert.equal(item.restaurant,'Citrus Kitchen');assert.equal(item.title,'Citrus Chicken Order');assert.deepEqual(item.nutrition,{calories:360,proteinG:null,carbsG:40,fatG:0});assert.deepEqual(item.steps,[]);assert.equal(item.order.length,2)
+ assert.equal((await fetch(item.imageUrl)).headers.get('content-type'),'image/webp')
+ await p.screenshot({path:'/tmp/forkthis-parity-admin-hack-published.png'})
+ console.log(JSON.stringify({id:item.id,title:item.title,restaurant:item.restaurant,approvedInvisible:true,publishedViaReviewUI:true,nutrition:item.nutrition,order:item.order,imageLoaded:true}))
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)})

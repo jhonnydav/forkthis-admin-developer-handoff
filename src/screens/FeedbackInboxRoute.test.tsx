@@ -11,5 +11,5 @@ it('opens the protected sample Feedback route after local sign-in', async () => 
   fireEvent.click(await screen.findByRole('button', { name: 'Open local workspace' }, { timeout: 5000 }))
   expect(await screen.findByRole('link', { name: 'Feedback' }, { timeout: 5000 })).toHaveAttribute('href', '/feedback')
   expect(await screen.findByRole('heading', { name: 'Feedback', level: 1 }, { timeout: 5000 })).toBeInTheDocument()
-  expect(screen.getByText('Sample feedback · live inbox not connected')).toBeInTheDocument()
+  expect(screen.getByText('Demonstration feedback only; live inbox not connected.')).toBeInTheDocument()
 }, 60000)

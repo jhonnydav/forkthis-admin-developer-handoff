@@ -61,7 +61,7 @@ export function reviewSectionsFor(item: ContentItem, assets: Asset[], missing: M
   }
 
   const p = item.payload
-  const macrosOff = macroCheck(p.calories, p.protein, p.carbs, p.fat).tone === 'warn'
+  const macrosOff = !item.parityUnknownNutrition?.length && [p.calories,p.protein,p.carbs,p.fat].every(Number.isFinite) && macroCheck(p.calories, p.protein, p.carbs, p.fat).tone === 'warn'
   const nutrition = section(
     'nutrition',
     'Nutrition',

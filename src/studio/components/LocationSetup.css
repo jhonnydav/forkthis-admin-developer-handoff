@@ -1,0 +1,113 @@
+/* Focused centered restaurant studio; full-screen sheet on small touch displays. */
+.ui-dialog.restaurant-chat-drawer {
+  width: min(1100px, calc(100vw - 48px));
+  max-width: calc(100vw - 48px);
+  height: min(90dvh, 860px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  margin: auto;
+  overflow: hidden;
+  border-radius: 20px;
+}
+.ui-dialog.restaurant-chat-drawer[open] { animation: restaurant-chat-enter 180ms ease-out both; }
+@keyframes restaurant-chat-enter { from { opacity: .75; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
+@media (max-width: 767px) {
+  .ui-dialog.restaurant-chat-drawer { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .ui-dialog.restaurant-chat-drawer[open] { animation-name: restaurant-chat-sheet-enter; }
+  @keyframes restaurant-chat-sheet-enter { from { opacity: .75; } to { opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) { .ui-dialog.restaurant-chat-drawer[open] { animation: none; } }
+/* The chat and profile are independently scrollable; the composer and final actions never overlap. */
+.restaurant-chat-transcript, .restaurant-chat-profile { scrollbar-width: thin; }
+.restaurant-chat-drawer { --restaurant-chat-accent: #ff7a00; }
+.restaurant-chat-drawer button:focus-visible, .restaurant-chat-drawer select:focus-visible,
+.restaurant-chat-drawer a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.restaurant-chat-drawer button, .restaurant-chat-drawer textarea, .restaurant-chat-drawer select {
+  scroll-margin-block: .75rem;
+}
+.restaurant-chat-drawer :where(h3,h4,h5,p,dd,span) { overflow-wrap: anywhere; }
+@media (max-width: 1023px) {
+  /* Tablets use the same compact, collapsible profile as phones. */
+  .restaurant-chat-drawer .restaurant-chat-profile { max-height: 28dvh; }
+}
+@media (max-width: 767px) {
+  .restaurant-chat-footer { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+  .restaurant-chat-drawer .restaurant-chat-profile { padding-block: .5rem; }
+}
+@media (max-height: 500px) and (max-width: 1023px) {
+  .restaurant-chat-drawer .restaurant-chat-profile { max-height: 20dvh; }
+  .restaurant-chat-footer { padding-block: .5rem; }
+}
+
+/* Restaurant-specific hierarchy. The conversation remains the decision surface;
+   the split preview is secondary and never required to finish. */
+.restaurant-setup-header {
+  background: white;
+}
+.restaurant-conversation {
+  background: white;
+}
+.restaurant-conversation-heading {
+  background: white;
+}
+.restaurant-conversation-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--color-accent);
+}
+.restaurant-demo-notice { box-shadow: 0 1px 2px rgb(19 31 56 / .025); }
+.restaurant-assistant-bubble { box-shadow: 0 2px 6px rgb(19 31 56 / .04); }
+.restaurant-user-bubble {
+  background: var(--color-brand-navy);
+  color: white;
+  box-shadow: 0 3px 8px rgb(19 31 56 / .08);
+}
+.restaurant-turn-avatar {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+.restaurant-suggestion {
+  background: var(--color-accent-soft);
+  border-color: color-mix(in srgb, var(--color-accent) 24%, white);
+}
+.restaurant-suggestion-action { background-color: var(--color-surface-card); }
+.restaurant-chat-composer { box-shadow: 0 -7px 20px rgb(19 31 56 / .035); }
+.restaurant-user-bubble:is(button):hover { background: var(--color-primary-hover); }
+.restaurant-chat-drawer .restaurant-reply:focus { outline: none; box-shadow: none; }
+.restaurant-composer-surface:has(.restaurant-reply:disabled) { box-shadow: none; }
+.restaurant-send:not(:disabled), .restaurant-save-action:not(:disabled) {
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+.restaurant-send:not(:disabled):active, .restaurant-save-action:not(:disabled):active { transform: scale(.975); }
+.restaurant-profile-card, .restaurant-reference-card {
+  background: var(--color-surface-card);
+  box-shadow: 0 2px 6px rgb(19 31 56 / .035);
+}
+.restaurant-profile-hero {
+  background: white;
+}
+.restaurant-profile-avatar { border: 1px solid color-mix(in srgb, var(--color-accent) 18%, white); }
+.restaurant-reference-empty { background: white; }
+.restaurant-chat-footer { box-shadow: 0 -2px 12px rgb(19 31 56 / .035); }
+.restaurant-turn { animation: restaurant-turn-appear 220ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes restaurant-turn-appear {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 767px) {
+  .restaurant-setup-header h3 { font-size: 1rem; }
+  .restaurant-setup-header p { font-size: .6875rem; }
+  .restaurant-setup-header .size-11:first-child { width: 2.5rem; height: 2.5rem; }
+  .restaurant-assistant-bubble, .restaurant-user-bubble { padding: .75rem; }
+  .restaurant-chat-footer { padding-top: .625rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .restaurant-turn { animation: none; }
+  .restaurant-send, .restaurant-save-action { transition: none; }
+  .restaurant-send:not(:disabled):active, .restaurant-save-action:not(:disabled):active { transform: none; }
+}

@@ -1,5 +1,8 @@
+import { Input } from "@/components/ui/Field";
+import { StudioTypeFilter } from "./StudioTypeFilter";
 import { cardPhotoUrl } from "../cardPhoto";
 import { STUDIO_DEMO } from "@/studio/demoApi";
+import { STATUS_LABEL, type ContentItem } from "@/models/content";
 
 import { useMemo, useState } from "react";
 import {
@@ -14,14 +17,25 @@ import {
   Storefront,
   SquaresFour,
   Table as TableIcon,
-} from "@phosphor-icons/react";
+} from "@/theme/AdminGlyphs";
 import RestaurantLogo from "./RestaurantLogo";
 import FoodCardPreview from "./FoodCardPreview";
 import { API_BASE, ConsumerCard } from "../types";
 
+function nutritionReading(card:ConsumerCard,key:'calories'|'protein_g'|'carbs_g'|'fat_g') {
+  const value=card.totals?.[key]
+  const hasEvidence=Boolean(card.ingredients?.length || card.totals && Object.values(card.totals).some(value=>Number.isFinite(value)&&value>0))
+  return hasEvidence && typeof value==='number' && Number.isFinite(value) && value>=0 ? value : undefined
+}
+function mean(values:(number|undefined)[],precision=0) {
+  const recorded=values.filter((value):value is number=>value!==undefined)
+  return {count:recorded.length,value:recorded.length?Math.round(recorded.reduce((sum,value)=>sum+value,0)/recorded.length*10**precision)/10**precision:undefined}
+}
+
 interface WorkspaceOverviewProps {
   cards: ConsumerCard[];
   libraryCount: number;
+  reviewItems?: readonly ContentItem[];
   onOpenLibrary: () => void;
   onEditCard: (card: ConsumerCard) => void;
   onDeleteCard: (id: string) => void;
@@ -31,11 +45,14 @@ interface WorkspaceOverviewProps {
 export default function WorkspaceOverview({
   cards,
   libraryCount,
+  reviewItems = [],
   onOpenLibrary,
   onEditCard,
   onDeleteCard,
   onToast,
 }: WorkspaceOverviewProps) {
+  const reviewFor = (id: string) => reviewItems.find(item=>item.studioCardId===id);
+  const reviewLocked = (id: string) => Boolean(reviewFor(id) && reviewFor(id)?.status !== "draft");
   const [filter, setFilter] = useState<"all" | "food_hack" | "recipe">("all");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [search, setSearch] = useState("");
@@ -43,21 +60,8 @@ export default function WorkspaceOverview({
   const stats = useMemo(() => {
     const hacks = cards.filter((c) => c.card_type === "food_hack").length;
     const recipes = cards.filter((c) => c.card_type === "recipe").length;
-    const avgCal =
-      cards.length > 0
-        ? Math.round(
-            cards.reduce((s, c) => s + (c.totals?.calories || 0), 0) /
-              cards.length
-          )
-        : 0;
-    const avgProtein =
-      cards.length > 0
-        ? Math.round(
-            (cards.reduce((s, c) => s + (c.totals?.protein_g || 0), 0) /
-              cards.length) *
-              10
-          ) / 10
-        : 0;
+    const avgCal=mean(cards.map(card=>nutritionReading(card,'calories')))
+    const avgProtein=mean(cards.map(card=>nutritionReading(card,'protein_g')),1)
     const chains = Array.from(
       new Set(
         cards
@@ -98,12 +102,12 @@ export default function WorkspaceOverview({
   return (
     <div className="w-full space-y-6 pb-12">
       {/* Helpful Workspace Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-        <div className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 tabular-nums">
+        <div className="rounded-2xl bg-white border border-slate-200/90 p-3 sm:p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between">
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>{STUDIO_DEMO ? "Demo cards" : "Live on App"}</span>
+              <span className="w-2 h-2 rounded-full bg-selected" />
+              <span>{STUDIO_DEMO ? "Food cards" : "Live on App"}</span>
             </div>
             <div className="text-2xl font-bold text-brand-navy mt-0.5">
               {stats.total}
@@ -112,41 +116,41 @@ export default function WorkspaceOverview({
               {stats.hacks} hacks · {stats.recipes} recipes
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-icon-well text-brand-navy flex items-center justify-center">
+          <div className="hidden shrink-0 sm:flex w-10 h-10 rounded-xl bg-icon-well text-brand-navy items-center justify-center">
             <Storefront className="w-5 h-5" weight="duotone" />
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between">
+        <div className="rounded-2xl bg-white border border-slate-200/90 p-3 sm:p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between">
           <div>
             <div className="text-xs font-medium text-slate-500">
               Avg Calories
             </div>
             <div className="text-2xl font-bold text-brand-navy mt-0.5">
-              {stats.avgCal}
+              {stats.avgCal.value ?? "—"}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
-              kcal per dish
+              kcal per recorded dish · {stats.avgCal.count} with data
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent-ink flex items-center justify-center">
+          <div className="hidden shrink-0 sm:flex w-10 h-10 rounded-xl bg-accent-soft text-accent-ink items-center justify-center">
             <Fire className="w-5 h-5" weight="duotone" />
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between">
+        <div className="rounded-2xl bg-white border border-slate-200/90 p-3 sm:p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between">
           <div>
             <div className="text-xs font-medium text-slate-500">
               Avg Protein
             </div>
             <div className="text-2xl font-bold text-brand-navy mt-0.5">
-              {stats.avgProtein}g
+              {stats.avgProtein.value==null?"—":stats.avgProtein.value+"g"}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
-              across {stats.total} cards
+              across {stats.avgProtein.count} cards with data
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-icon-well text-brand-navy flex items-center justify-center">
+          <div className="hidden shrink-0 sm:flex w-10 h-10 rounded-xl bg-icon-well text-brand-navy items-center justify-center">
             <Barbell className="w-5 h-5" weight="duotone" />
           </div>
         </div>
@@ -154,7 +158,7 @@ export default function WorkspaceOverview({
         <button
           type="button"
           onClick={onOpenLibrary}
-          className="text-left rounded-2xl bg-white border border-slate-200/90 hover:border-primary p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between transition"
+          className="text-left rounded-2xl bg-white border border-slate-200/90 hover:border-primary p-3 sm:p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between transition"
         >
           <div>
             <div className="text-xs font-medium text-slate-500">
@@ -167,7 +171,7 @@ export default function WorkspaceOverview({
               Open Library →
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-slate-100 text-brand-navy flex items-center justify-center">
+          <div className="hidden shrink-0 sm:flex w-10 h-10 rounded-xl bg-slate-100 text-brand-navy items-center justify-center">
             <BookmarkSimple className="w-5 h-5" weight="duotone" />
           </div>
         </button>
@@ -178,41 +182,27 @@ export default function WorkspaceOverview({
         <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="inline-flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="w-2 h-2 rounded-full bg-selected" />
               <h2 className="text-sm font-bold text-brand-navy">
-                {STUDIO_DEMO ? "Demo food cards" : "Live Foods on App"}
+                {STUDIO_DEMO ? "Food cards" : "Live Foods on App"}
               </h2>
             </div>
-            <div className="inline-flex p-0.5 rounded-full bg-slate-100">
-              {[
-                { id: "all" as const, label: `All (${cards.length})` },
-                { id: "food_hack" as const, label: `Fast-Food Hacks (${stats.hacks})` },
-                { id: "recipe" as const, label: `Recipes (${stats.recipes})` },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setFilter(t.id)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition ${
-                    filter === t.id
-                      ? "bg-white text-brand-navy shadow-2xs font-semibold"
-                      : "text-slate-500 hover:text-brand-navy"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+            <StudioTypeFilter title="Filter food cards" value={filter} all="all" onChange={setFilter} options={[
+              {id:"all",label:"All",count:cards.length},
+              {id:"food_hack",label:"Fast-Food Hacks",count:stats.hacks},
+              {id:"recipe",label:"Recipes",count:stats.recipes},
+            ]} />
+            <span className="text-xs text-text-secondary">{filtered.length} shown{STUDIO_DEMO?" · Stored here":""}</span>
           </div>
 
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <div className="relative min-w-0 flex-1 sm:w-60">
               <MagnifyingGlass className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <Input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={STUDIO_DEMO ? "Search demo dishes…" : "Search live dishes…"}
+                aria-label="Search dishes" placeholder="Search dishes…"
                 className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-primary"
               />
             </div>
@@ -283,18 +273,21 @@ export default function WorkspaceOverview({
                       }
                     }
                     ingredients={card.ingredients}
+                    nutritionPending={(['calories','protein_g','carbs_g','fat_g'] as const).some(key=>nutritionReading(card,key)===undefined)}
                     steps={card.steps}
                   />
                   <div className="flex items-center justify-between px-1">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0D6E52]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      {STUDIO_DEMO ? "Demo" : "Live on App"}
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-positive-ink">
+                      <span className="w-1.5 h-1.5 rounded-full bg-selected" />
+                      {reviewFor(card.id) ? STATUS_LABEL[reviewFor(card.id)!.status] : STUDIO_DEMO ? "In workspace" : "Live on App"}
                     </span>
                     <div className="flex items-center gap-1.5">
+                      {reviewLocked(card.id) && <a className="inline-flex min-h-11 items-center justify-center rounded-full border border-border-default px-2.5 text-xs font-semibold text-primary" href={`/review/${encodeURIComponent(reviewFor(card.id)!.id)}`}>Review</a>}
                       <button
                         type="button"
+                        disabled={reviewLocked(card.id)} title={reviewLocked(card.id)?"Return to draft in Review to edit":undefined}
                         onClick={() => onEditCard(card)}
-                        className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:border-primary text-[11px] font-medium text-brand-navy inline-flex items-center gap-1 transition"
+                        className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:border-primary text-[11px] font-medium text-brand-navy inline-flex items-center gap-1 transition disabled:opacity-40"
                       >
                         <PencilSimple className="w-3 h-3" />
                         <span>Edit</span>
@@ -309,9 +302,9 @@ export default function WorkspaceOverview({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteCard(card.id)}
+                        disabled={reviewLocked(card.id)} onClick={() => onDeleteCard(card.id)}
                         aria-label={`Delete ${card.title}`}
-                        className="h-7 w-7 rounded-full border border-slate-200 bg-white hover:border-red-500 hover:text-red-600 text-slate-400 inline-flex items-center justify-center transition"
+                        className="h-7 w-7 rounded-full border border-slate-200 bg-white hover:border-red-500 hover:text-red-600 text-slate-400 inline-flex items-center justify-center transition disabled:opacity-40"
                       >
                         <Trash className="w-3.5 h-3.5" />
                       </button>
@@ -323,15 +316,15 @@ export default function WorkspaceOverview({
           </div>
         ) : (
           <div className="w-full min-w-0 max-w-full overflow-x-auto">
-            <table aria-label="Content library table" className="w-full text-left border-collapse">
+            <table aria-label="Content library table" className="w-full table-fixed text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th scope="col" className="px-3 py-3 sm:px-5">Dish</th>
-                  <th scope="col" className="hidden px-4 py-3 sm:table-cell">Type</th>
-                  <th scope="col" className="hidden px-4 py-3 lg:table-cell">Restaurant / Tags</th>
-                  <th scope="col" className="hidden px-4 py-3 sm:table-cell">Nutrition</th>
-                  <th scope="col" className="hidden px-4 py-3 xl:table-cell">Content</th>
-                  <th scope="col" className="px-3 py-3 text-right sm:px-5">Actions</th>
+                  <th scope="col" className="px-3 py-3 lg:px-5">Dish</th>
+                  <th scope="col" className="hidden px-2 py-3 sm:w-[116px] sm:table-cell lg:px-4">Type</th>
+                  <th scope="col" className="hidden px-4 py-3 lg:w-[140px] lg:table-cell xl:w-[180px]">Restaurant / Tags</th>
+                  <th scope="col" className="hidden px-2 py-3 sm:w-[150px] sm:table-cell lg:w-[180px] lg:px-4">Nutrition</th>
+                  <th scope="col" className="hidden px-4 py-3 xl:w-[100px] xl:table-cell">Content</th>
+                  <th scope="col" className="w-[118px] px-3 py-3 text-right sm:w-[166px] lg:w-[190px]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -342,8 +335,8 @@ export default function WorkspaceOverview({
                       key={card.id}
                       className="hover:bg-slate-50/70 transition-colors"
                     >
-                      <td className="px-3 py-3 sm:px-5">
-                        <div className="flex min-w-[130px] items-center gap-2 sm:min-w-[190px] sm:gap-3">
+                      <td className="px-3 py-3 lg:px-5">
+                        <div className="flex min-w-0 items-center gap-2 lg:gap-3">
                           <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
                             {imgSrc ? (
                               <img
@@ -356,9 +349,10 @@ export default function WorkspaceOverview({
                             )}
                           </div>
                           <div className="min-w-0">
-                            <div className="font-semibold text-text-primary truncate">
+                            <div className="font-semibold text-text-primary line-clamp-2 break-words" title={card.title}>
                               {card.title}
                             </div>
+                            {reviewFor(card.id) && <span className="text-[11px] font-semibold text-primary">{STATUS_LABEL[reviewFor(card.id)!.status]}</span>}
                             {card.subtitle && (
                               <div className="text-[11px] text-slate-500 truncate max-w-[240px]">
                                 {card.subtitle}
@@ -368,11 +362,11 @@ export default function WorkspaceOverview({
                         </div>
                       </td>
 
-                      <td className="hidden px-4 py-3.5 whitespace-nowrap sm:table-cell">
+                      <td className="hidden px-2 py-3.5 whitespace-nowrap sm:table-cell lg:px-4">
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                             card.card_type === "food_hack"
-                              ? "bg-[#D1F2E4] text-[#0D6E52]"
+                              ? "bg-positive text-positive-ink"
                               : "bg-[#FDECE3] text-[#9A4D2A]"
                           }`}
                         >
@@ -382,7 +376,7 @@ export default function WorkspaceOverview({
                         </span>
                       </td>
 
-                      <td className="hidden px-4 py-3.5 whitespace-nowrap lg:table-cell">
+                      <td className="hidden px-4 py-3.5 lg:table-cell">
                         {card.card_type === "food_hack" ? (
                           <div className="inline-flex items-center gap-2">
                             <RestaurantLogo
@@ -412,14 +406,12 @@ export default function WorkspaceOverview({
                         )}
                       </td>
 
-                      <td className="hidden px-4 py-3.5 whitespace-nowrap sm:table-cell font-mono tabular-nums">
+                      <td className="hidden px-2 py-3.5 sm:table-cell font-mono tabular-nums lg:px-4">
                         <span className="font-semibold text-brand-navy">
-                          {card.totals?.calories ?? 0} kcal
+                          {nutritionReading(card,"calories") == null?"Not calculated":nutritionReading(card,"calories")+" kcal"}
                         </span>
-                        <span className="text-slate-400 ml-1.5 text-[11px]">
-                          {card.totals?.protein_g ?? 0}P ·{" "}
-                          {card.totals?.carbs_g ?? 0}C ·{" "}
-                          {card.totals?.fat_g ?? 0}F
+                        <span className="block break-words text-slate-500 text-[11px]">
+                          {(["protein_g","carbs_g","fat_g"] as const).map((key,i)=>nutritionReading(card,key)==null?"—":nutritionReading(card,key)+["P","C","F"][i]).join(" · ")}
                         </span>
                       </td>
 
@@ -428,12 +420,14 @@ export default function WorkspaceOverview({
                         steps
                       </td>
 
-                      <td className="whitespace-nowrap px-3 py-3 text-right sm:px-5">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="px-3 py-3 text-right">
+                        <div className="inline-flex w-[92px] flex-wrap items-center justify-end gap-1 sm:w-auto">
+                          {reviewLocked(card.id) && <a className="inline-flex min-h-11 items-center justify-center rounded-full border border-border-default px-2.5 text-xs font-semibold text-primary" href={`/review/${encodeURIComponent(reviewFor(card.id)!.id)}`}>Review</a>}
                           <button
                             type="button"
-                            onClick={() => onEditCard(card)}
-                            className="h-7 px-2.5 rounded-lg border border-slate-200 hover:border-primary text-[11px] font-medium text-brand-navy inline-flex items-center gap-1 transition"
+                            disabled={reviewLocked(card.id)} title={reviewLocked(card.id)?"Return to draft in Review to edit":undefined}
+                        onClick={() => onEditCard(card)}
+                            className="min-h-11 basis-full whitespace-nowrap rounded-lg border border-border-default px-2.5 text-xs font-semibold text-brand-navy inline-flex items-center justify-center gap-1 transition hover:border-primary disabled:opacity-40 sm:basis-auto"
                           >
                             <PencilSimple className="w-3 h-3" />
                             <span>Edit</span>
@@ -442,15 +436,15 @@ export default function WorkspaceOverview({
                             type="button"
                             onClick={() => exportRow(card)}
                             title="Export JSON"
-                            className="h-7 w-7 rounded-full border border-slate-200 hover:border-primary text-slate-600 inline-flex items-center justify-center transition"
+                            className="size-11 shrink-0 rounded-full border border-border-default hover:border-primary text-brand-navy inline-flex items-center justify-center transition" aria-label="Export JSON"
                           >
                             <DownloadSimple className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => onDeleteCard(card.id)}
+                            disabled={reviewLocked(card.id)} onClick={() => onDeleteCard(card.id)}
                             title="Delete Card"
-                            className="h-7 w-7 rounded-full border border-slate-200 hover:border-red-500 hover:text-red-600 text-slate-400 inline-flex items-center justify-center transition"
+                            className="size-11 shrink-0 rounded-full border border-border-default hover:border-red-500 hover:text-red-600 text-text-secondary inline-flex items-center justify-center transition disabled:opacity-40" aria-label="Delete Card"
                           >
                             <Trash className="w-3.5 h-3.5" />
                           </button>

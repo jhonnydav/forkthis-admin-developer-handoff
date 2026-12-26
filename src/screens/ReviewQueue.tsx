@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { canRoleDispatch, dispatchContent, useContentItems } from '@/state/contentStore'
+import { titleFor, KIND_LABEL } from '@/lib/contentDisplay'
+import { Input } from '@/components/ui/Field'
+import { useStudioReviews } from '@/state/studioReviews'
+import { publishBlockers } from '@/lib/publishReadiness'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { AppIcons } from '@/theme/icons'
 import { useRole } from '@/state/session'
 import { clearCuts as clearCatalogueCuts, useFilters } from '@/state/filtersStore'
 import { useSettings } from '@/state/settingsStore'
@@ -23,6 +29,7 @@ import { BulkBar } from '@/screens/queue/BulkBar'
 export function ReviewQueue() {
   const items = useContentItems()
   const assets = useAssets()
+  const studioReviews=useStudioReviews()
   const role = useRole()
   const { requiredForPublish } = useSettings()
   const navigate = useNavigate()
@@ -35,7 +42,7 @@ export function ReviewQueue() {
   /** The content list already had bulk status change; the queue — where a
    * reviewer actually works through a backlog — did not, so clearing ten
    * approvals meant ten round trips through the detail screen. */
-  const canBulk = role === 'admin' && canRoleDispatch(role, 'bulkSetStatus')
+  const canApproveBulk = role === 'admin' && canRoleDispatch(role, 'bulkSetStatus')
 
   /**
    * Kind, author and category come from the console-wide catalogue filters
@@ -58,7 +65,12 @@ export function ReviewQueue() {
    * in the console.
    */
   const [params, setParams] = useSearchParams()
-  const cuts = cutsFrom(params)
+  const stage=params.get('stage')==='publish'?'publish':'review'
+  const canBulk=stage==='review'&&canApproveBulk
+  const urlCuts=cutsFrom(params)
+  const cuts=stage==='publish'?{...urlCuts,age:'all' as const}:urlCuts
+  const query=params.get('q')??''
+  const term=query.trim().toLowerCase()
   const oldestFirst = params.get('order') !== 'newest'
 
   const patch = (next: Record<string, string | null>) => {
@@ -73,19 +85,19 @@ export function ReviewQueue() {
   /** In review after the catalogue cuts — the base every page-local count is
    * taken from. */
   const catalogued = useMemo(
-    () => filterContent(items, catalogueCuts).filter((i) => i.status === 'in_review'),
+    () => filterContent(items, catalogueCuts).filter((i) => i.status === (stage==='publish'?'approved':'in_review') && (!term || [titleFor(i),KIND_LABEL[i.kind],i.author].some(value=>value.toLowerCase().includes(term)))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, globalFilters],
+    [items, globalFilters,stage,term],
   )
 
   const queue = useMemo(
     () =>
       applyCuts(catalogued, assets, cuts).sort((a, b) => {
-        const diff = new Date(waitingSince(a)).getTime() - new Date(waitingSince(b)).getTime()
+        const diff = new Date(stage==='publish'?a.updatedAt:waitingSince(a)).getTime() - new Date(stage==='publish'?b.updatedAt:waitingSince(b)).getTime()
         return oldestFirst ? diff : -diff
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalogued, assets, cuts.age, cuts.source, cuts.image, oldestFirst],
+    [catalogued, assets, cuts.age, cuts.source, cuts.image, oldestFirst,stage],
   )
 
   const counts = useMemo(
@@ -99,10 +111,12 @@ export function ReviewQueue() {
    * whether the queue is under control. */
   const inReview = useMemo(() => items.filter((i) => i.status === 'in_review'), [items])
   const totalInReview = inReview.length
+  const approved = useMemo(()=>items.filter(item => item.status === 'approved'),[items])
+  const blockersById=useMemo(()=>new Map(approved.map(item=>[item.id,publishBlockers(item,requiredForPublish,studioReviews,assets).length])),[approved,requiredForPublish,studioReviews,assets])
 
   const flagsById = useMemo(
-    () => new Map<string, QueueFlag[]>(inReview.map((i) => [i.id, queueFlags(i, assets, requiredForPublish)])),
-    [inReview, assets, requiredForPublish],
+    () => new Map<string, QueueFlag[]>([...inReview,...approved].map((i) => [i.id, queueFlags(i, assets, requiredForPublish)])),
+    [inReview,approved,assets, requiredForPublish],
   )
 
   const summary = useMemo((): BacklogSummary => {
@@ -151,31 +165,35 @@ export function ReviewQueue() {
       return next
     })
 
-  const clearCuts = () => patch({ age: null, source: null, image: null })
+  const clearCuts = () => patch({ ...(stage==='review'?{age:null}:{}),source:null,image:null,q:null })
   const showBar = canBulk && selectedRows.length > 0
 
   return (
-    // Room under the last card so the floating bulk bar never covers it —
-    // sized for its confirm state, which wraps to two rows on a phone.
-    <div className={showBar ? 'pb-40' : undefined}>
+    <div className="min-w-0 pb-6">
       <QueueHeader
         summary={summary}
         shown={queue.length}
         oldestFirst={oldestFirst}
-        onStart={queue.length > 0 ? () => navigate(`/review/${queue[0].id}`) : undefined}
+        stage={stage}
+        approvedCount={approved.length}
+        onStage={next=>{if(next!==stage){setSelected(new Set());patch({stage:next==='publish'?'publish':null})}}}
+        onStart={queue.length > 0 ? () => navigate(`/review/${encodeURIComponent(queue[0].id)}`) : undefined}
       />
 
       {approvedCount !== null && <ApprovedNotice count={approvedCount} onDismiss={() => setApprovedCount(null)} />}
 
-      <QueueFilters cuts={cuts} counts={counts} oldestFirst={oldestFirst} canBulk={canBulk} onPatch={patch} />
-
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+        <div className="relative w-full sm:w-64 sm:shrink-0"><HugeiconsIcon icon={AppIcons.search} size={17} strokeWidth={1.8} aria-hidden className="pointer-events-none absolute left-3 top-3.5 text-text-secondary"/><Input type="search" aria-label="Search review items" placeholder="Search title, type or author" value={query} onChange={event=>patch({q:event.target.value||null})} className="w-full pl-10 pr-3"/></div>
+        <div className="min-w-0 flex-1"><QueueFilters cuts={cuts} counts={counts} oldestFirst={oldestFirst} canBulk={canBulk} onPatch={patch} showAge={stage==='review'}/></div>
+      </div>
+      {showBar && <BulkBar selectedIds={selectedRows.map(i=>i.id)} flaggedIds={flaggedIds} onApprove={approveSelected} onClear={()=>setSelected(new Set())} onOpen={id=>navigate(`/review/${encodeURIComponent(id)}`)}/>}
       {queue.length === 0 ? (
         <QueueEmpty
           // Only when nothing at all is waiting: a view emptied by a filter is
           // not a caught-up reviewer, and saying so would hide the backlog.
-          state={caughtUp && totalInReview === 0 ? 'caughtUp' : totalInReview > 0 ? 'filtered' : 'nothing'}
+          state={stage==='publish' ? approved.length>0?'filtered':'nothingApproved' : caughtUp && totalInReview === 0 ? 'caughtUp' : totalInReview > 0 ? 'filtered' : 'nothing'}
           decidedNote={decidedNote}
-          localCutsActive={activeCutCount(cuts) > 0}
+          localCutsActive={activeCutCount(cuts) > 0 || Boolean(term)}
           catalogueCutsActive={hasCatalogueCut(catalogueCuts)}
           onClearCuts={clearCuts}
           // Status is excluded here, so clearing it would change other pages
@@ -190,18 +208,12 @@ export function ReviewQueue() {
           selected={selected}
           onToggle={toggle}
           onToggleAll={toggleAllVisible}
+          approved={stage==='publish'}
+          publishBlockers={blockersById}
         />
       )}
 
-      {showBar && (
-        <BulkBar
-          selectedIds={selectedRows.map((i) => i.id)}
-          flaggedIds={flaggedIds}
-          onApprove={approveSelected}
-          onClear={() => setSelected(new Set())}
-          onOpen={(id) => navigate(`/review/${id}`)}
-        />
-      )}
+
     </div>
   )
 }

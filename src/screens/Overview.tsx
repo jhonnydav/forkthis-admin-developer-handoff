@@ -15,20 +15,24 @@ import { pipelineCounts, staleInReview } from '@/lib/metrics/content'
 import { zeroResultSearches } from '@/lib/metrics/ai'
 import { tracking } from '@/data/tracking'
 import { trackingFor } from '@/lib/metrics/tracking'
-import { trendSentence, plural } from '@/lib/plain'
+import { plural } from '@/lib/plain'
 import { activeUsersIn, dauSeries } from '@/lib/metrics/users'
-import { delta, rangeLength } from '@/lib/metrics/window'
+import { rangeLength } from '@/lib/metrics/window'
 import { LineChart } from '@/components/chart/LineChart'
+import { Donut } from '@/components/chart/Donut'
+import { activeBreakdown } from '@/lib/metrics/traffic'
+import { entryPoints } from '@/lib/metrics/engagement'
 import { AnimatedFigure } from '@/components/chart/AnimatedFigure'
-import { DeltaChip, StatTile } from '@/components/chart/StatTile'
+import { DeltaChip } from '@/components/chart/StatTile'
 import { WaitingStrip, type Attention } from '@/screens/overview/WaitingStrip'
 import { pageViews } from '@/data/pages'
 import { journeysOf, visitFunnel } from '@/lib/metrics/journeys'
 import { pageViewsFor, staysIn } from '@/lib/metrics/pages'
-import { fmtCount } from '@/components/chart/primitives'
-import { ChartFrame, shortDate } from '@/components/chart/primitives'
+import { fmtCount, fmtPct } from '@/components/chart/primitives'
+import { ChartFrame, shortDate, ORANGE_ANALYTICS_PALETTE } from '@/components/chart/primitives'
 import { FilterBar } from '@/components/chart/FilterBar'
-import { ContentLeaders, DemoAnalytics, VisitDropCard } from '@/components/chart/DashboardHighlights'
+import { DemoAnalytics } from '@/components/chart/DashboardHighlights'
+import { KIND_ROUTE } from '@/lib/contentDisplay'
 import { contentLeaders, largestVisitDrop, registeredThrough } from '@/lib/metrics/analyticsHighlights'
 
 /**
@@ -59,29 +63,29 @@ const SIGNS: Record<
   },
   setUp: {
     title: 'Finished setting up',
-    caption: () => 'of new sign-ups',
+    caption: () => 'of registered profiles · all time',
     help: 'The first questions people answer when they join.',
   },
   comeBack: {
     title: 'Coming back',
-    caption: () => 'return the following week',
+    caption: () => 'return the next week · complete cohorts',
     help: 'A good sign that the app is useful.',
   },
   track: {
-    title: 'Logging their food',
-    caption: () => 'of active people log meals',
+    title: 'Logging activity',
+    caption: () => 'of active people logged an entry',
     help: 'Logging is the habit the app is built around.',
   },
 }
 
-const PLAIN_VERDICT: Record<Verdict, { label: string; glyph: string; tone: string }> = {
-  good: { label: 'Going well', glyph: '✓', tone: 'bg-positive-ink/10 text-positive-ink' },
+const PLAIN_VERDICT: Record<Verdict, { label: string; icon: keyof typeof AppIcons; tone: string }> = {
+  good: { label: 'Going well', icon: 'done', tone: 'bg-positive text-positive-ink' },
   watch: {
     label: 'Keep an eye on it',
-    glyph: '●',
+    icon: 'info',
     tone: 'bg-status-review-fill text-status-review-text',
   },
-  act: { label: 'Needs help', glyph: '!', tone: 'bg-error-red/10 text-error-red' },
+  act: { label: 'Needs help', icon: 'alert', tone: 'bg-error-red/10 text-error-red' },
 }
 
 function PlainVerdict({ verdict }: { verdict: Verdict | null }) {
@@ -92,14 +96,45 @@ function PlainVerdict({ verdict }: { verdict: Verdict | null }) {
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold',
+        'inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
         v.tone,
       )}
     >
-      <span aria-hidden>{v.glyph}</span>
+      <HugeiconsIcon icon={AppIcons[v.icon]} size={13} strokeWidth={1.8} aria-hidden />
       {v.label}
     </span>
   )
+}
+
+/** Local catalogue categories partition the published item set, so a single
+ * composition ring is more honest and compact than three unrelated meters. */
+function LibraryComposition({ live }: {
+  live: { recipes: number; hacks: number; restaurants: number }
+}) {
+  const values = [
+    { label: 'Recipes', n: live.recipes, color: 'var(--color-primary)' },
+    { label: 'Fast hacks', n: live.hacks, color: 'var(--color-accent)' },
+    { label: 'Restaurants', n: live.restaurants, color: '#5D89C6' },
+  ]
+  const sum = values.reduce((total,row)=>total+row.n,0)
+  let offset = 0
+  return <Panel as="section" padding="none" aria-label="Your library" className="min-w-0 border border-border-default p-4 shadow-none sm:p-5">
+    <div className="flex items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-brand-navy">What is in the app</h2><p className="mt-0.5 text-xs text-text-secondary">Published in this browser</p></div><Link to="/content" aria-label="Open the catalogue" className="rounded-full p-1.5 text-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-focus"><HugeiconsIcon icon={AppIcons.next} size={16} strokeWidth={1.8} aria-hidden/></Link></div>
+    <div className="mt-3 grid grid-cols-[92px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[120px_minmax(0,1fr)]">
+      <div className="relative aspect-square" aria-hidden><svg viewBox="0 0 100 100" className="size-full -rotate-90"><circle cx="50" cy="50" r="39" fill="none" stroke="var(--color-background-warm)" strokeWidth="15" />{values.map(row=>{const share=sum?row.n/sum*100:0;const start=offset;offset+=share;return <circle key={row.label} data-library-segment data-value={row.n} data-share={share} cx="50" cy="50" r="39" pathLength="100" fill="none" stroke={row.color} strokeWidth="15" strokeDasharray={`${share} ${100-share}`} strokeDashoffset={-start} opacity={share>0?1:0}/>})}</svg><span className="absolute inset-0 flex flex-col items-center justify-center leading-none"><strong className="text-[21px] font-semibold tabular-nums text-brand-navy">{fmtCount(sum)}</strong><span className="mt-0.5 text-[10px] text-text-secondary">total</span></span></div>
+      <span className="sr-only">Published total: {fmtCount(sum)}</span><dl className="grid min-w-0 gap-2">{values.map(row=><div key={row.label} className="flex min-w-0 items-center gap-1.5 text-[12px]"><span aria-hidden className="size-2 shrink-0 rounded-full" style={{backgroundColor:row.color}}/><dt className="min-w-0 flex-1 text-text-secondary">{row.label}</dt><dd className="font-semibold tabular-nums text-brand-navy">{fmtCount(row.n)}</dd></div>)}</dl>
+    </div>
+    <p className="mt-4 border-t border-border-divider pt-2.5 text-xs text-text-secondary">Published recipes, Fast Hacks and restaurants.</p>
+  </Panel>
+}
+
+function OverviewContentLeaders({ data }: { data: ReturnType<typeof contentLeaders> }) {
+  const rows = [
+    {label:'Most opened recipe', title:data.recipe?.title, views:data.recipe?.views, href:data.recipe ? `/content/${KIND_ROUTE.recipe}/${data.recipe.id}` : null},
+    {label:'Most opened fast hack', title:data.hack?.title, views:data.hack?.views, href:data.hack ? `/content/${KIND_ROUTE.hack}/${data.hack.id}` : null},
+    {label:'Top restaurant by hack opens', title:data.restaurant?.name, views:data.restaurant?.views, href:null},
+  ]
+  return <Panel as="section" padding="none" aria-label="Most used content" className="min-w-0 border border-border-default p-4 shadow-none sm:p-5 "><div className="flex items-center justify-between gap-2"><h2 className="text-base font-semibold text-brand-navy">Most used content</h2><Link to="/performance" aria-label="Content analytics" className="rounded-full p-1.5 text-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-focus"><HugeiconsIcon icon={AppIcons.next} size={16} strokeWidth={1.8} aria-hidden/></Link></div><div className="mt-1 divide-y divide-border-divider">{rows.map(row=><div key={row.label} className="flex min-w-0 items-center justify-between gap-2 py-2"><div className="min-w-0"><h3 className="text-[10px] font-medium text-text-secondary">{row.label}</h3><div className="mt-0.5 break-words text-[12px] font-semibold leading-snug text-brand-navy">{row.href ? <Link to={row.href} className="underline-offset-2 hover:underline focus-visible:underline">{row.title}</Link> : row.title || 'No opens yet'}</div></div>{row.title && <div className="shrink-0 text-right"><div className="text-[15px] font-semibold leading-tight tabular-nums text-brand-navy">{fmtCount(row.views??0)}</div><span className="text-[10px] text-text-secondary">opens</span></div>}</div>)}</div></Panel>
 }
 
 export function Overview() {
@@ -135,7 +170,9 @@ export function Overview() {
     }
   }, [items])
 
-  const signs = readout.questions.filter((q) => q.key in SIGNS)
+  const signs = readout.questions.filter((q) => q.key in SIGNS).map(q=>q.key === 'setUp' && pop.users.length === 0 ? {...q,value:'—',verdict:null,delta:null} : q)
+  const activeSign = signs.find(q=>q.key === 'showUp')
+  const engagementSigns = signs.filter(q=>q.key !== 'showUp')
   const act = signs.filter((q) => q.verdict === 'act').length
   const watch = signs.filter((q) => q.verdict === 'watch').length
 
@@ -146,8 +183,8 @@ export function Overview() {
       label: plural(pipeline.in_review, 'item') + ' to review',
       detail:
         stale > 0
-          ? `${stale} ${stale === 1 ? 'has' : 'have'} been waiting more than 3 days.`
-          : 'New recipes and hacks waiting for your OK.',
+          ? `${stale} waiting over 3 days`
+          : 'Approval pending',
       href: '/review',
       cta: 'Review them',
       icon: 'reviewQueue',
@@ -157,7 +194,7 @@ export function Overview() {
       key: 'images',
       count: imageGaps,
       label: plural(imageGaps, 'item') + ' missing a photo',
-      detail: 'These cannot go live until they have an image.',
+      detail: 'Required before publishing',
       href: '/media/queue',
       cta: 'Add photos',
       icon: 'media',
@@ -167,7 +204,7 @@ export function Overview() {
       count: emptyTotal,
       label: plural(emptyTotal, 'search', 'searches') + ' found nothing',
       detail: emptySearches[0]
-        ? `People most wanted “${emptySearches[0].label}”. Writing it would help.`
+        ? `Top request: ${emptySearches[0].label}`
         : 'Nothing people looked for went unanswered.',
       href: emptySearches[0]
         ? `/content/hacks/new?title=${encodeURIComponent(emptySearches[0].label)}`
@@ -191,6 +228,11 @@ export function Overview() {
   const drop = largestVisitDrop(funnel)
   const leaders = useMemo(() => contentLeaders(pop, items.filter(i => i.status === 'published'), range), [pop, items, range])
   const total = registeredThrough(pop, range)
+  const audienceMix = useMemo(() => activeBreakdown(pop, range), [pop, range])
+  const mix = [{label:'New in period',value:audienceMix.newlyJoined},{label:'Returning',value:audienceMix.returning}]
+  const entries = useMemo(() => entryPoints(pop, range), [pop, range])
+  const entryTail = entries.slice(3).reduce((sum,row)=>sum+row.value,0)
+  const entrySlices = [...entries.slice(0,3), ...(entryTail ? [{label:'Other sources',value:entryTail,colorIndex:ORANGE_ANALYTICS_PALETTE.length}] : [])]
 
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
   const timer = useRef<number | undefined>(undefined)
@@ -207,117 +249,55 @@ export function Overview() {
     timer.current = window.setTimeout(() => setCopied('idle'), 2500)
   }
 
-  const healthTone =
-    act > 0 ? 'bg-error-red/10 text-error-red' : watch > 0 ? 'bg-status-review-fill text-status-review-text' : 'bg-positive text-positive-ink'
+  const hasReadout = signs.some(sign => sign.verdict !== null)
+  const healthTone = !hasReadout ? 'bg-background-warm text-text-secondary' : act > 0 ? 'bg-error-red/10 text-error-red' : watch > 0 ? 'bg-status-review-fill text-status-review-text' : 'bg-positive text-positive-ink'
 
   return (
-    <div>
+    <div className="analytics-page min-w-0 space-y-6">
       {/* The title and the filters share one row, so the figures start straight away. */}
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-[28px] font-medium leading-tight tracking-[-0.045em] text-brand-navy">Overview</h1>
-          <DemoAnalytics />
-          <span className={clsx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold', healthTone)}>
-            <span aria-hidden>{act > 0 ? '!' : watch > 0 ? '●' : '✓'}</span>
+          <span className={clsx('inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold', healthTone)}>
+            <HugeiconsIcon icon={AppIcons[!hasReadout ? 'info' : act > 0 ? 'alert' : watch > 0 ? 'info' : 'done']} size={14} strokeWidth={1.8} aria-hidden/>
             {headline}
           </span>
         </div>
         <FilterBar compact families={['audience']} />
       </header>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <StatTile label="Total users" value={fmtCount(total)} sub="Registered through the end of this period" href="/users" />
-        <StatTile label="Active people" value={fmtCount(activeNow)} sub="Unique people who visited in this period" href="/users" />
-        <VisitDropCard drop={drop} />
+      <Panel as="section" padding="none" aria-label="Overview headline metrics" className="grid min-w-0 grid-cols-2 overflow-hidden border border-border-default shadow-none md:grid-cols-3">
+        <Link to="/users" className="min-w-0 p-3 text-left outline-none hover:bg-background-warm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus sm:p-5"><h2 className="text-[12px] font-medium text-text-secondary">Total users</h2><AnimatedFigure text={fmtCount(total)} className="mt-2 block text-[30px] font-semibold sm:text-[34px] leading-none tracking-[-.04em] tabular-nums text-brand-navy"/><p className="mt-1.5 text-xs text-text-secondary">Registered through period end</p></Link>
+        <section aria-label="People using the app" className="min-w-0 border-l border-border-divider p-3 sm:p-5"><Link to="/users" className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus"><h2 className="text-[12px] font-medium text-text-secondary">Active people</h2><AnimatedFigure text={fmtCount(activeNow)} className="mt-2 block text-[30px] font-semibold sm:text-[34px] leading-none tracking-[-.04em] tabular-nums text-brand-navy"/><p className="mt-1.5 text-xs text-text-secondary">{days}-day unique visitors</p></Link><div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"><PlainVerdict verdict={activeSign?.verdict??null}/>{activeSign?.delta!=null && <DeltaChip delta={activeSign.delta} label="vs before"/>}</div></section>
+        <section aria-label="Biggest drop-off" className="col-span-2 min-w-0 border-t border-border-divider p-3 sm:p-5 md:col-span-1 md:border-l md:border-t-0"><h2 className="text-[12px] font-medium text-text-secondary">Biggest drop-off</h2>{drop?<div className="mt-2 flex items-center gap-3 md:block"><strong className="shrink-0 text-[30px] font-semibold sm:text-[34px] leading-none tracking-[-.04em] tabular-nums text-brand-navy">{fmtPct(drop.pct,0)}</strong><div><p className="text-[12px] font-semibold leading-tight text-brand-navy md:mt-1.5">Before: {drop.to}</p><p className="mt-0.5 text-xs text-text-secondary">{fmtCount(drop.lost)} of {fmtCount(drop.eligible)} visits reaching “{drop.from}” did not reach this stage.</p></div></div>:<p className="mt-2 text-[12px] text-text-secondary">No comparable drop-off</p>}</section>
+      </Panel>
+
+      <section aria-labelledby="activity-heading" className="space-y-3"><h2 id="activity-heading" className="text-[19px] font-bold text-brand-navy">Activity and conversion</h2>
+      <div data-overview-row="activity" className="grid min-w-0 items-stretch gap-4 md:grid-cols-2">
+        <ChartFrame title="Daily active people" emphasis="lead" note="Daily unique people, with an optional previous-period comparison." table={{ headers:['Date','Active people','Period before'], rows:active.map((d,i)=>[shortDate(d.date),d.value,activePrev[i]?.value??'—']) }}><LineChart palette={ORANGE_ANALYTICS_PALETTE} height={185} series={[{label:'This period',points:active},{label:'Period before',points:activePrev,baseline:true}]}/></ChartFrame>
+        <ChartFrame title="From opening the app to saving a dish" emphasis="lead" note={funnel[0]?.reached ? `Share of ${fmtCount(funnel[0].reached)} visits; each stage counts visits with the prior recorded activity. Event order and same-dish matching are not implied.` : 'No visits in this period.'} table={{headers:['Stage','Visits','Of all visits','Drop-off from prior'],rows:funnel.map(step=>[step.label,step.reached,fmtPct(step.reachedPct,1),step.dropOffPct===null?'—':fmtPct(step.dropOffPct,1)])}}>
+          {funnel[0]?.reached ? <div className="flex min-h-[185px] flex-col justify-center">
+            <ol aria-label="Visit funnel stages" className="mx-auto grid w-full max-w-[30rem] grid-cols-4 items-end gap-2 sm:gap-4">{funnel.map(step=><li key={step.label} className="flex min-w-0 flex-col items-center text-center"><span className="mb-1 text-[13px] font-bold tabular-nums text-brand-navy">{fmtCount(step.reached)}</span><span className="mb-1 text-[11px] tabular-nums text-text-secondary">{fmtPct(step.reachedPct,0)}</span><span className="flex h-[106px] w-full items-end justify-center border-b border-border-divider" aria-hidden><span className="block w-full max-w-[48px] rounded-t-md bg-accent" style={{height:`${step.reachedPct}%`}}/></span><span className="mt-1 min-h-10 break-words text-[11px] font-medium leading-tight text-text-secondary">{step.label}</span></li>)}</ol>
+          </div> : <p className="py-10 text-sm text-text-secondary">No visits match the selected dates.</p>}
+        </ChartFrame>
       </div>
-
-      <WaitingStrip items={attention} />
-
-      <h2 className="sr-only">How people are using the app</h2>
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {signs.map((q, i) => {
-          const sign = SIGNS[q.key]
-          return (
-            <Panel
-              key={q.key}
-              as="section"
-              aria-label={sign.title}
-              padding="md"
-              style={{ animationDelay: `${i * 60}ms` }}
-              className="flex animate-fade-up flex-col"
-            >
-              <h3 className="text-[12px] font-semibold text-text-secondary">{sign.title}</h3>
-              <p className="mt-1.5 flex items-baseline gap-2">
-                <AnimatedFigure
-                  text={q.value}
-                  className="text-[32px] font-extrabold leading-none tracking-[-0.03em] text-brand-navy tabular-nums"
-                />
-              </p>
-              <p className="mt-1 text-[12px] leading-snug text-text-secondary">{sign.caption(q, days)}</p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <PlainVerdict verdict={q.verdict} />
-                {q.delta !== null && <DeltaChip delta={q.delta} label="vs before" />}
-              </div>
-            </Panel>
-          )
-        })}
+      <div className="grid min-w-0 items-stretch gap-4 md:grid-cols-2">
+        <ChartFrame title="New and returning active people" note="Distinct people active in the selected period, split by signup inside or before it." table={{headers:['Active people','Count'],rows:mix.map(row=>[row.label,row.value])}}>
+          <Donut palette={ORANGE_ANALYTICS_PALETTE} slices={mix} totalLabel="people" />
+        </ChartFrame>
+        <ChartFrame title="Where visits begin" note="Recorded traffic sources for visits in the selected period; smaller sources grouped as Other." table={{headers:['Source','Visits'],rows:entries.map(row=>[row.label,row.value])}}>
+          <Donut palette={ORANGE_ANALYTICS_PALETTE} slices={entrySlices} totalLabel="visits" />
+        </ChartFrame>
       </div>
-
-      <div className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <ChartFrame
-            title="People using the app each day"
-            emphasis="lead"
-            takeaway={trendSentence('People using the app', delta(activeNow, activeUsersIn(pop, range, 1)), days)}
-            table={{
-              headers: ['Date', 'Active people', 'Period before'],
-              rows: active.map((d, i) => [shortDate(d.date), d.value, activePrev[i]?.value ?? '—']),
-            }}
-          >
-            <LineChart
-              series={[
-                { label: 'This period', points: active },
-                { label: 'Period before', points: activePrev, baseline: true },
-              ]}
-            />
-          </ChartFrame>
-        </div>
-
-        <Panel as="section" padding="lg" aria-label="Your library" className="flex flex-col">
-          <h2 className="text-[16px] font-bold tracking-[-0.02em] text-brand-navy">What is in the app</h2>
-          <p className="mb-3 mt-0.5 text-[12px] text-text-secondary">Published in this browser.</p>
-          <dl className="flex flex-col divide-y divide-border-divider">
-            {[
-              { label: 'Recipes', n: live.recipes, icon: 'recipe' as const },
-              { label: 'Fast hacks', n: live.hacks, icon: 'hack' as const },
-              { label: 'Restaurants', n: live.restaurants, icon: 'restaurant' as const },
-            ].map((r) => (
-              <div key={r.label} className="flex items-center gap-3 py-2.5 first:pt-0">
-                <HugeiconsIcon icon={AppIcons[r.icon]} size={18} strokeWidth={1.8} className="text-text-secondary" />
-                <dt className="flex-1 text-[14px] text-text-primary">{r.label}</dt>
-                <dd className="text-[20px] font-bold tabular-nums text-brand-navy">{r.n}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 rounded-lg bg-background-warm px-3 py-2 text-[12px] leading-relaxed text-text-secondary">
-            {pipeline.draft} {pipeline.draft === 1 ? 'draft' : 'drafts'} in progress, {pipeline.approved} approved and ready to publish.
-          </p>
-          <Link
-            to="/content/recipes"
-            className="mt-3 inline-flex w-fit items-center gap-1 text-[13px] font-semibold text-text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            Open the catalogue <span aria-hidden>→</span>
-          </Link>
-        </Panel>
-      </div>
-
-      <section className="mb-8" aria-labelledby="overview-content-title">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="overview-content-title" className="text-xl font-bold text-brand-navy">Most used content</h2>
-          <Link to="/performance" className="text-sm font-semibold text-primary underline-offset-2 hover:underline">Content analytics →</Link>
-        </div>
-        <ContentLeaders data={leaders} />
       </section>
+
+      <section className="space-y-3" aria-labelledby="attention-heading"><h2 id="attention-heading" className="text-[19px] font-bold text-brand-navy">Engagement & actions</h2><div data-overview-row="actions" className="grid min-w-0 items-stretch gap-4 md:grid-cols-2">
+        <Panel as="section" padding="none" aria-label="Engagement signals" className="min-w-0 border border-border-default p-4 shadow-none sm:p-5"><div className="flex items-center justify-between gap-2"><h2 className="text-base font-semibold text-brand-navy">Engagement signals</h2><Link to="/users" aria-label="View people analytics" className="rounded-full p-1.5 text-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-focus"><HugeiconsIcon icon={AppIcons.next} size={16} strokeWidth={1.8} aria-hidden/></Link></div><div className="mt-1 divide-y divide-border-divider">{engagementSigns.map(q=>{const sign=SIGNS[q.key];return <section key={q.key} aria-label={sign.title} className="flex min-w-0 items-start justify-between gap-3 py-3"><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold leading-tight text-brand-navy">{sign.title}</h3><p className="mt-0.5 text-xs text-text-secondary">{sign.caption(q,days)}</p><div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]"><PlainVerdict verdict={q.verdict}/>{q.delta!==null && <DeltaChip delta={q.delta} label="vs before"/>}</div></div><AnimatedFigure text={q.value} className="shrink-0 text-[25px] font-semibold leading-none tracking-[-.04em] tabular-nums text-brand-navy"/></section>})}</div></Panel>
+        <div className="flex min-w-0 flex-col gap-3"><WaitingStrip items={attention}/><Panel as="section" padding="none" aria-label="Content workflow" className="min-w-0 flex-1 border border-border-default p-4 shadow-none"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-base font-semibold text-brand-navy">Content workflow</h3><span className="text-xs text-text-secondary">Local catalogue</span></div><div className="grid grid-cols-3 gap-2">{[{label:'Draft',count:pipeline.draft,to:'/content'},{label:'In review',count:pipeline.in_review,to:'/review'},{label:'Ready to publish',count:pipeline.approved,to:'/review?stage=publish'}].map(row=><Link key={row.label} to={row.to} className="min-w-0 rounded-lg bg-background-warm p-2.5 focus-visible:ring-2 focus-visible:ring-focus hover:bg-primary-soft"><p className="text-lg font-bold tabular-nums text-brand-navy">{fmtCount(row.count)}</p><p className="mt-0.5 text-[11px] leading-snug text-text-secondary">{row.label}</p></Link>)}</div>{pipeline.unpublished>0&&<p className="mt-2 text-xs text-text-secondary">{fmtCount(pipeline.unpublished)} unpublished items are also retained.</p>}</Panel></div>
+      </div></section>
+      <section aria-labelledby="library-heading" className="space-y-3"><h2 id="library-heading" className="text-[19px] font-bold text-brand-navy">Library performance</h2><div data-overview-row="library" className="grid min-w-0 items-stretch gap-4 md:grid-cols-2">
+        <LibraryComposition live={live}/><OverviewContentLeaders data={leaders}/>
+      </div></section>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border-divider pt-4">
         <Button
@@ -334,6 +314,7 @@ export function Overview() {
           {copied === 'copied' ? 'Summary copied' : copied === 'failed' ? 'Could not copy' : ''}
         </LiveMessage>
       </div>
+      <DemoAnalytics />
     </div>
   )
 }

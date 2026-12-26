@@ -34,7 +34,7 @@ export function Chip({
       : 'border-border-strong bg-surface-card text-text-secondary',
     onClick && !selected && 'hover:border-text-tertiary hover:text-text-primary',
     onClick && 'active:scale-95',
-    onClick && 'outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2',
+    onClick && 'outline-none',
   )
   const inner = (
     <>

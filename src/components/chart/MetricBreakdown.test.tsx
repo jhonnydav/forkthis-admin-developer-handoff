@@ -7,8 +7,8 @@ import { PerformanceTable } from '@/screens/ContentPerformance'
 describe('analytics representations', () => {
   it('shows each breakdown value and share, including small categories', () => {
     render(<MetricBreakdown unit="entries" rows={[{ label: 'Meals', value: 9 }, { label: 'Water', value: 1 }]} />)
-    expect(screen.getByText(/9 · 90%/)).toBeInTheDocument()
-    expect(screen.getByText(/1 · 10%/)).toBeInTheDocument()
+    expect(screen.getByText(/9 \/ 10 · 90%/)).toBeInTheDocument()
+    expect(screen.getByText(/1 \/ 10 · 10%/)).toBeInTheDocument()
   })
 
   it('opens the correct item when two content titles are the same', () => {

@@ -1,3 +1,4 @@
+import policy from "../../prompt-system/plating-policy.json"
 import type { TemplateId } from '@/models/asset'
 
 /**
@@ -38,14 +39,15 @@ function dishPrompt({ dish, components, vessel }: DishSlots): string {
     'Use case: photorealistic-natural',
     'Asset type: nutrition app recipe photography',
     `Primary request: Create a realistic food photograph of ${dish}.`,
-    `Subject: one honest single-serving portion containing ${components}, arranged naturally in one ${vessel === 'bowl' ? 'matte warm-white ceramic bowl' : 'matte warm-white ceramic plate'}.`,
+    `Subject: one honest single-serving portion containing ${components}, with the main portion arranged naturally in one ${vessel === 'bowl' ? 'matte warm-white ceramic bowl' : 'matte warm-white ceramic plate'}.`,
     'Style/medium: natural editorial food photography, credible home-cooked texture, not commercial advertising.',
     'Composition/framing: native 4:3 landscape; subject centered and fills 60-70% of frame; generous breathing room; composition must survive center crops to 1:1 and 16:9.',
-    `Camera: ${CAMERA[vessel]}.`,
-    'Lighting/mood: one soft daylight source from upper left with gentle falloff; calm and warm.',
-    'Scene/backdrop: pale natural wood or warm linen with matte warm-white ceramic.',
+    `Camera: ${vessel !== "bowl" && /\b(shawarma|gyros?|wraps?|burgers?|sandwich(?:es)?|burritos?|subs?)\b/i.test(dish) ? policy.horizontal : CAMERA[vessel]}.`,
+    'Lighting/mood: soft diffuse neutral light; no harsh shadows.',
+    'Scene/backdrop: ' + policy.studioLight,
     'Depth of field: gentle; the whole dish is sharp and only the background softly recedes.',
-    'Constraints: exactly one dish and one vessel; honest portion sizing; physically plausible food; no text or numerals.',
+    policy.plating,
+    'Constraints: one main portion; honest portion sizing; physically plausible food; no text or numerals.',
     'Avoid: hands, faces, people, logos, brand marks, cutlery in action, scattered ingredients, stacked props, garnish drama, steam, black slate, marble, dark moody boards, extreme macro, dramatic low angle, shallow bokeh, flash, rim light, hard highlights, hyper-glossy AI sheen, or watermark.',
   ].join('\n')
 }
@@ -151,8 +153,8 @@ export function containsBrand(prompt: string, brandNames: string[]): string | nu
  * a test can assert the template was not quietly reworded. */
 export const HOUSE_STYLE_MARKERS = [
   'Style/medium: natural editorial food photography, credible home-cooked texture, not commercial advertising.',
-  'Lighting/mood: one soft daylight source from upper left with gentle falloff; calm and warm.',
-  'Scene/backdrop: pale natural wood or warm linen with matte warm-white ceramic.',
+  'Lighting/mood: soft diffuse neutral light; no harsh shadows.',
+  'Scene/backdrop: ' + policy.studioLight,
 ]
 
 export const TEMPLATE_FOR_KIND: Record<'recipe' | 'hack' | 'restaurant', TemplateId> = {
