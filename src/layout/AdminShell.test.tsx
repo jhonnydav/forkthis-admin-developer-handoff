@@ -89,6 +89,15 @@ describe('AdminShell', () => {
     expect(sidebar).not.toHaveAttribute('data-collapsed')
   })
 
+  it('preserves named compact navigation in the creator', async () => {
+    render(<MemoryRouter initialEntries={['/content?create=1']}><Routes><Route element={<AdminShell />}><Route path="/content" element={<div data-focused-creator="true">Creator</div>} /></Route></Routes></MemoryRouter>)
+    const sidebar = screen.getByRole('complementary', { name: 'Admin navigation' })
+    expect(await within(sidebar).findByRole('button', { name: 'Expand navigation' })).toBeInTheDocument()
+    expect(sidebar).toHaveAttribute('data-collapsed', 'true')
+    expect(within(sidebar).getByRole('link', {name:'Content'})).toBeInTheDocument()
+    expect(within(sidebar).getByRole('link', {name:'Feedback'})).toBeInTheDocument()
+  })
+
   it('hides the Settings link from an editor', () => {
     setRole('editor')
     renderShell()

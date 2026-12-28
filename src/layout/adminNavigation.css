@@ -8,15 +8,17 @@
 .admin-nav-tooltip { position:fixed; z-index:90; padding:.375rem .625rem; border-radius:.5rem; transform:translateY(-50%); background:var(--color-primary); color:var(--color-on-primary); box-shadow:0 4px 12px rgb(19 31 56 / .15); font-size:.75rem; font-weight:600; pointer-events:none; white-space:nowrap; }
 
 
-/* Creation is intentionally a focused workspace, without unmounting the
-   active creator or changing its draft/preview state. Hidden chrome is also
-   removed from keyboard navigation by display:none. */
-.admin-shell:has([data-focused-creator="true"]) #admin-navigation,
-.admin-shell:has([data-focused-creator="true"]) [data-admin-global-chrome],
+/* Keep the compact navigation rail available during creation; mobile keeps
+   its drawer trigger. The duplicated workspace tabs, search and breadcrumb
+   can remain quiet without removing access to the rest of Admin. */
 .admin-shell:has([data-focused-creator="true"]) [data-content-workspace-tabs],
 .admin-shell:has([data-focused-creator="true"]) nav[aria-label="Breadcrumb"] {
   display:none;
 }
-.admin-shell:has([data-focused-creator="true"]) #main-content {
-  max-width:1440px;
+@media (min-width:1024px) {
+  .admin-shell:has([data-focused-creator="true"]) [data-admin-global-chrome] { display:none; }
 }
+@media (max-width:1023px) {
+  .admin-shell:has([data-focused-creator="true"]) [data-admin-global-chrome] > div:nth-child(2) { display:none; }
+}
+.admin-shell:has([data-focused-creator="true"]) #main-content { max-width:1440px; }

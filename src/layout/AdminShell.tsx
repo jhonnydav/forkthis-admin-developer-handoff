@@ -99,6 +99,30 @@ export function AdminShell() {
     if (!reduceMotion) void pageTransition.start({opacity: 1, transition: {duration: .22, ease: 'easeOut'}})
     return () => pageTransition.stop()
   }, [location.pathname, pageTransition, reduceMotion])
+  // The creator is embedded in Content and can be opened both from the URL
+  // and from its library. Preserve the user's prior rail preference, and
+  // collapse (rather than hide) the rail when the creator is mounted.
+  const previousRail = useRef<boolean | null>(null)
+  const collapsedRef = useRef(navCollapsed)
+  useEffect(() => { collapsedRef.current = navCollapsed }, [navCollapsed])
+  useEffect(() => {
+    const main = document.getElementById('main-content')
+    if (!main) return
+    const sync = () => {
+      const focused = !!main.querySelector('[data-focused-creator="true"]')
+      if (focused && previousRail.current === null) {
+        previousRail.current = collapsedRef.current
+        setNavCollapsed(true)
+      } else if (!focused && previousRail.current !== null) {
+        setNavCollapsed(previousRail.current)
+        previousRail.current = null
+      }
+    }
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-focused-creator'] })
+    return () => observer.disconnect()
+  }, [role])
   const storageFailing = useStorageFailing()
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
