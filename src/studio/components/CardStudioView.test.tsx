@@ -197,6 +197,23 @@ describe('Search and reuse saved content as a template', () => {
     expect(screen.getByLabelText('Why it works 1')).toHaveValue('Uses one pan.');
   });
 
+  it('keeps all search cards accessible in one horizontal rail with arrow-key selection', async () => {
+    const user = userEvent.setup();
+    render(<CardStudioView {...settings} proposed catalog={[]} />);
+    await user.type(screen.getByRole('searchbox'), 'chicken');
+    const rail = screen.getByRole('list', {name:'Matching templates'});
+    expect(rail).toHaveClass('overflow-x-auto');
+    const results=within(rail).getAllByRole('button');
+    expect(results.length).toBeGreaterThan(1);
+    results[0].focus();
+    await user.keyboard('{ArrowRight}');
+    expect(results[1]).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(results[0]).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('list',{name:'Matching templates'})).not.toBeInTheDocument();
+  });
+
   it('still searches quick templates when the saved catalog is unavailable', async () => {
     const user = userEvent.setup();
     render(<CardStudioView {...settings} catalogStatus="unavailable" />);

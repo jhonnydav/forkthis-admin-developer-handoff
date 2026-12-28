@@ -140,54 +140,64 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
     <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-5">
       {TYPES.map(({kind, name, copy, img}) =>
         <button type="button" key={kind} onClick={() => onChoose(kind)}
-          className={`group flex min-w-0 flex-col items-stretch overflow-hidden rounded-2xl border border-border-default bg-[#F7F7F7] text-left transition-[transform,border-color,box-shadow] motion-safe:hover:-translate-y-0.5 motion-safe:focus-visible:-translate-y-0.5 motion-reduce:transition-none hover:shadow-raised focus-visible:shadow-raised ${kind==="food_hack"?"hover:border-accent-button focus-visible:outline-accent-button":"hover:border-brand-navy focus-visible:outline-brand-navy"} ${FOCUS}`}>
+          className={`group flex min-w-0 flex-col items-stretch overflow-hidden rounded-2xl border border-border-default bg-[#F7F7F7] text-center transition-[transform,border-color,box-shadow] motion-safe:hover:-translate-y-0.5 motion-safe:focus-visible:-translate-y-0.5 motion-reduce:transition-none hover:shadow-raised focus-visible:shadow-raised ${kind==="food_hack"?"hover:border-accent-button focus-visible:outline-accent-button":"hover:border-brand-navy focus-visible:outline-brand-navy"} ${FOCUS}`}>
           <span className="flex h-[clamp(7.5rem,18vw,15rem)] w-full items-center justify-center bg-[#F7F7F7]">
             <img src={img} alt="" className="h-full w-full object-contain" width="620" height="620" />
           </span>
-          <span className="flex min-w-0 flex-1 items-center justify-between gap-2 p-3 sm:p-5">
-            <span className="min-w-0 space-y-1">
+          <span className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 p-3 pb-5 sm:px-5 sm:pb-7">
+            <span className="min-w-0 space-y-1 text-center">
               <span className={`block text-balance text-base font-bold sm:text-xl ${kind==="food_hack"?"text-accent-ink":"text-brand-navy"}`}>{name}</span>
               <span className="block text-balance text-xs leading-snug text-text-secondary sm:text-sm">{copy}</span>
             </span>
-            <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full sm:size-10 ${kind==="food_hack"?"bg-accent-soft text-accent-ink group-hover:bg-accent-button group-hover:text-on-accent-button group-focus-visible:bg-accent-button group-focus-visible:text-on-accent-button":"bg-primary-soft text-brand-navy group-hover:bg-brand-navy group-hover:text-white group-focus-visible:bg-brand-navy group-focus-visible:text-white"}`}><ArrowRight size={17} weight="bold" /></span>
+            <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full sm:size-8 ${kind==="food_hack"?"bg-accent-soft text-accent-ink group-hover:bg-accent-button group-hover:text-on-accent-button group-focus-visible:bg-accent-button group-focus-visible:text-on-accent-button":"bg-primary-soft text-brand-navy group-hover:bg-brand-navy group-hover:text-white group-focus-visible:bg-brand-navy group-focus-visible:text-white"}`}><ArrowRight size={17} weight="bold" /></span>
           </span>
         </button>)}
     </div>
 
     <section aria-labelledby={searchId + '-heading'} className="mt-7 min-w-0 sm:mt-8">
       <h2 id={searchId + '-heading'} className="mb-2 text-lg font-bold text-brand-navy sm:text-xl">Start from existing content</h2>
-      <label htmlFor={searchId} className="mb-1.5 block text-xs font-semibold text-text-secondary">Search recipes and Fast Hacks</label>
+      <label htmlFor={searchId} className="sr-only">Search recipes and Fast Hacks</label>
       <div role="search" aria-label="Find a template" className="relative">
         <MagnifyingGlass aria-hidden="true" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
         <Input id={searchId} type="search" ref={searchRef} value={query} maxLength={120}
-          onChange={event => setQuery(event.target.value)} placeholder="Search dishes, restaurants or ingredients"
-          className="min-h-12 w-full min-w-0 rounded-field border border-border-strong bg-white py-2.5 pl-10 pr-11 text-sm text-brand-navy placeholder:text-text-secondary [&::-webkit-search-cancel-button]:hidden" />
+          onChange={event => setQuery(event.target.value)} placeholder="Search existing content"
+          className="min-h-11 w-full min-w-0 rounded-field border border-border-strong bg-white py-2 pl-10 pr-11 text-sm text-brand-navy placeholder:text-text-secondary [&::-webkit-search-cancel-button]:hidden" />
         {query && <button type="button" aria-label="Clear template search"
           onClick={() => { setQuery(''); searchRef.current?.focus() }}
           className={CONTROL + ' absolute right-1.5 top-1/2 -translate-y-1/2 border-0'}><X aria-hidden="true" size={16} /></button>}
       </div>
-      {!hasQuery && <p className="mt-2 text-xs text-text-secondary">Use an existing card as a starting point without changing the original.</p>}
-      {hasQuery && <>
-        <p role="status" className="mb-2 mt-3 text-xs text-text-secondary">
+      {hasQuery && <div className="mt-3 min-w-0 rounded-xl border border-border-default bg-surface-card p-3 sm:p-4">
+        <p role="status" className="text-xs font-medium text-text-secondary">
           {catalogStatus === 'loading' ? 'Loading saved content… ' : catalogStatus === 'unavailable' ? 'Saved workbench cards are unavailable. Published content and quick templates are still searchable. ' : ''}
           {matches.length ? `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}` : catalogStatus !== 'loading' ? 'No matches. Try a dish, ingredient, or location.' : ''}
         </p>
-        {matches.length > 0 && <ul aria-label="Matching templates" className="grid max-h-80 min-w-0 gap-2 overflow-y-auto rounded-xl p-0.5 sm:grid-cols-2">
+        {matches.length > 0 && <ul aria-label="Matching templates" className="mt-3 flex min-w-0 gap-3 overflow-x-auto overscroll-x-contain pb-3 pt-0.5 [scrollbar-width:thin]" onKeyDown={event=>{
+          if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return
+          const options=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'))
+          const current=options.indexOf(document.activeElement as HTMLButtonElement)
+          if(current<0)return
+          const next=options[current+(event.key==='ArrowRight'?1:-1)]
+          if(!next)return
+          event.preventDefault();next.focus();next.scrollIntoView?.({block:'nearest',inline:'nearest'})
+        }}>
           {matches.map(result => {
             const subtitle = displayType(result.type) + (result.location ? " · " + result.location : "") + ("starter" in result ? " · Quick template" : result.source.publishedCatalog ? " · Published" : "");
-            return <li className="min-w-0" key={result.id}>
+            return <li className="w-40 min-w-0 shrink-0 sm:w-48" key={result.id}>
             <button type="button" aria-label={'Use ' + result.title + ' as a template'}
               onClick={() => 'source' in result ? onCatalogTemplate(result.source) : onTemplate(result.starter)}
-              className={`flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl border border-border-default bg-white p-2.5 text-left hover:border-brand-navy ${FOCUS}`}>
-              {result.image && <img src={result.image} alt="" loading="lazy" width="44" height="44" className="size-11 shrink-0 rounded-lg bg-white object-contain" />}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-brand-navy" title={result.title}>{result.title}</span>
-                <span className="mt-0.5 line-clamp-2 break-words text-xs text-text-secondary" title={subtitle}>{subtitle}</span>
+              className={`group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-border-default bg-white text-left hover:border-brand-navy ${FOCUS}`}>
+              <span className="flex h-24 w-full items-center justify-center bg-[#F7F7F7] sm:h-28">{result.image ? <img src={result.image} alt="" loading="lazy" width="192" height="112" className="h-full w-full object-contain" /> : result.type==='food_hack'?<Storefront size={28} aria-hidden className="text-text-secondary"/>:<CookingPot size={28} aria-hidden className="text-text-secondary"/>}</span>
+              <span className="flex min-w-0 flex-1 items-center gap-1.5 p-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-brand-navy" title={result.title}>{result.title}</span>
+                  <span className="mt-0.5 line-clamp-2 break-words text-xs text-text-secondary" title={subtitle}>{subtitle}</span>
+                </span>
+                <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-brand-navy" />
               </span>
-              <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-brand-navy" />
             </button></li>})}
         </ul>}
-      </>}
+      </div>}
+
     </section>
 
     <section aria-labelledby="quick-templates-heading" className="mt-6 min-w-0 sm:mt-8">
