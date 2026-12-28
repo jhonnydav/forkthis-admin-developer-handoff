@@ -15,6 +15,7 @@ describe('Proposed creation review only',()=>{
   it('captures conversational answers and interactive choices and saves without approving a reusable style',async()=>{
     const user=userEvent.setup(),use=vi.fn();render(<Chat onUse={use}/>)
     expect(screen.queryByText(/Question 1 of 6|Prompt 1/)).toBeNull()
+    await user.click(screen.getByRole('button',{name:'Manual setup'}))
     async function reply(value:string){await user.type(screen.getByLabelText('Restaurant reply'),value);await user.click(screen.getByRole('button',{name:'Send reply'}))}
     await reply(brief.name);await user.click(screen.getByRole('button',{name:'Add branch (optional)'}));await reply('Downtown');await reply('Chicken bowl');await reply('Oval brown fibre bowl');await reply('Kitchen reference')
     const profile=screen.getByRole('complementary',{name:'Restaurant profile preview'})
@@ -28,6 +29,7 @@ describe('Proposed creation review only',()=>{
   })
   it('allows structured food answers and an unverified neutral starter',async()=>{
     const user=userEvent.setup();render(<Chat/>)
+    await user.click(screen.getByRole('button',{name:'Manual setup'}))
     await user.type(screen.getByLabelText('Restaurant reply'),brief.name);await user.click(screen.getByRole('button',{name:'Send reply'}));await user.type(screen.getByLabelText('Restaurant reply'),brief.dish);await user.click(screen.getByRole('button',{name:'Send reply'}))
     expect(screen.getByText('Neutral studio suggestion')).toBeInTheDocument()
     await user.click(screen.getByRole('button',{name:'Use neutral suggestion'}));await user.click(screen.getByRole('button',{name:'Save Restaurant & Use'}))
@@ -40,10 +42,18 @@ describe('Proposed creation review only',()=>{
     await user.click(screen.getByRole('button',{name:/Use existing/i}));expect(existing).toHaveBeenCalledWith('NORTH FORK TEST KITCHEN',undefined)
     await user.click(screen.getByRole('button',{name:'Cancel'}));expect(cancel).toHaveBeenCalledOnce();expect(restaurantSetups()).toHaveLength(0)
   })
-  it('supports saving name only before optional evidence and preserves the same record on reload',async()=>{
-    const user=userEvent.setup(),existing=vi.fn();const {unmount}=render(<Chat initial={{...emptyLocation(),name:'North Fork'}} onUseExisting={existing}/>);await user.click(screen.getByRole('button',{name:'Save name only'}));expect(existing).toHaveBeenCalledWith('North Fork',undefined,true);const record=getRestaurantSetup('north-fork')!;expect(record.recordId).toBeTruthy();expect(record.dish).toBe('');unmount();render(<Chat initial={{...emptyLocation(),name:'North-Fork'}}/>);expect(screen.getByRole('button',{name:/Use existing/})).toBeInTheDocument();expect(getRestaurantSetup('North Fork')?.recordId).toBe(record.recordId);expect(restaurantSetups()).toHaveLength(1)
+  it('withholds saving until the profile is complete and preserves the same record on reload',async()=>{
+    const user=userEvent.setup(),use=vi.fn();const {unmount}=render(<Chat initial={{...emptyLocation(),name:'North Fork'}} onUse={use}/>);
+    expect(screen.queryByRole('button',{name:/Save|Approve/})).not.toBeInTheDocument();expect(restaurantSetups()).toHaveLength(0);
+    await user.type(screen.getByLabelText('Restaurant reply'),'Chicken bowl{Enter}');
+    await user.click(screen.getByRole('button',{name:'Use neutral suggestion'}));await user.click(screen.getByRole('button',{name:'Save Restaurant & Use'}));
+    expect(use).toHaveBeenCalledOnce();const record=getRestaurantSetup('north-fork')!;expect(record.recordId).toBeTruthy();expect(record.dish).toBe('Chicken bowl');
+    unmount();render(<Chat initial={{...emptyLocation(),name:'North-Fork'}}/>);expect(screen.getByRole('button',{name:/Use existing/})).toBeInTheDocument();expect(getRestaurantSetup('North Fork')?.recordId).toBe(record.recordId);expect(restaurantSetups()).toHaveLength(1)
   })
-  it('retains the input when existing storage is malformed',async()=>{localStorage.setItem('forkthis-restaurant-setups-v1','not-json');const user=userEvent.setup();render(<Chat initial={{...emptyLocation(),name:'North Fork'}}/>);await user.click(screen.getByRole('button',{name:'Save name only'}));expect(screen.getByRole('alert')).toBeInTheDocument();expect(within(screen.getByRole('complementary',{name:'Restaurant profile preview'})).getByText('North Fork')).toBeInTheDocument();expect(localStorage.getItem('forkthis-restaurant-setups-v1')).toBe('not-json')})
+  it('retains the input when existing storage is malformed',async()=>{
+    localStorage.setItem('forkthis-restaurant-setups-v1','not-json');const user=userEvent.setup();render(<Chat initial={{...brief,name:'North Fork'}}/>);
+    await user.click(screen.getByRole('button',{name:'Save Restaurant & Use'}));expect(screen.getByRole('alert')).toBeInTheDocument();expect(within(screen.getByRole('complementary',{name:'Restaurant profile preview'})).getByText('North Fork')).toBeInTheDocument();expect(localStorage.getItem('forkthis-restaurant-setups-v1')).toBe('not-json')
+  })
   it('edits the profile without resetting unrelated fields and invalidates stale packaging on dish changes',async()=>{
     const user=userEvent.setup();render(<Chat initial={brief}/>)
     await user.click(screen.getByRole('button',{name:'Edit answer: reference dish'}));await user.clear(screen.getByLabelText('Restaurant reply'));await user.type(screen.getByLabelText('Restaurant reply'),'Chicken wrap');await user.click(screen.getByRole('button',{name:'Send reply'}))

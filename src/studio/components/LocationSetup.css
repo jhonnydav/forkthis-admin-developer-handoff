@@ -220,3 +220,12 @@
 @media (min-width: 1200px) {
   .restaurant-research-findings-grid { grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); align-items: stretch; }
 }
+
+.restaurant-brief-references { display: flex; flex-wrap: wrap; gap: .5rem; }
+.restaurant-reference-chip { display: flex; min-width: 0; max-width: 100%; align-items: center; gap: .5rem; border: 1px solid var(--color-border-default); border-radius: .75rem; background: white; padding: .3rem; }
+.restaurant-reference-chip > span { max-width: 130px; }
+@media (min-width: 1024px) {
+  .restaurant-chat-profile { padding-inline: .75rem; }
+  .restaurant-profile-hero { padding: .75rem; gap: .5rem; }
+  .restaurant-profile-hero .restaurant-profile-avatar { width: 36px; height: 36px; }
+}
