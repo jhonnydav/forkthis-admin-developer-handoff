@@ -32,6 +32,7 @@ interface AiPromptComposerProps {
   restaurantLabel?: string;
   onAddRestaurant?: (query: string) => void;
   lockedContext?: boolean;
+  conversationFirst?: boolean;
   aspectRatio: "1:1" | "4:5";
   onAspectRatioChange: (ratio: "1:1" | "4:5") => void;
   batchCount: 1 | 2 | 4;
@@ -60,6 +61,7 @@ export function AiPromptComposer({
   restaurantLabel,
   onAddRestaurant,
   lockedContext = false,
+  conversationFirst = lockedContext,
   aspectRatio,
   onAspectRatioChange,
   batchCount,
@@ -108,7 +110,7 @@ export function AiPromptComposer({
   }, []);
 
   return (
-    <div ref={containerRef} className="relative w-full min-w-0" onKeyDown={event=>{if(event.key==="Escape" && openMenu){event.stopPropagation();event.preventDefault();setOpenMenu(null);optionsButton.current?.focus()}}}>
+    <div ref={containerRef} className="relative w-full min-w-0" onKeyDown={event=>{if(event.key==="Escape" && openMenu){event.stopPropagation();event.preventDefault();setOpenMenu(null);optionsButton.current?.focus()}else if(event.key==="Escape"&&editingAsset&&conversationFirst&&!isGenerating){event.stopPropagation();event.preventDefault();onClearEditing()}}}>
       {/* Options Popover */}
       {openMenu === "options" && !isClarifying && (
         <div ref={optionsPanel} id="image-model-options" role="region" aria-label="Image generation settings" className="absolute bottom-full right-0 z-30 mb-2 w-[min(23rem,100%)] max-h-[min(48dvh,22rem)] overflow-y-auto rounded-xl border border-border-default bg-white shadow-xl"><div className="space-y-4 p-4">
@@ -212,12 +214,12 @@ export function AiPromptComposer({
 
       {/* Minimal Interactive Floating Composer */}
       <div
-        data-edit-composer={editingAsset&&lockedContext?"true":undefined}
-        className={cn("ui-composer-surface min-w-0 rounded-[18px] border bg-white px-3 py-3 space-y-2.5 shadow-sm sm:px-4",editingAsset&&lockedContext?"border-accent-button ring-2 ring-accent-button/15":"border-border-strong focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15")}
+        data-edit-composer={editingAsset&&conversationFirst?"true":undefined}
+        className={cn("ui-composer-surface min-w-0 rounded-[18px] border bg-white px-3 py-3 space-y-2.5 shadow-sm sm:px-4",editingAsset&&conversationFirst?"border-accent-button ring-2 ring-accent-button/15":"border-border-strong focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15")}
       >
         {/* Active Edit Mode Strip */}
         {editingAsset && (
-          <div className={cn("flex min-w-0 items-center justify-between gap-2 rounded-xl px-2.5 py-2",lockedContext?"bg-accent-soft text-accent-ink":"border border-border-default bg-background-warm")}>
+          <div className={cn("flex min-w-0 items-center justify-between gap-2 rounded-xl px-2.5 py-2",conversationFirst?"bg-accent-soft text-accent-ink":"border border-border-default bg-background-warm")}>
             <div className="flex items-center gap-2 min-w-0">
               <img
                 src={`${API_BASE}${editingAsset.image_url}`}
@@ -231,7 +233,7 @@ export function AiPromptComposer({
         )}
 
         {/* Single Clean Input */}
-        <div className={cn("flex items-end gap-2",editingAsset&&lockedContext?"flex-wrap sm:flex-nowrap":"")}>
+        <div className={cn("flex items-end gap-2",editingAsset&&conversationFirst?"flex-wrap sm:flex-nowrap":"")}>
           <Textarea unstyled
             ref={textareaRef}
             rows={1}
@@ -256,17 +258,17 @@ export function AiPromptComposer({
           <Button
             disabled={isGenerating || !promptText.trim()}
             loading={isGenerating}
-            aria-label={editingAsset ? lockedContext?"Apply changes":"Preview edit" : isClarifying ? "Send answer" : "Generate"}
+            aria-label={editingAsset ? conversationFirst?"Apply changes":"Preview edit" : isClarifying ? "Send answer" : "Generate"}
             aria-keyshortcuts="Enter"
             onClick={()=>{setOpenMenu(null);onSubmit();}}
-            className={cn("h-10 shrink-0 gap-1.5 whitespace-nowrap",editingAsset&&lockedContext?"ml-auto bg-accent-button text-on-accent-button hover:bg-accent-ink":"")}
+            className={cn("h-10 shrink-0 gap-1.5 whitespace-nowrap",editingAsset&&conversationFirst?"ml-auto bg-accent-button text-on-accent-button hover:bg-accent-ink":"")}
           >
-            {!isGenerating&&<><span>{editingAsset ? lockedContext?"Apply changes":"Preview edit" : isClarifying ? "Send" : "Generate"}</span><ArrowUp className="size-3.5" weight="bold" /></>}
+            {!isGenerating&&<><span>{editingAsset ? conversationFirst?"Apply changes":"Preview edit" : isClarifying ? "Send" : "Generate"}</span><ArrowUp className="size-3.5" weight="bold" /></>}
           </Button>
         </div>
 
         {!isClarifying && <div className="flex flex-wrap items-end justify-between gap-2 pt-2 border-t border-border-divider">
-          {editingAsset ? (lockedContext?<span className="min-w-0 flex-1 text-[11px] text-text-secondary">Creates a new version · Original kept</span>:
+          {editingAsset ? (conversationFirst?<span className="min-w-0 flex-1 text-[11px] text-text-secondary">Creates a new version · Original kept</span>:
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto p-0.5">
               {QUICK_EDITS.map(chip => (
                 <Button key={chip} variant="secondary" size="sm" disabled={isGenerating} onClick={() => {onPromptTextChange(chip);textareaRef.current?.focus()}}

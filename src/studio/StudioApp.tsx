@@ -246,6 +246,18 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
   const historySearchInput = useRef<HTMLInputElement>(null);
 
   const inline = approvedFlow && mainView === "studio" && imageStudioReturnToCard;
+  // Use one conversation canvas for standalone and embedded review workflows.
+  const conversationFirst = approvedFlow;
+  const cancelPhotoEdit = useCallback(() => {
+    if (isGenerating) return;
+    const editButton = conversationFirst ? imageStudioDialog.current?.querySelector<HTMLButtonElement>('[data-editing="true"] button[data-edit-image]') : null;
+    setIsEditMode(false);
+    setPromptText("");
+    setErrorMsg(null);
+    if(editButton)requestAnimationFrame(()=>{
+      if(imageStudioDialog.current?.querySelector('[data-photo-editor="viewing"]'))editButton.focus({preventScroll:true});
+    });
+  }, [conversationFirst,isGenerating]);
   useEffect(() => {
     if (showHistory) historySearchInput.current?.focus();
   }, [showHistory]);
@@ -302,12 +314,15 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         if (showSaveModal) setShowSaveModal(false);
         else if (showApiModal) setShowApiModal(false);
         else if (activeDrawer === "image_studio" && showHistory) setShowHistory(false);
+        else if (activeDrawer === "image_studio" && conversationFirst && isEditMode) {
+          if (!isGenerating) cancelPhotoEdit();
+        }
         else if (activeDrawer !== "bulk" || !bulkBusy) setActiveDrawer(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeDrawer, showSaveModal, showApiModal, showRestaurantPrompts, showHistory, bulkBusy]);
+  }, [activeDrawer, showSaveModal, showApiModal, showRestaurantPrompts, showHistory, bulkBusy, conversationFirst, isEditMode, isGenerating, cancelPhotoEdit]);
 
   // Load saved models from localStorage
   useEffect(() => {
@@ -325,9 +340,9 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
   }, []);
 
   useEffect(() => {
-    if(inline){const log=feedBottomRef.current?.closest('[role="log"]');if(log)log.scrollTop=log.scrollHeight;}
+    if(conversationFirst){const log=feedBottomRef.current?.closest('[role="log"]');if(log)log.scrollTop=log.scrollHeight;}
     else feedBottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [turns.length, isGenerating, briefMessages,inline]);
+  }, [turns.length, isGenerating, briefMessages,conversationFirst]);
 
   function persistModels(nextModels: ImageModelConfig[], nextActiveId: string) {
     setModels(nextModels);
@@ -505,9 +520,9 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
 
         setTurns((prev) => [...prev, newTurn]);
         // Keep a single result selected, but entering editing always requires an explicit action.
-        const singleInline = inline && responses.length === 1;
-        setActiveTurnId(singleInline ? newTurn.id : null);
-        setActiveAsset(singleInline ? responses[0] : null);
+        const singleConversation = conversationFirst && responses.length === 1;
+        setActiveTurnId(singleConversation ? newTurn.id : null);
+        setActiveAsset(singleConversation ? responses[0] : null);
         setBriefMessages([]);
         setIsEditMode(false);
         setSeed(baseSeed + count);
@@ -533,7 +548,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
       aspectRatio,
       activeModel,
       activeVesselLabel,
-      inline,
+      conversationFirst,
     ]
   );
 
@@ -601,19 +616,19 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         editMessages: (turn.editMessages ?? []).map(message => message.id === messageId ? { ...message, status: "done", imageUrl: `${API_BASE}${editedAsset.image_url}`, asset: editedAsset } : message),
       } : turn));
       setActiveAsset(editedAsset);
-      if (inline) setIsEditMode(false);
+      if (conversationFirst) setIsEditMode(false);
       setSeed(nextSeed + 1);
       showToast("Image updated");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Conversational edit failed.";
       setTurns(prev => prev.map(turn => turn.id === latestTurn.id ? { ...turn, editMessages: (turn.editMessages ?? []).map(entry => entry.id === messageId ? { ...entry, status: "failed", error: message } : entry) } : turn));
       setErrorMsg(message);
-      if (inline) setPromptText(instruction);
+      if (conversationFirst) setPromptText(instruction);
     } finally {
       setIsGenerating(false);
       setPendingPrompt("");
     }
-  }, [activeAsset, activeTurnId, turns, isGenerating, activeModel, inline]);
+  }, [activeAsset, activeTurnId, turns, isGenerating, activeModel, conversationFirst]);
 
   function revertPhotoEdit(turn: ConversationTurn) {
     const previous = turn.editHistory?.at(-1);
@@ -686,7 +701,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
     setTurns(prev => prev.map(t => t.id===turn.id ? {...t,primaryAsset:selected,sourceOptionId:source,variantEdits:variants,editHistory:restore?.history??[],editMessages:restore?.messages??[]} : t));
     setIsEditMode(refine);
     if (refine) {
-      if(inline)requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll:true}));
+      if(conversationFirst)requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll:true}));
       setClarification(null);
       setBriefMessages([]);
       setPromptText("");
@@ -887,17 +902,11 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
   const composerControls = (
               <AiPromptComposer
                 lockedContext={inline}
+                conversationFirst={conversationFirst}
                 promptText={promptText}
                 onPromptTextChange={setPromptText}
                 editingAsset={isEditMode ? activeAsset : null}
-                onClearEditing={() => {
-                  if (isGenerating) return;
-                  const editButton = inline ? imageStudioDialog.current?.querySelector<HTMLButtonElement>('[data-editing="true"] button[data-edit-image]') : null;
-                  setIsEditMode(false);
-                  setPromptText("");
-                  setErrorMsg(null);
-                  if(editButton)requestAnimationFrame(()=>editButton.focus({preventScroll:true}));
-                }}
+                onClearEditing={cancelPhotoEdit}
                 dishType={dishType}
                 onModeSwitch={handleModeSwitch}
                 category={category}
@@ -965,19 +974,19 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
           </aside>
           {approvedFlow && composerLocation && <LocationSetupDialog options={Object.values(config?.restaurants ?? {}).map(r=>r.display_name.replace(/ Style$/i,""))} draft={composerLocation} onChange={setComposerLocation} onCancel={()=>{setComposerLocation(null);requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLInputElement>('[aria-label="Restaurant preset"]')?.focus());}} onUse={brief=>{setDraftLocation(brief);setConfig(current=>current&&withPromptRestaurants(current));setCategory(nameKey(brief.name));setDishType("restaurant");setLocationStyleSaved(false);setPromptText(promptText.trim().toLowerCase().startsWith(brief.dish.trim().toLowerCase())?promptText:[brief.dish,promptText].filter(Boolean).join(" — "));setComposerLocation(null);setClarification(null);requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>('[aria-label="Describe your dish"]')?.focus());showToast("Restaurant saved in this browser");}} onUseExisting={(name,profile,created)=>{if(created)showToast("Restaurant saved in this browser");setConfig(current=>current&&withPromptRestaurants(current));const key=Object.entries(config?.restaurants??{}).find(([,restaurant])=>nameKey(restaurant.display_name)===nameKey(name))?.[0]??nameKey(name);setCategory(key);setDraftLocation(isReadyRestaurantSetup(profile)&&promptText.trim().toLowerCase().startsWith(profile.dish.trim().toLowerCase())?profile:undefined);setDishType("restaurant");setComposerLocation(null);setClarification(null);setLocationStyleSaved(false);}}/>}
           {styleDialogOpen && draftLocation && activeAsset && <RestaurantStyleDialog brief={draftLocation} photo={activeAsset.image_url} photoSrc={API_BASE+activeAsset.image_url} onCancel={()=>setStyleDialogOpen(false)} onSaved={name=>{setLocationStyleSaved(true);setStyleDialogOpen(false);setConfig(current=>current&&withPromptRestaurants(current));setCategory(nameKey(name));showToast("Restaurant style saved locally");}}/>}
-          {inline ? <section aria-label="Dish photo workspace" className="relative min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2 border-b border-border-divider px-3 py-1.5"><span className="text-xs font-semibold text-accent-ink">Photo</span>{cardTitleContext&&<span className="min-w-0 flex-1 truncate text-sm font-medium text-brand-navy" title={cardTitleContext}>{cardTitleContext}</span>}<span className="flex-1"/>
+          {conversationFirst ? <section aria-label={inline?"Dish photo workspace":"Image Studio workspace"} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border-divider px-3 py-1.5"><span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-accent-ink">{!inline&&<Camera size={17} aria-hidden/>}{inline?"Photo":"Image Studio"}</span>{inline&&cardTitleContext&&<span className="min-w-0 flex-1 truncate text-sm font-medium text-brand-navy" title={cardTitleContext}>{cardTitleContext}</span>}<span className="flex-1"/>
               <details className="relative" onKeyDown={e=>{if(e.key==="Escape"&&e.currentTarget.open){e.preventDefault();e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector<HTMLElement>("summary")?.focus()}}}><summary className="cursor-pointer rounded-full px-3 py-2 text-xs font-semibold text-text-secondary hover:bg-background-warm">Options</summary><div className="absolute right-0 top-full z-30 grid w-48 gap-1 rounded-xl border border-border-default bg-white p-2 shadow-lg">
                 <button type="button" onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");setShowHistory(true)}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm">Resume session</button>
                 <button type="button" disabled={isGenerating} onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");resetImageConversation();requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll:true}))}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm disabled:opacity-40">New Session</button>
                 <button type="button" onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");setShowRestaurantPrompts(true)}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm">Restaurant prompts</button>
               </div></details>
-              <button ref={imageStudioClose} type="button" aria-label="Close photo creator" onClick={()=>{setActiveDrawer(null);focusPhotoLauncher()}} className="grid size-10 shrink-0 place-items-center rounded-full text-text-secondary hover:bg-background-warm focus-visible:outline focus-visible:outline-primary"><X size={18}/></button>
+              <button ref={imageStudioClose} type="button" aria-label={inline?"Close photo creator":"Back to Content"} onClick={()=>{setActiveDrawer(null);if(inline)focusPhotoLauncher()}} className={inline?"grid size-10 shrink-0 place-items-center rounded-full text-text-secondary hover:bg-background-warm focus-visible:outline focus-visible:outline-primary":"inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border-default px-2.5 text-xs font-semibold text-brand-navy hover:bg-background-warm focus-visible:outline focus-visible:outline-primary"}><X size={18}/>{!inline&&<span className="hidden sm:inline">Back to Content</span>}</button>
             </div>
-            <div className="flex min-h-[25rem] min-w-0 flex-col h-[min(72dvh,46rem)]" aria-label="Photo conversation" data-photo-editor={isEditMode?"editing":"viewing"}>
+            <div className={inline?"flex min-h-[25rem] min-w-0 flex-col h-[min(72dvh,46rem)]":"flex min-h-0 min-w-0 flex-1 flex-col"} aria-label="Photo conversation" data-photo-editor={isEditMode?"editing":"viewing"}>
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-6" role="log" aria-label="Photo generation conversation" aria-live="polite">
-                <div className="mx-auto flex w-full max-w-[48rem] min-w-0 flex-col gap-5">
-                  {!turns.length&&!briefMessages.length&&<div className="mx-auto max-w-md py-5 text-center"><span className="mx-auto mb-3 grid size-11 place-items-center rounded-xl bg-primary-soft text-primary"><Camera size={24}/></span><h3 className="text-lg font-semibold text-brand-navy">Create your dish photo</h3><p className="mt-2 text-sm leading-relaxed text-text-secondary">Your dish details are prefilled. Describe the photo or ask for an adjustment.{STUDIO_DEMO?" This local review uses sample images.":""}</p></div>}
+                <div className={`mx-auto flex w-full max-w-[48rem] min-w-0 flex-col gap-5 ${!inline&&!turns.length&&!briefMessages.length&&!isGenerating?"min-h-full justify-center":""}`}>
+                  {!turns.length&&!briefMessages.length&&<div className="mx-auto max-w-md py-5 text-center"><span className="mx-auto mb-3 grid size-11 place-items-center rounded-xl bg-primary-soft text-primary"><Camera size={24}/></span><h3 className={inline?"text-lg font-semibold text-brand-navy":"text-2xl font-semibold text-brand-navy"}>{inline?"Create your dish photo":"What would you like to create?"}</h3><p className="mt-2 text-sm leading-relaxed text-text-secondary">{inline?"Your dish details are prefilled. Describe the photo or ask for an adjustment.":"Describe a dish, its ingredients or packaging. I’ll ask if a detail is missing."}{STUDIO_DEMO?" This local review uses sample images.":""}</p>{!inline&&<div className="mt-4 flex flex-wrap justify-center gap-2">{QUICK_PRESETS.slice(0,3).map(preset=><button type="button" key={preset.id} onClick={()=>applyQuickPreset(preset)} className="rounded-full border border-border-default bg-surface-card px-3 py-2 text-xs font-medium text-brand-navy hover:bg-primary-soft">{preset.label}</button>)}</div>}</div>}
                   {turns.map(turn=>{
                     const assets=turn.photoOptions?.length?turn.photoOptions:[turn.primaryAsset];
                     const source=turn.sourceOptionId??assets[0]?.id;
@@ -989,10 +998,10 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
                     const matchedCurrent=edits.some(m=>m.status==="done"&&(m.asset?.id===current.id||m.imageUrl===API_BASE+current.image_url));
                     const photo=(asset:SessionAsset,label:string,editable:boolean,selected=false)=><InlinePhotoMessage key={asset.id} asset={asset} label={label} active={selected} editing={Boolean(isEditMode&&activeTurnId===turn.id&&activeAsset?.id===asset.id)} editable={editable} busy={isGenerating}
                       suggestions={STUDIO_DEMO?["Brighter","More space","Softer colors"]:["Brighter","Warmer","More space","Crisper"]}
-                      onSuggestion={text=>{setPromptText(text);requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>('[aria-label="Image edit"]')?.focus({preventScroll:true}))}} onEdit={()=>chooseOption(turn,asset,true)} onSave={()=>savePhoto(asset)} onUse={()=>{usePhoto(asset);focusPhotoLauncher()}}/>;
+                      onSuggestion={text=>{setPromptText(text);requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>('[aria-label="Image edit"]')?.focus({preventScroll:true}))}} onEdit={()=>chooseOption(turn,asset,true)} onSave={()=>savePhoto(asset)} standalone={!inline} onUse={()=>{usePhoto(asset);if(inline)focusPhotoLauncher()}}/>;
                     return <section key={turn.id} className="min-w-0 space-y-4">
                       {!!turn.briefing?.length?<BriefMessages messages={turn.briefing}/>:<BriefMessages messages={[{author:"user",text:turn.userPrompt}]}/>}
-                      <PhotoAssistantMessage><p className="text-sm leading-relaxed text-text-secondary">{assets.length===1?"Your photo is ready. Refine it here, or use it on the draft.":`${assets.length} image variations ready. Choose one to refine or use.`}</p>
+                      <PhotoAssistantMessage><p className="text-sm leading-relaxed text-text-secondary">{assets.length===1?(inline?"Your photo is ready. Refine it here, or use it on the draft.":"Your photo is ready. Refine it, save it to your library, or build a card."):`${assets.length} image variations ready. Choose one to refine or use.`}</p>
                         <div className={assets.length>1?"grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2":"space-y-3"}>
                           {assets.map((base,index)=>{const a=base.id===source&&hasSuccessfulEdit?initial:base.id===source?current:turn.variantEdits?.[base.id]?.asset??base;return photo(a,assets.length>1?`Image ${index+1}`:"Photo",!(base.id===source&&hasSuccessfulEdit),active&&a.id===current.id)})}
                         </div>
@@ -1000,7 +1009,8 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
                       {edits.map((m,index)=>{const a=m.asset??[current,...(turn.editHistory??[])].find(a=>API_BASE+a.image_url===m.imageUrl);return <div key={m.id} className="space-y-3"><BriefMessages messages={[{author:"user",text:m.instruction}]}/><PhotoAssistantMessage>{m.status==="pending"?<CandidateSkeleton count={1}/>:m.status==="failed"?<p role="alert" className="text-sm text-accent-ink">{m.error??"Could not update the image. Try again."}</p>:<><p className="text-sm leading-relaxed text-text-secondary">Refinement ready.</p>{a&&photo(a,`Refinement ${index+1}`,a.id===current.id,active&&a.id===current.id)}</>}</PhotoAssistantMessage></div>})}
                       {hasSuccessfulEdit&&!matchedCurrent&&current.id!==initial.id&&<PhotoAssistantMessage>{photo(current,"Current photo",true,active)}</PhotoAssistantMessage>}
                       {hasSuccessfulEdit&&!matchedCurrent&&current.id===initial.id&&<PhotoAssistantMessage><p className="text-sm text-text-secondary">Original photo restored.</p>{photo(current,"Current photo",true,active)}</PhotoAssistantMessage>}
-                      {active&&!!turn.editHistory?.length&&<div className="pl-[2.625rem]"><button type="button" disabled={isGenerating} onClick={()=>revertPhotoEdit(turn)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border-default px-3 text-xs font-semibold text-brand-navy hover:bg-background-warm disabled:opacity-40"><ArrowCounterClockwise size={16}/>Restore previous</button></div>}
+                      {active&&!inline&&draftLocation&&!locationStyleSaved&&<div className="pl-[2.625rem]"><button type="button" disabled={isGenerating||isEditMode} className="inline-flex min-h-10 items-center rounded-lg border border-border-default px-3 text-xs font-semibold text-brand-navy hover:bg-background-warm disabled:opacity-40" onClick={()=>setStyleDialogOpen(true)}>Save reusable restaurant style (optional)</button></div>}
+                      {active&&!!turn.editHistory?.length&&<div className="pl-[2.625rem]"><button type="button" disabled={isGenerating||isEditMode} onClick={()=>revertPhotoEdit(turn)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border-default px-3 text-xs font-semibold text-brand-navy hover:bg-background-warm disabled:opacity-40"><ArrowCounterClockwise size={16}/>Restore previous</button></div>}
                     </section>
                   })}
                   {!!briefMessages.length&&<BriefMessages messages={briefMessages}/>}
