@@ -260,6 +260,21 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
   const historySearchInput = useRef<HTMLInputElement>(null);
 
   const inline = approvedFlow && mainView === "studio" && imageStudioReturnToCard;
+  const [wideStudio,setWideStudio]=useState(()=>Boolean(window.matchMedia?.('(min-width: 1024px)').matches));
+  useEffect(()=>{
+    const query=window.matchMedia?.('(min-width: 1024px)');
+    if(!query)return;
+    const update=()=>setWideStudio(query.matches);
+    update();
+    query.addEventListener?.("change",update);
+    return()=>query.removeEventListener?.("change",update);
+  },[]);
+  const persistentHistory=approvedFlow&&!inline&&wideStudio;
+  const historyVisible=persistentHistory||showHistory;
+  const overlayHistory=showHistory&&!persistentHistory;
+  const openHistory=()=>{if(persistentHistory)historySearchInput.current?.focus();else setShowHistory(true)};
+  const standaloneStudioOpen=approvedFlow&&!inline&&activeDrawer==="image_studio";
+
   // Use one conversation canvas for standalone and embedded review workflows.
   const conversationFirst = approvedFlow;
   const cancelPhotoEdit = useCallback(() => {
@@ -273,8 +288,8 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
     });
   }, [conversationFirst,isGenerating]);
   useEffect(() => {
-    if (showHistory) historySearchInput.current?.focus();
-  }, [showHistory]);
+    if (overlayHistory) historySearchInput.current?.focus();
+  }, [overlayHistory]);
 
   useEffect(() => {
     if (activeDrawer !== "image_studio") return;
@@ -327,7 +342,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
       if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
         if (showSaveModal) setShowSaveModal(false);
         else if (showApiModal) setShowApiModal(false);
-        else if (activeDrawer === "image_studio" && showHistory) setShowHistory(false);
+        else if (activeDrawer === "image_studio" && overlayHistory) setShowHistory(false);
         else if (activeDrawer === "image_studio" && conversationFirst && isEditMode) {
           if (!isGenerating) cancelPhotoEdit();
         }
@@ -336,7 +351,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeDrawer, showSaveModal, showApiModal, showRestaurantPrompts, showHistory, bulkBusy, conversationFirst, isEditMode, isGenerating, cancelPhotoEdit]);
+  }, [activeDrawer, showSaveModal, showApiModal, showRestaurantPrompts, overlayHistory, bulkBusy, conversationFirst, isEditMode, isGenerating, cancelPhotoEdit]);
 
   // Load saved models from localStorage
   useEffect(() => {
@@ -770,6 +785,12 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
     setPendingPrompt("");
   }
 
+  function startNewImageChat(){
+    resetImageConversation();
+    if(!imageStudioReturnToCard)setConversationScope("standalone");
+    setHistorySearch("");
+  }
+
   const pendingAutoGeneration=useRef(false);
 
   function openSavedConversation(saved: SavedConversation) {
@@ -954,12 +975,13 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
 <div
           ref={imageStudioDialog}
           role={inline ? "region" : "dialog"}
-          aria-modal={inline ? undefined : true}
+          aria-modal={inline||persistentHistory ? undefined : true}
+          data-standalone-studio-dialog={standaloneStudioOpen?"true":undefined}
           aria-label="Image Studio"
           onKeyDown={e => {
-            if (inline || e.key !== "Tab" || showSaveModal || showApiModal) return;
+            if (inline || persistentHistory || e.key !== "Tab" || showSaveModal || showApiModal) return;
             if ((e.target as HTMLElement).closest('[role="dialog"]') !== imageStudioDialog.current) return;
-            const scope = showHistory && window.matchMedia("(max-width: 767px)").matches ? historySidebar.current : e.currentTarget;
+            const scope = overlayHistory ? historySidebar.current : e.currentTarget;
             const controls = [...(scope ?? e.currentTarget).querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href]")]
               .filter(node => node.getClientRects().length > 0);
             const first = controls[0], last = controls.at(-1);
@@ -970,10 +992,10 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
           }}
           className={inline ? "relative flex w-full min-w-0 overflow-hidden rounded-xl border border-border-default bg-white" : "fixed inset-0 z-40 flex h-dvh w-screen overflow-hidden bg-white"}
         >
-          {showHistory && <button type="button" aria-label="Close chat history" onClick={() => setShowHistory(false)} className={inline ? "absolute inset-0 z-10 bg-slate-900/20" : "fixed inset-0 z-10 bg-slate-900/35 md:hidden"} />}
-          <aside ref={historySidebar} hidden={!showHistory} aria-label="Chat history" className={`${showHistory ? "flex" : "hidden"} absolute inset-y-0 left-0 z-20 w-[min(86vw,300px)] flex-col border-r border-slate-200 bg-[#f8f9fa] shadow-xl ${inline ? "" : "md:relative md:z-auto md:w-[280px] md:shrink-0 md:shadow-none"}`}>
-            <div className="flex items-center justify-between gap-2 px-5 pb-4 pt-5"><div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-white text-primary shadow-sm"><ClockCounterClockwise size={19} aria-hidden="true" /></span><div><p className="text-sm font-semibold text-brand-navy">Chat history</p><p className="text-xs text-slate-500">Image Studio</p></div></div><button type="button" aria-label="Close chat history" onClick={() => setShowHistory(false)} className={`grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-200`}><X size={17} /></button></div>
-            <div className="px-4"><button type="button" disabled={isGenerating} onClick={resetImageConversation} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-40"><Plus size={16} aria-hidden="true" /> New Session</button>
+          {overlayHistory && <button type="button" aria-label="Close chat history backdrop" onClick={() => setShowHistory(false)} className="absolute inset-0 z-10 bg-slate-900/30" />}
+          <aside ref={historySidebar} id="studio-chat-history" hidden={!historyVisible} aria-label="Chat history" className={`${historyVisible ? "flex" : "hidden"} flex-col border-r border-border-divider bg-[#F8F9FB] ${persistentHistory?"relative z-auto w-64 shrink-0":"absolute inset-y-0 left-0 z-20 w-[min(86vw,300px)] shadow-xl"}`}>
+            <div className="flex items-center justify-between gap-2 px-5 pb-4 pt-5"><div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-white text-primary shadow-sm"><ClockCounterClockwise size={19} aria-hidden="true" /></span><div><p className="text-sm font-semibold text-brand-navy">Chat history</p><p className="text-xs text-slate-500">Image Studio</p></div></div>{!persistentHistory&&<button type="button" aria-label="Close chat history" onClick={() => setShowHistory(false)} className="grid size-10 place-items-center rounded-lg text-text-secondary hover:bg-background-warm"><X size={17} /></button>}</div>
+            <div className="px-4"><button type="button" disabled={isGenerating} onClick={startNewImageChat} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border-default bg-white px-4 text-sm font-semibold text-brand-navy hover:bg-primary-soft disabled:opacity-40"><Plus size={16} aria-hidden="true" /> New chat</button>
               <label className="relative mt-4 block"><span className="sr-only">Search conversations</span><MagnifyingGlass size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input ref={historySearchInput} type="search" value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="Search conversations" className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-brand-navy placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" /></label></div>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
               {historyStorageError && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Browser history storage could not be read or is full. New conversations may not be saved.</p>}
@@ -990,9 +1012,10 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
           {styleDialogOpen && draftLocation && activeAsset && <RestaurantStyleDialog brief={draftLocation} photo={activeAsset.image_url} photoSrc={API_BASE+activeAsset.image_url} onCancel={()=>setStyleDialogOpen(false)} onSaved={name=>{setLocationStyleSaved(true);setStyleDialogOpen(false);setConfig(current=>current&&withPromptRestaurants(current));setCategory(nameKey(name));showToast("Restaurant style saved locally");}}/>}
           {conversationFirst ? <section aria-label={inline?"Dish photo workspace":"Image Studio workspace"} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border-divider px-3 py-1.5"><span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-accent-ink">{!inline&&<Camera size={17} aria-hidden/>}{inline?"Photo":"Image Studio"}</span>{inline&&cardTitleContext&&<span className="min-w-0 flex-1 truncate text-sm font-medium text-brand-navy" title={cardTitleContext}>{cardTitleContext}</span>}<span className="flex-1"/>
+              {!inline&&!persistentHistory&&<button type="button" aria-label="Open chat history" aria-expanded={showHistory} aria-controls="studio-chat-history" onClick={openHistory} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border-default px-2.5 text-xs font-semibold text-brand-navy"><ClockCounterClockwise size={16} aria-hidden/><span className="hidden sm:inline">History</span></button>}
               <details className="relative" onKeyDown={e=>{if(e.key==="Escape"&&e.currentTarget.open){e.preventDefault();e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector<HTMLElement>("summary")?.focus()}}}><summary className="cursor-pointer rounded-full px-3 py-2 text-xs font-semibold text-text-secondary hover:bg-background-warm">Options</summary><div className="absolute right-0 top-full z-30 grid w-48 gap-1 rounded-xl border border-border-default bg-white p-2 shadow-lg">
-                <button type="button" onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");setShowHistory(true)}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm">Resume session</button>
-                <button type="button" disabled={isGenerating} onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");resetImageConversation();requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll:true}))}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm disabled:opacity-40">New Session</button>
+                <button type="button" onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");openHistory()}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm">Resume session</button>
+                <button type="button" disabled={isGenerating} onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");startNewImageChat();requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll:true}))}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm disabled:opacity-40">New Session</button>
                 <button type="button" onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");setShowRestaurantPrompts(true)}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm">Restaurant prompts</button>
               </div></details>
               <button ref={imageStudioClose} type="button" aria-label={inline?"Close photo creator":"Back to Content"} onClick={()=>{setActiveDrawer(null);if(inline)focusPhotoLauncher()}} className={inline?"grid size-10 shrink-0 place-items-center rounded-full text-text-secondary hover:bg-background-warm focus-visible:outline focus-visible:outline-primary":"inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border-default px-2.5 text-xs font-semibold text-brand-navy hover:bg-background-warm focus-visible:outline focus-visible:outline-primary"}><X size={18}/>{!inline&&<span className="hidden sm:inline">Back to Content</span>}</button>
@@ -1320,9 +1343,9 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
 
   if(editCardId && mainView==="overview") return <section className="rounded-xl border border-border-default p-5 space-y-3"><h2 className="font-semibold text-brand-navy">{catalogStatus==="loading"?"Loading original card…":"Original card unavailable"}</h2><p className="text-sm text-text-secondary">{catalogStatus==="loading"?"Preparing the correction workspace.":"The saved source card could not be found; review the existing item without creating another."}</p><button type="button" className="rounded-full border border-border-default px-4 py-2 text-sm font-semibold" onClick={onExitReviewEditor}>Back to Review</button></section>;
   return (
-    <div data-photo-conversation-open={inline&&activeDrawer==="image_studio"?"true":undefined} data-focused-creator={mainView==="studio"&&!onExitReviewEditor?"true":undefined} className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
+    <div data-photo-conversation-open={inline&&activeDrawer==="image_studio"?"true":undefined} data-standalone-studio-open={standaloneStudioOpen?"true":undefined} data-focused-creator={(mainView==="studio"&&!onExitReviewEditor)||standaloneStudioOpen?"true":undefined} className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
       {showRestaurantPrompts && <RestaurantPrompts onClose={() => { setShowRestaurantPrompts(false); setConfig(current => current && withPromptRestaurants(current)); }} />}
-      <header data-studio-page-header className={mainView==="overview"?"flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4":"flex flex-col items-start gap-2 border-b border-border-divider pb-3 sm:gap-4 sm:pb-5"}>
+      <header inert={standaloneStudioOpen||undefined} data-studio-page-header className={mainView==="overview"?"flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4":"flex flex-col items-start gap-2 border-b border-border-divider pb-3 sm:gap-4 sm:pb-5"}>
         <div className="min-w-0">
           {mainView === "overview" ? (
             <div><h1 className="text-2xl font-bold tracking-tight text-brand-navy">Content</h1>{!STUDIO_DEMO&&<Button variant="ghost" size="sm" icon="glyphKey" onClick={()=>setShowApiModal(true)} className="mt-1 min-h-9 px-1 text-xs">API keys</Button>}</div>
@@ -1357,7 +1380,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         <span className="mr-auto text-sm font-bold text-brand-navy">Creation flow review</span>
         {[false, true].map(b => <button key={String(b)} type="button" aria-pressed={proposed === b} disabled={isGenerating} onClick={() => { setActiveDrawer(null); setProposed(b); }} className="rounded-full border border-border-default px-4 py-2 text-sm font-semibold aria-pressed:bg-brand-navy aria-pressed:text-white">{b ? "B · Proposed" : "A · Current"}</button>)}
       </nav>}
-      <div id="studio-content" className="w-full min-w-0 flex-1">
+      <div id="studio-content" inert={standaloneStudioOpen||undefined} className="w-full min-w-0 flex-1">
         <div className="mx-auto w-full max-w-[1440px] py-4 sm:py-6">
           {mainView === "overview" ? (
             <WorkspaceOverview

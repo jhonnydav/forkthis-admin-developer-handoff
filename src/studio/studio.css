@@ -221,3 +221,10 @@
 [data-photo-conversation-open="true"] nav.creator-progress > div, [data-photo-conversation-open="true"] nav.creator-progress ol { padding-block:8px; }
 
 [data-creator-form="true"] .ui-input[readonly]:not([aria-invalid=true]), [data-creator-form="true"] .ui-select-trigger[aria-readonly=true]:not([aria-invalid=true]) { border-color:var(--color-text-secondary); }
+
+/* Standalone history is a real workspace rail, separate from Admin navigation.
+   On desktop allow the Admin rail to remain usable; compact devices keep a modal. */
+@media (min-width:1024px) {
+  .admin-shell:has([data-standalone-studio-open="true"]) [data-standalone-studio-dialog="true"] { left:88px; width:calc(100vw - 88px); }
+  .admin-shell:has(.admin-navigation:not([data-collapsed="true"])) [data-standalone-studio-dialog="true"] { left:276px; width:calc(100vw - 276px); }
+}
