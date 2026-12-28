@@ -87,11 +87,11 @@ export function FastHackOrderStep({ draft, steps, onOrder, onSteps }: {
       <h2 className="text-2xl font-bold tracking-tight text-brand-navy">Start your order</h2>
       <p className="mt-1 text-sm text-text-secondary">Name the order and show exactly what to ask for.</p>
     </header>
-    <div className="rounded-xl border border-border-default bg-background-warm p-3 sm:p-4"><div className="mb-3 flex items-center gap-2"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-button text-on-accent-button text-xs font-bold">01</span><div><h3 className="text-sm font-bold text-brand-navy">What to order</h3><p className="text-xs text-text-secondary">The menu item to ask for first.</p></div></div><Field label="Order name" htmlFor={id + '-name'} required>
+    <div className="space-y-3 border-b border-border-divider pb-4"><div className="mb-3 flex items-center gap-2"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-button text-on-accent-button text-xs font-bold">01</span><div><h3 className="text-sm font-bold text-brand-navy">What to order</h3><p className="text-xs text-text-secondary">The menu item to ask for first.</p></div></div><Field label="Order name" htmlFor={id + '-name'} required>
       <Input id={id + '-name'} value={draft.order_name} maxLength={120} placeholder="e.g., Chicken burrito bowl" onChange={e => onOrder({ order_name: e.target.value })} />
     </Field></div>
     <div className="space-y-2.5"><div className="flex items-center gap-2"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink text-xs font-bold">02</span><div><h3 className="text-sm font-bold text-brand-navy">Customizations</h3><p className="text-xs text-text-secondary">Optional changes to the usual order.</p></div></div><div className="grid min-w-0 gap-3 sm:grid-cols-2">{modList('additions')}{modList('removals')}</div></div>
-    <div className="space-y-2 rounded-xl border border-border-default p-3 sm:p-4">
+    <div className="space-y-3 border-t border-border-divider pt-4">
       <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink text-xs font-bold">03</span><h3 className="text-sm font-bold text-brand-navy">More instructions</h3></div><span className="text-xs tabular-nums text-text-secondary">{steps.filter(step=>step.trim()).length} entered</span></div>
       <p className="text-xs text-text-secondary">Write the order the way someone would say it at the counter.</p>
       {steps.map((step, index) => <div className="flex min-w-0 items-start gap-2" key={index}>
@@ -188,7 +188,7 @@ export function FastHackComparisonStep({ draft, totals, macroReady, onOrder, ful
       {hasInput&&!existing&&<p className="border-t border-border-divider px-3 py-2 text-xs font-medium text-status-review-text sm:px-4">Complete the usual order details with valid values to see the comparison.</p>}
       <p className="border-t border-border-divider px-3 py-3 text-xs text-text-secondary sm:px-4">{fullComparison && (STUDIO_DEMO?'Extra usual-order nutrients are stored locally only. ':'The service supports usual-order calories and protein. ')}Changes are arithmetic, not health claims.</p>
     </section>
-    {(fullComparison || (benefits && onBenefits)) && <section className="space-y-3 rounded-xl border border-border-default p-3 sm:p-4" aria-label="Explain the changes">
+    {(fullComparison || (benefits && onBenefits)) && <section className="space-y-3 border-t border-border-divider pt-4" aria-label="Explain the changes">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h3 className="text-base font-bold text-brand-navy">Editorial notes</h3><p className="mt-0.5 text-xs text-text-secondary">Explain the actual changes in a few clear, editable points.</p></div>
         {fullComparison && <Button className="min-h-11 whitespace-nowrap" disabled={!STUDIO_DEMO||!comparable.length} variant="secondary" onClick={()=>setPreviewSignature(signature)}><Sparkle size={15}/> Generate explanation</Button>}

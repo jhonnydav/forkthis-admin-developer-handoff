@@ -380,6 +380,7 @@ export default function CardStudioView({
 
   const stepNames = fastHack ? ["Fast Food Hack details", "Start your order", "Compared to the usual", "Dish photo", ...(proposed ? ["Review & Save"] : [])] : ["Recipe details", "Instructions", "Dish photo", proposed ? "Review & Save" : "Review"];
   const completedIngredients = ingredients.length > 0 && !macrosDirty;
+  const nutritionReady=completedIngredients || Boolean(macroOverride && !macrosDirty && Object.values(macroOverride).some(value=>Number.isFinite(value)&&value>0));
   const complete = fastHack
     ? [!!title.trim() && completedIngredients, !!order.order_name.trim() && cleanSteps.length > 0, !!savedOrder(order).comparison, !!imageUrl, ...(proposed ? [savedSuccess] : [])]
     : [!!title.trim() && completedIngredients, cleanSteps.length > 0, !!imageUrl, false];
@@ -415,21 +416,20 @@ export default function CardStudioView({
   </div>;
 
   return (
-    <div ref={stepWorkspace} className="w-full min-w-0 scroll-mt-20 space-y-5 pb-10">
+    <div ref={stepWorkspace} className="w-full min-w-0 scroll-mt-20 space-y-4 pb-10 sm:space-y-5">
       <CreatorProgress steps={stepNames} complete={complete} current={currentStep} type={fastHack ? "Fast Food Hack" : "Recipe"} onSelect={go} />
       <div className={"grid min-w-0 grid-cols-1 items-start gap-4 " + (currentStep===photoStep && selectionChat ? "lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)] lg:gap-4" : photoOnly ? "xl:grid-cols-1" : "xl:grid-cols-[minmax(0,1fr)_minmax(260px,31%)]")}>
-      <div ref={stepPanel} className={(expandedStudio ? "min-w-0 " : "min-w-0 rounded-2xl border border-border-default bg-white p-4 shadow-[0_8px_30px_rgba(19,31,56,.035)] sm:p-6 ") + (currentStep===photoStep && selectionChat ? "lg:col-start-2 lg:row-start-1 " : "") + (proposed && !selectionChat && !expandedStudio ? (currentStep === reviewStep ? "xl:max-h-[max(24rem,calc(100dvh-23rem))] xl:flex xl:flex-col xl:overflow-hidden" : "xl:max-h-[calc(100dvh-14rem)] xl:overflow-y-auto xl:overscroll-contain") : "")} aria-label={stepNames[currentStep - 1]}>
+      <div ref={stepPanel} data-creator-form={!expandedStudio?"true":undefined} className={(expandedStudio ? "min-w-0 " : "min-w-0 rounded-xl border border-border-default bg-white p-4 sm:p-5 ") + (currentStep===photoStep && selectionChat ? "lg:col-start-2 lg:row-start-1 " : "") + (proposed && !selectionChat && !expandedStudio ? (currentStep === reviewStep ? "xl:max-h-[max(24rem,calc(100dvh-23rem))] xl:flex xl:flex-col xl:overflow-hidden" : "xl:max-h-[calc(100dvh-14rem)] xl:overflow-y-auto xl:overscroll-contain") : "")} aria-label={stepNames[currentStep - 1]}>
         {formError && <p role="alert" className="mb-4 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">{formError}</p>}
         {proposed && returningToReview && currentStep !== reviewStep && <div className="mb-4 flex items-center justify-between gap-2 border-b border-border-divider pb-3 text-sm"><span>Editing a reviewed section</span><button type="button" className={secondary} onClick={() => go(reviewStep)}>Return to Review</button></div>}
         {/* STEP 1: FOOD DETAILS */}
         {currentStep === 1 && (
           <section className="space-y-4">
-            <header className="border-b border-border-divider pb-3">
-              <p aria-hidden="true" className="mb-1 text-[10px] font-bold uppercase tracking-wider text-accent-ink">01 · Details</p>
-              <h2 className="text-2xl font-bold tracking-tight text-brand-navy">{stepNames[0]}</h2>
+            <header className="pb-1">
+              <h2 className="text-xl font-bold tracking-tight text-brand-navy sm:text-2xl">{stepNames[0]}</h2>
               <p className="mt-1 text-sm text-text-secondary">The name and description appear on the card.</p>
             </header>
-            <div className="space-y-3 rounded-xl border border-border-default p-3 sm:p-4">
+            <div className="space-y-3">
             <h3 className="text-sm font-bold text-brand-navy">Card information</h3>
             <div className={`grid min-w-0 gap-3 ${cardType === "food_hack" ? "sm:grid-cols-2" : ""}`}>
             <div className="min-w-0">
@@ -490,7 +490,7 @@ export default function CardStudioView({
             </div>
 
             </div>
-            {(proposed || !fastHack) && <div className="space-y-3 rounded-xl border border-border-default p-3 sm:p-4">
+            {(proposed || !fastHack) && <div className="space-y-3 border-t border-border-divider pt-4">
               <h3 className="text-sm font-bold text-brand-navy">Classification</h3>
               <div className={`grid min-w-0 items-start gap-3 ${fastHack ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : ""}`}>
             {STUDIO_DEMO && proposed && <div className={`grid min-w-0 gap-3 ${fastHack ? "" : "sm:grid-cols-2"}`}>
@@ -573,7 +573,7 @@ export default function CardStudioView({
           {footer(1, 3, () => !order.order_name.trim() ? "Enter the order name." : !cleanSteps.length ? "Add at least one order instruction." : null)}
         </section>}
         {fastHack && currentStep === 3 && <section>
-          <FastHackComparisonStep fullComparison={proposed} draft={order} totals={totals} macroReady={completedIngredients || Boolean(macroOverride && !macrosDirty && Object.values(macroOverride).some(value=>Number.isFinite(value)&&value>0))} currentName={title} onOrder={updateOrder} benefits={benefits} onBenefits={updateBenefits} />
+          <FastHackComparisonStep fullComparison={proposed} draft={order} totals={totals} macroReady={nutritionReady} currentName={title} onOrder={updateOrder} benefits={benefits} onBenefits={updateBenefits} />
           {footer(2, 4, () => comparisonError(order))}
         </section>}
         {currentStep === photoStep && <section className="space-y-4">
@@ -605,7 +605,7 @@ export default function CardStudioView({
         {!fastHack && currentStep === 2 && <section className="space-y-4">
           <header className="border-b border-border-divider pb-3"><p aria-hidden="true" className="mb-1 text-[10px] font-bold uppercase tracking-wider text-accent-ink">02 · Preparation</p><h2 className="text-2xl font-bold tracking-tight text-brand-navy">{stepNames[1]}</h2>
             <p className="mt-1 text-sm text-text-secondary">Add one cooking instruction at a time.</p></header>
-          <div className="space-y-3 rounded-xl border border-border-default p-3 sm:p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-brand-navy">Cooking steps</h3><span className="text-xs text-text-secondary">{cleanSteps.length} entered</span></div>
+          <div className="space-y-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-brand-navy">Cooking steps</h3><span className="text-xs text-text-secondary">{cleanSteps.length} entered</span></div>
           <ol className="space-y-2.5">{steps.map((step, index) => <li key={index} className="flex items-start gap-2.5">
             <span className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent-ink">{index + 1}</span>
             <Textarea rows={2} ref={node=>{recipeStepFields.current[index]=node}} aria-label={`Step ${index + 1}`} value={step} placeholder="e.g. Preheat the oven"
@@ -625,9 +625,9 @@ export default function CardStudioView({
             {resolvedImgSrc && <img src={resolvedImgSrc} className="size-20 shrink-0 rounded-lg bg-white object-contain" alt="Photo selected for this order" />}
             <div className="min-w-0 flex-1"><span className="text-xs font-semibold text-text-secondary">{fastHack?"Fast Food Hack":"Home Recipe"} · {mealCategoryLabels[reviewCategory]}</span><h3 className="break-words text-lg font-bold text-brand-navy">{title || "Untitled"}</h3>{fastHack&& <p className="text-sm text-text-secondary">{chainOrPrep || "No location selected"}</p>}<p className="mt-1 text-xs text-text-secondary">{ingredients.length} ingredients · {cleanSteps.length} steps · {visibleTags.length} tags</p></div>
           </div>
-          <div aria-label="Nutrition summary" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {([["Calories",totals.calories,"kcal"],["Protein",totals.protein_g,"g"],["Carbs",totals.carbs_g,"g"],["Fat",totals.fat_g,"g"],["Fiber",totals.fiber_g,"g"]] as const).map(([label,value,unit])=><div key={label} className="rounded-lg border border-border-default p-3"><p className="text-xs font-medium text-text-secondary">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-brand-navy">{completedIngredients || macroOverride ? formatNutritionValue(value,unit) : "—"}</p></div>)}
-          </div>
+          <div><h3 className="mb-2 text-sm font-bold text-brand-navy">Nutrition summary</h3><div aria-label="Nutrition summary" className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border-default p-3 sm:grid-cols-5">
+            {([["Calories",totals.calories,"kcal"],["Protein",totals.protein_g,"g"],["Carbs",totals.carbs_g,"g"],["Fat",totals.fat_g,"g"],["Fiber",totals.fiber_g,"g"]] as const).map(([label,value,unit])=><div key={label} className="min-w-0"><p className="text-xs font-medium text-text-secondary">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-brand-navy">{nutritionReady ? formatNutritionValue(value,unit) : "—"}</p></div>)}
+          </div></div>
           {([
             ["Details",1, [[fastHack?"Order Name":"Dish Name",title],["Description",description],["Meal Category",mealCategoryLabels[reviewCategory]],...(!fastHack?[["Total Time",prepMinutes?prepMinutes+"min":""]]:[]),...(fastHack?[["Location",chainOrPrep],...(draftForCard?[["Branch or Area",draftForCard.branch],["Packaging",draftForCard.packaging],["Style",savedStyleName?"Version 1 saved in this browser":"Not saved"]]:[])]:[]),["Tags",visibleTags.join(", ")]]],
             ["Ingredients & Nutrition",1,[["Ingredients",ingredients.map(i=>i.name+" · "+(i.unit_label||i.grams+"g")).join("\n")],["Sodium & Sugar","Not available in the current data source"]]],
@@ -635,8 +635,8 @@ export default function CardStudioView({
             ...(fastHack?[["Compare to Usual",3,[["Usual Order",order.usualName],["Calories",order.usualCalories?formatNutritionValue(order.usualCalories,"kcal"):""],["Protein",order.usualProtein?order.usualProtein+"g":""],...(STUDIO_DEMO?[["Usual carbs",order.usualCarbs?order.usualCarbs+"g":""],["Usual fat",order.usualFat?order.usualFat+"g":""],["Usual fiber",order.usualFiber?order.usualFiber+"g":""]]:[["Other Baseline Nutrients","Not available in the current data source"]])]]]:[]),
             ["Benefits",fastHack?3:1,[["Why It Works",benefits.reasons],["Goal Benefits",benefits.benefits]]],
             ["Dish Photo",photoStep,[["Selected Photo",imageUrl?"Attached":"Not recorded"]]]
-          ] as [string,number,string[][]][]).map(([name,step,pairs])=><section key={name} className="rounded-xl border border-border-default px-3 py-2.5">
-            <div className="flex flex-wrap items-start justify-between gap-2"><details className="min-w-0 flex-1"><summary className="cursor-pointer rounded py-1 text-sm font-bold text-brand-navy focus-visible:ring-2 focus-visible:ring-primary">{name}<span className="ml-2 text-xs font-normal text-text-secondary">{pairs.filter(([,v])=>v).length}/{pairs.length} recorded</span></summary>
+          ] as [string,number,string[][]][]).map(([name,step,pairs])=><section key={name} className="border-b border-border-divider py-3 last:border-b-0">
+            <div className="flex flex-wrap items-start justify-between gap-2"><details className="min-w-0 flex-1"><summary className="cursor-pointer rounded py-1 text-sm font-bold text-brand-navy focus-visible:ring-2 focus-visible:ring-primary">{name}<span className="ml-2 text-xs font-normal text-text-secondary">{name==="Details"?(!title.trim()||!description.trim()||(fastHack?!chainOrPrep.trim():!prepMinutes)?"Check essentials":"Details entered"):name==="Ingredients & Nutrition"?(nutritionReady?"Calculated":"Not calculated"):name==="Preparation"||name==="Ordering Instructions"?(cleanSteps.length?`${cleanSteps.length} steps entered`:"Steps not entered"):name==="Compare to Usual"?(savedOrder(order).comparison?"Comparison entered":"Optional comparison"):name==="Benefits"?"Optional notes":imageUrl?"Photo attached":"Photo needed"}</span></summary>
               <dl className="mt-2 space-y-2 border-t border-border-divider pt-2">{pairs.map(([label,value])=><div key={label} className="grid min-w-0 gap-1 text-sm sm:grid-cols-[minmax(6rem,1fr)_2fr] sm:gap-3"><dt className="text-xs text-text-secondary">{label}</dt><dd className="whitespace-pre-line break-words">{value||"Not entered"}</dd></div>)}</dl></details>
               <button type="button" aria-label={"Edit "+name} className={secondary} onClick={()=>{setReturningToReview(true);go(step)}}>Edit</button></div>
           </section>)}
@@ -648,7 +648,7 @@ export default function CardStudioView({
       {currentStep===photoStep && selectionChat ? <aside className="min-w-0 lg:col-start-1 lg:row-start-1 lg:sticky lg:top-5" aria-label="Image workspace actions">{selectionChat}</aside> : !photoOnly ? <aside className="min-w-0 xl:sticky xl:top-24" aria-label="Live card preview">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Live preview</p>
         <FoodCardPreview cardType={cardType} title={title} description={description} chainOrPrep={chainOrPrep}
-          tags={visibleTags} imageSrc={resolvedImgSrc} totals={totals} ingredients={ingredients} nutritionPending={macrosDirty} steps={cleanSteps} />
+          tags={visibleTags} imageSrc={resolvedImgSrc} totals={totals} ingredients={ingredients} nutritionPending={macrosDirty} nutritionReady={nutritionReady} compactCreator steps={cleanSteps} />
       </aside> : null}
       </div>
 

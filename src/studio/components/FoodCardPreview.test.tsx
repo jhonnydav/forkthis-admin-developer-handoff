@@ -22,6 +22,22 @@ describe('live card photo',()=>{
   })
 })
 
+describe('compact creator preview honesty',()=>{
+  it('uses a compact empty image area and does not invent nutrition before calculation',()=>{
+    const {container}=render(<FoodCardPreview {...base} imageSrc="" compactCreator nutritionReady={false}/>)
+    expect(container.querySelector('[data-preview-image-frame]')).toHaveClass('h-24')
+    expect(screen.getByText('Nutrition not calculated yet')).toBeVisible()
+    expect(screen.queryByText('kcal per serving')).not.toBeInTheDocument()
+    expect(screen.getByText('0 ingredients · 0 steps')).toBeVisible()
+  })
+  it('retains explicit calculated zero and the image aspect without stretch',()=>{
+    const {container}=render(<FoodCardPreview {...base} imageSrc="/square.webp" compactCreator nutritionReady/>)
+    expect(screen.getByText('kcal per serving')).toBeVisible()
+    expect(container.querySelector('[data-preview-image-frame]')).toHaveClass('h-[min(28dvh,15rem)]')
+    expect(screen.getByRole('img',{name:'Sample dish'})).toHaveClass('object-contain')
+  })
+})
+
 describe('food card text limits', () => {
   it('keeps the complete accessible title and description while capping their visual line count', () => {
     const title = 'Extra long grilled chicken grain bowl with roasted vegetables and crispy toppings'

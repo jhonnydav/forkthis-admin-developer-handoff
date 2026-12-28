@@ -23,3 +23,5 @@
   .admin-shell:has([data-focused-creator="true"]) [data-admin-global-chrome] > div:nth-child(2) { display:none; }
 }
 .admin-shell:has([data-focused-creator="true"]) #main-content { max-width:1440px; }
+
+@media (max-width:767px) { .admin-shell:has([data-focused-creator="true"]) #main-content { padding-block:16px; } }

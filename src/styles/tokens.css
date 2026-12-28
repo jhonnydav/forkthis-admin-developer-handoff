@@ -102,8 +102,8 @@
    * `rounded-*` scale — Tailwind's own rounded-2xl already equals 1rem —
    * this is the value the `.panel` utility below builds on. */
   --radius: 1rem;
-  --radius-field: 16px;
-  --radius-field-compact: 12px;
+  --radius-field: 8px;
+  --radius-field-compact: 8px;
   --admin-row-height: 44px;
   /* 256px (2026-09-07), matching the Figma "Web Version" admin shell (node
    * 99:10879) exactly — was 232px. */

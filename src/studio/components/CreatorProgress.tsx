@@ -19,21 +19,18 @@ export function CreatorProgress({ steps, complete, current, type, onSelect }: {
   onSelect: (step: Step) => void
 }) {
   const count = steps.length
-  return <nav aria-label="Creation progress" className="min-w-0 overflow-hidden rounded-2xl border border-border-default bg-surface-card shadow-[0_6px_22px_rgba(19,31,56,.035)]">
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
-      <div className="min-w-0">
-        <p className="sr-only">{type} setup</p>
-        <p className="truncate text-base font-bold text-brand-navy sm:text-lg" title={steps[current-1]}>{steps[current-1]}</p>
-      </div>
-      <span className="ml-auto shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold tabular-nums text-accent-ink">Step {current} of {count}</span>
+  return <nav aria-label="Creation progress" className="creator-progress min-w-0 overflow-hidden rounded-xl border border-border-default bg-surface-card sm:flex sm:items-center sm:gap-3 sm:px-4 sm:py-3">
+    <div className="flex shrink-0 items-center justify-end gap-3 px-3 pt-2 sm:order-last sm:p-0">
+      <span className="sr-only">{type} setup</span>
+      <span className="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold tabular-nums text-accent-ink">Step {current} of {count}</span>
     </div>
-    <ol className={`grid gap-1.5 px-3 pb-3 min-[450px]:gap-2 sm:px-5 sm:pb-5 ${count===5?'grid-cols-5': 'grid-cols-4'}`}>
+    <ol className={`grid flex-1 gap-1.5 p-2 min-[450px]:gap-2 sm:p-0 ${count===5?'grid-cols-5': 'grid-cols-4'}`}>
       {steps.map((name, i) => {
         const active = i + 1 === current
         const done = !active && complete[i]
         return <li key={name} className="min-w-0">
           <button type="button" aria-current={active ? 'step' : undefined} aria-label={`${name}${done?" completed":""}`} title={name} onClick={() => onSelect(i + 1)}
-            className={`ui-action relative flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[10px] font-semibold leading-tight outline-none transition-colors motion-reduce:transition-none min-[450px]:text-xs lg:min-h-12 lg:flex-row lg:gap-2 lg:px-2 lg:text-sm ${active ? 'bg-accent-soft text-brand-navy' : 'text-text-secondary hover:bg-background-warm hover:text-brand-navy'}`}>
+            className={`ui-action relative flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[10px] font-semibold leading-tight outline-none transition-colors motion-reduce:transition-none min-[450px]:text-xs lg:min-h-12 lg:flex-row lg:gap-2 lg:px-2 lg:text-sm ${active ? 'bg-accent-soft text-brand-navy' : 'text-text-secondary hover:bg-background-warm hover:text-brand-navy'}`}>
             <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold tabular-nums min-[450px]:size-7 sm:text-xs ${active ? 'bg-accent-button text-on-accent-button' : done ? 'bg-brand-navy text-white' : 'bg-background-warm text-text-secondary'}`}>
               {done ? <Check size={14} weight="bold" /> : i+1}
             </span>

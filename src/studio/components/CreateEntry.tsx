@@ -1,6 +1,6 @@
 import { Input } from "@/components/ui/Field";
-import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, MagnifyingGlass, X } from '@/theme/AdminGlyphs'
+import { useId, useRef, useState } from 'react'
+import { ArrowRight, CookingPot, Storefront, MagnifyingGlass, X } from '@/theme/AdminGlyphs'
 import { cardPhotoUrl } from '../cardPhoto'
 import { API_BASE } from '../types'
 import type { CatalogTemplate } from '../catalogTemplates'
@@ -97,75 +97,35 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
   const searchId = useId()
   const hasQuery = query.trim().length > 0
   const matches = searchTemplates(query, catalog)
-  const rail = useRef<HTMLDivElement>(null)
-  const period = useRef(0)
-  const previousSize = useRef(0)
-  const middle = STARTERS.length
-
-  useLayoutEffect(() => {
-    const element = rail.current
-    if (!element) return
-    const measure = () => {
-      const children = element.children
-      const from = (children[0] as HTMLElement).offsetLeft
-      const to = (children[middle] as HTMLElement).offsetLeft
-      period.current = to - from
-      if (!period.current) return
-      const old = previousSize.current
-      if (old !== period.current) {
-        const logical = old ? (element.scrollLeft - old) / old : 0
-        element.scrollLeft = period.current * (1 + logical)
-        previousSize.current = period.current
-      }
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [middle])
-
-  function snapLoop() {
-    const element = rail.current
-    const span = period.current
-    if (!element || !span) return
-    if (element.scrollLeft < span * 0.45) element.scrollLeft += span
-    if (element.scrollLeft > span * 1.55) element.scrollLeft -= span
-  }
-
-  function step(direction: -1 | 1) {
-    const element = rail.current
-    if (!element) return
-    const [first, second] = Array.from(element.children) as HTMLElement[]
-    if (!first || !second) return
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-    element.scrollBy({ left: direction * (second.offsetLeft - first.offsetLeft), behavior })
-  }
-
   return <div className="mx-auto w-full max-w-5xl min-w-0 pb-12">
     <header className="pb-5 pt-1 text-center sm:pb-6">
       <h1 className="text-balance text-[clamp(1.65rem,3vw,2.35rem)] font-bold leading-tight tracking-tight text-brand-navy">What are you creating?</h1>
     </header>
-    <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-5">
+    <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-5">
       {TYPES.map(({kind, name, copy, img}) =>
         <button type="button" key={kind} onClick={() => onChoose(kind)}
-          className={`group flex min-w-0 flex-col items-center justify-between rounded-2xl border border-border-default bg-white px-2 pb-4 pt-2 text-center transition-colors hover:border-primary sm:px-5 sm:pb-5 ${FOCUS}`}>
-          <img src={img} alt="" className="h-[clamp(5.7rem,16vw,11rem)] w-full object-contain" width="620" height="620" />
-          <span className="mt-2 flex min-w-0 flex-col items-center gap-1">
-            <span className="text-balance text-sm font-bold text-brand-navy sm:text-xl">{name}</span>
-            <span className="text-balance text-[11px] leading-snug text-[#4E5C72] sm:text-sm">{copy}</span>
+          className={`group flex min-w-0 flex-col items-stretch overflow-hidden rounded-2xl border border-border-default bg-white text-left transition-colors hover:border-accent-button ${FOCUS}`}>
+          <span className="flex h-[clamp(7.5rem,18vw,15rem)] w-full items-center justify-center bg-[#F7F7F7]">
+            <img src={img} alt="" className="h-full w-full object-contain" width="620" height="620" />
           </span>
-          <span aria-hidden="true" className="mt-3 grid size-7 place-items-center rounded-full bg-background-warm text-accent-ink group-hover:bg-primary group-hover:text-white sm:size-8"><ArrowRight size={15} weight="bold" /></span>
+          <span className="flex min-w-0 flex-1 items-center justify-between gap-2 p-3 sm:p-5">
+            <span className="min-w-0 space-y-1">
+              <span className="block text-balance text-base font-bold text-brand-navy sm:text-xl">{name}</span>
+              <span className="block text-balance text-xs leading-snug text-text-secondary sm:text-sm">{copy}</span>
+            </span>
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink group-hover:bg-accent-button group-hover:text-on-accent-button sm:size-10"><ArrowRight size={17} weight="bold" /></span>
+          </span>
         </button>)}
     </div>
 
     <section aria-labelledby={searchId + '-heading'} className="mt-7 min-w-0 sm:mt-8">
       <h2 id={searchId + '-heading'} className="mb-2 text-lg font-bold text-brand-navy sm:text-xl">Start from existing content</h2>
-      <label htmlFor={searchId} className="sr-only">Search recipes and Fast Hacks</label>
+      <label htmlFor={searchId} className="mb-1.5 block text-xs font-semibold text-text-secondary">Search recipes and Fast Hacks</label>
       <div role="search" aria-label="Find a template" className="relative">
         <MagnifyingGlass aria-hidden="true" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
         <Input id={searchId} type="search" ref={searchRef} value={query} maxLength={120}
-          onChange={event => setQuery(event.target.value)} placeholder="Search recipes and Fast Hacks"
-          className="min-h-11 w-full min-w-0 rounded-xl border border-border-strong bg-white py-2.5 pl-10 pr-11 text-sm text-brand-navy placeholder:text-text-secondary focus:outline-2 focus:outline-offset-2 focus:outline-brand-navy [&::-webkit-search-cancel-button]:hidden" />
+          onChange={event => setQuery(event.target.value)} placeholder="Search dishes, restaurants or ingredients"
+          className="min-h-12 w-full min-w-0 rounded-field border border-border-strong bg-white py-2.5 pl-10 pr-11 text-sm text-brand-navy placeholder:text-text-secondary [&::-webkit-search-cancel-button]:hidden" />
         {query && <button type="button" aria-label="Clear template search"
           onClick={() => { setQuery(''); searchRef.current?.focus() }}
           className={CONTROL + ' absolute right-1.5 top-1/2 -translate-y-1/2 border-0'}><X aria-hidden="true" size={16} /></button>}
@@ -194,33 +154,22 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
       </>}
     </section>
 
-    <section aria-labelledby="quick-templates-heading" className="mt-7 min-w-0 sm:mt-8">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id="quick-templates-heading" className="text-lg font-bold text-brand-navy sm:text-xl">Quick templates</h2>
-        <div className="flex gap-1.5">
-          <button type="button" aria-label="Previous template" onClick={() => step(-1)} className={CONTROL}><ArrowLeft size={16} /></button>
-          <button type="button" aria-label="Next template" onClick={() => step(1)} className={CONTROL}><ArrowRight size={16} /></button>
-        </div>
-      </div>
-      <div ref={rail} onScroll={snapLoop} data-testid="quick-templates-rail"
-        className="relative flex min-w-0 gap-2.5 overflow-x-auto overscroll-x-contain rounded-xl pb-2 [scrollbar-width:none] sm:gap-3 [&::-webkit-scrollbar]:hidden"
-        onKeyDown={event => {
-          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-            event.preventDefault()
-            step(event.key === 'ArrowLeft' ? -1 : 1)
-          }
-        }}>
-        {[0,1,2].flatMap(copy => STARTERS.map((template, i) =>
-          <button key={`${copy}-${i}`} type="button" onClick={() => onTemplate(template)}
-            aria-hidden={copy !== 1 || undefined} tabIndex={copy === 1 ? 0 : -1}
-            onMouseDown={copy === 1 ? undefined : event => event.preventDefault()}
-            className={`flex w-[calc((100%-.625rem)/2)] shrink-0 flex-col overflow-hidden rounded-xl border border-border-default bg-white p-2 text-left transition-colors hover:border-primary sm:w-[calc((100%-1.5rem)/3)] lg:w-[calc((100%-2.25rem)/4)] ${FOCUS}`}>
-            <img src={template.img} alt="" loading={copy === 1 ? 'eager' : 'lazy'} width="640" height="640" className="h-24 w-full object-contain sm:h-28" />
-            <span className="w-full min-w-0 px-1 pb-1 pt-2">
-              <span className="block truncate text-xs font-semibold leading-snug text-brand-navy sm:text-sm" title={template.title}>{template.title}</span>
-              <span className="mt-0.5 line-clamp-2 break-words text-[11px] font-medium text-[#4E5C72]" title={template.chain || 'Home Recipe'}>{template.chain || 'Home Recipe'}</span>
-            </span>
-          </button>))}
+    <section aria-labelledby="quick-templates-heading" className="mt-6 min-w-0 sm:mt-8">
+      <h2 id="quick-templates-heading" className="mb-3 text-lg font-bold text-brand-navy sm:text-xl">Quick templates</h2>
+      <div data-testid="quick-templates-rail" className="flex min-w-0 flex-wrap gap-2" onKeyDown={event=>{
+        if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return
+        const options=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"))
+        const current=options.indexOf(document.activeElement as HTMLButtonElement)
+        if(current<0||!options.length)return
+        event.preventDefault()
+        options[(current+(event.key==="ArrowRight"?1:-1)+options.length)%options.length]?.focus()
+      }}>
+        {STARTERS.map(template=><button key={titleKey(template.title,template.type)} type="button" onClick={()=>onTemplate(template)}
+          aria-label={template.title+" · "+(template.chain||"Home Recipe")} title={template.title+" · "+(template.chain||"Home Recipe")}
+          className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-border-default bg-white px-3 py-2 text-left text-xs font-semibold text-brand-navy transition-colors hover:border-accent-button hover:bg-accent-soft sm:text-sm ${FOCUS}`}>
+          {template.type==="food_hack"?<Storefront size={16} aria-hidden/>:<CookingPot size={16} aria-hidden/>}
+          <span className="min-w-0 truncate" title={template.title}>{template.title}</span>
+        </button>)}
       </div>
     </section>
   </div>

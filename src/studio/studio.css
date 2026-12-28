@@ -211,3 +211,13 @@
 
 /* Explicit photo refinement has its own persistent accent, including focus. */
 [data-edit-composer="true"].ui-composer-surface:hover, [data-edit-composer="true"].ui-composer-surface:focus-within { border-color:var(--color-accent-button); outline:2px solid var(--color-accent-button); outline-offset:-2px; }
+
+/* Creator-only field treatment: legible labels and 3:1 neutral control stroke,
+   a clear contrast-safe orange keyboard focus and the existing error state. */
+[data-creator-form="true"] { --ui-control-border: #8794A7; --ui-focus: var(--color-accent-button); }
+[data-creator-form="true"] :is([data-ui="input"],[data-ui="textarea"],[data-ui="select"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([aria-invalid="true"]):not(:disabled):focus-visible { outline:2px solid var(--color-accent-button); outline-offset:1px; border-color:var(--color-accent-button); box-shadow:none; }
+[data-creator-form="true"] :is([data-ui="input"],[data-ui="textarea"],[data-ui="select"])[aria-invalid="true"] { border-color:var(--color-error-red); }
+[data-photo-conversation-open="true"] nav.creator-progress { gap:8px; }
+[data-photo-conversation-open="true"] nav.creator-progress > div, [data-photo-conversation-open="true"] nav.creator-progress ol { padding-block:8px; }
+
+[data-creator-form="true"] .ui-input[readonly]:not([aria-invalid=true]), [data-creator-form="true"] .ui-select-trigger[aria-readonly=true]:not([aria-invalid=true]) { border-color:var(--color-text-secondary); }

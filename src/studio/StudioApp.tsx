@@ -1322,17 +1322,17 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
   return (
     <div data-photo-conversation-open={inline&&activeDrawer==="image_studio"?"true":undefined} data-focused-creator={mainView==="studio"&&!onExitReviewEditor?"true":undefined} className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
       {showRestaurantPrompts && <RestaurantPrompts onClose={() => { setShowRestaurantPrompts(false); setConfig(current => current && withPromptRestaurants(current)); }} />}
-      <header data-studio-page-header className={mainView==="overview"?"flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4":"flex flex-col items-start gap-3 border-b border-border-divider pb-5 sm:gap-4 sm:pb-6"}>
+      <header data-studio-page-header className={mainView==="overview"?"flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4":"flex flex-col items-start gap-2 border-b border-border-divider pb-3 sm:gap-4 sm:pb-5"}>
         <div className="min-w-0">
           {mainView === "overview" ? (
             <div><h1 className="text-2xl font-bold tracking-tight text-brand-navy">Content</h1>{!STUDIO_DEMO&&<Button variant="ghost" size="sm" icon="glyphKey" onClick={()=>setShowApiModal(true)} className="mt-1 min-h-9 px-1 text-xs">API keys</Button>}</div>
           ) : (
-            <div className="flex min-w-0 flex-col items-start gap-2 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:flex-col sm:items-start sm:gap-2">
               <button type="button" onClick={() => { if(onExitReviewEditor){onExitReviewEditor();return;} if(isGenerating){showToast("Finish the current image request first");return;}setActiveDrawer(null);setImageStudioReturnToCard(false);setSelectedCard(null); setCardDraft(null); setSelectedPhoto(null); setMainView("overview");onExitCreator?.(); }}
-                className="ui-action -ml-2 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-text-secondary hover:bg-background-warm hover:text-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-                <ArrowLeft size={16} aria-hidden/> {onExitReviewEditor ? "Back to Review" : "Back to Content"}
+                aria-label={onExitReviewEditor?"Back to Review":"Back to Content"} className="ui-action -ml-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2 sm:justify-start text-sm font-semibold text-text-secondary hover:bg-background-warm hover:text-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                <ArrowLeft size={19} aria-hidden/> <span className={onExitReviewEditor?"":"hidden sm:inline"}>{onExitReviewEditor ? "Back to Review" : "Back to Content"}</span>
               </button>
-              {!onExitReviewEditor&&<div className="min-w-0"><h1 ref={creatorHeading} tabIndex={-1} className="break-words rounded text-[1.75rem] font-bold leading-tight tracking-tight text-brand-navy outline-none sm:text-[2rem]">{selectedCard?"Edit":"Create"} {creatorType==="recipe"?"recipe":creatorType==="food_hack"?"Fast Hack":"content"}</h1></div>}
+              {!onExitReviewEditor&&<div className="min-w-0"><h1 ref={creatorHeading} tabIndex={-1} className="break-words rounded text-2xl font-bold leading-tight tracking-tight text-brand-navy outline-none sm:text-[2rem]">{selectedCard?"Edit":"Create"} {creatorType==="recipe"?"recipe":creatorType==="food_hack"?"Fast Hack":"content"}</h1></div>}
             </div>
           )}
         </div>
@@ -1358,7 +1358,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         {[false, true].map(b => <button key={String(b)} type="button" aria-pressed={proposed === b} disabled={isGenerating} onClick={() => { setActiveDrawer(null); setProposed(b); }} className="rounded-full border border-border-default px-4 py-2 text-sm font-semibold aria-pressed:bg-brand-navy aria-pressed:text-white">{b ? "B · Proposed" : "A · Current"}</button>)}
       </nav>}
       <div id="studio-content" className="w-full min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-[1440px] py-5 sm:py-7">
+        <div className="mx-auto w-full max-w-[1440px] py-4 sm:py-6">
           {mainView === "overview" ? (
             <WorkspaceOverview
               cards={savedCards}

@@ -19,6 +19,8 @@ interface FoodCardPreviewProps {
   };
   ingredients: CardIngredient[];
   nutritionPending?: boolean;
+  nutritionReady?: boolean;
+  compactCreator?: boolean;
   steps: string[];
 }
 
@@ -32,9 +34,12 @@ export default function FoodCardPreview({
   totals,
   ingredients,
   nutritionPending = false,
+  nutritionReady = true,
+  compactCreator = false,
   steps,
 }: FoodCardPreviewProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const hasPhoto=Boolean(imageSrc&&imageSrc!==failedSrc);
   const cCal = totals.carbs_g * 4;
   const fCal = totals.fat_g * 9;
   const pCal = totals.protein_g * 4;
@@ -48,7 +53,7 @@ export default function FoodCardPreview({
   return (
     <div className="w-full overflow-hidden rounded-[28px] border border-slate-200/90 bg-white shadow-[0_10px_30px_-10px_rgba(15,41,74,0.12)]">
       {/* Clean Top Dish Photo */}
-      <div data-preview-image-frame className="relative aspect-square w-full overflow-hidden bg-[#F7F7F7] flex items-center justify-center">
+      <div data-preview-image-frame className={`relative w-full overflow-hidden bg-[#F7F7F7] flex items-center justify-center ${compactCreator?(hasPhoto?"h-[min(28dvh,15rem)]":"h-24"):"aspect-square"}`}>
         {imageSrc && imageSrc !== failedSrc ? (
           <img
             src={imageSrc}
@@ -57,7 +62,7 @@ export default function FoodCardPreview({
             onError={() => setFailedSrc(imageSrc)}
           />
         ) : (
-          <div role="img" aria-label={imageSrc ? "Dish photo unavailable" : "No dish photo selected"} className="w-24 h-24 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center">
+          <div role="img" aria-label={imageSrc ? "Dish photo unavailable" : "No dish photo selected"} className={`rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center ${compactCreator?"size-12":"size-24"}`}>
             <ImageIcon className="w-7 h-7 text-slate-300" weight="duotone" />
           </div>
         )}
@@ -68,7 +73,7 @@ export default function FoodCardPreview({
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="px-2.5 py-0.5 rounded-full bg-positive text-positive-ink text-[11px] font-semibold">
-            {cardType === "food_hack" ? "Fits" : "Recipe"}
+            {cardType === "food_hack" ? compactCreator ? "Fast Hack" : "Fits" : "Recipe"}
           </span>
           {cardType === "food_hack" ? (
             <span className="px-2.5 py-0.5 rounded-full bg-[#FDECE3] text-[#9A4D2A] text-[11px] font-semibold">
@@ -105,7 +110,7 @@ export default function FoodCardPreview({
         )}
       </div>
 
-      {nutritionPending ? <p role="status" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Generate macros to update this preview.</p> : <>
+      {nutritionPending || !nutritionReady ? <div role="status" className="rounded-lg border border-border-default bg-surface-card p-3 text-sm text-text-secondary"><p className="font-semibold text-brand-navy">{nutritionPending?"Generate macros to update this preview.":"Nutrition not calculated yet"}</p><p className="mt-1 text-xs">{ingredients.length} ingredients · {steps.length} steps</p></div> : <>
       {/* Calorie Box */}
       <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3">
         <div className="flex items-baseline gap-1.5 tabular-nums">
