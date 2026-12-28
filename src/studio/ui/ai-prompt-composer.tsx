@@ -1,6 +1,5 @@
 import { Textarea } from "@/components/ui/Field";
 import { Button, IconButton } from "@/components/ui/Button";
-import { Dialog } from "@/components/ui/Dialog";
 import { RestaurantAutocomplete } from "@/studio/components/RestaurantAutocomplete";
 
 import { useState, useRef, useEffect } from "react";
@@ -80,6 +79,8 @@ export function AiPromptComposer({
   const containerRef = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
   const optionsButton = useRef<HTMLButtonElement>(null);
+  const optionsPanel = useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(openMenu==="options")optionsPanel.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus()},[openMenu]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -110,7 +111,7 @@ export function AiPromptComposer({
     <div ref={containerRef} className="relative w-full min-w-0" onKeyDown={event=>{if(event.key==="Escape" && openMenu){event.stopPropagation();event.preventDefault();setOpenMenu(null);optionsButton.current?.focus()}}}>
       {/* Options Popover */}
       {openMenu === "options" && !isClarifying && (
-        <Dialog aria-label="Image generation settings" onDismiss={() => setOpenMenu(null)} className="w-[min(26rem,calc(100vw-2rem))] max-h-[85dvh] overflow-y-auto p-0"><div role="region" aria-label="Studio options" className="space-y-4 p-5">
+        <div ref={optionsPanel} id="image-model-options" role="region" aria-label="Image generation settings" className="absolute bottom-full right-0 z-30 mb-2 w-[min(23rem,100%)] max-h-[min(48dvh,22rem)] overflow-y-auto rounded-xl border border-border-default bg-white shadow-xl"><div className="space-y-4 p-4">
           <div className="flex items-center justify-between">
             <span className="text-base font-bold text-text-primary">
               Studio Options
@@ -139,7 +140,7 @@ export function AiPromptComposer({
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => onSelectModel(m.id)}
+                  onClick={() => {onSelectModel(m.id);setOpenMenu(null);optionsButton.current?.focus()}}
  aria-pressed={m.id === activeModel.id}
                   className={cn(
                     "min-h-10 w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between",
@@ -206,12 +207,12 @@ export function AiPromptComposer({
               </div>
             </div>
           </div>
-        </div></Dialog>
+        </div></div>
       )}
 
       {/* Minimal Interactive Floating Composer */}
       <div
-        className="ui-composer-surface min-w-0 border border-border-default bg-white px-3 py-3 space-y-2.5 shadow-sm sm:px-4"
+        className="ui-composer-surface min-w-0 rounded-[18px] border border-border-strong bg-white px-3 py-3 space-y-2.5 shadow-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 sm:px-4"
       >
         {/* Active Edit Mode Strip */}
         {editingAsset && (
@@ -301,7 +302,7 @@ export function AiPromptComposer({
             </div>
           )}
           <Button ref={optionsButton} variant="secondary" size="sm" aria-label="Model and studio options" onClick={() => setOpenMenu(m => m === "options" ? null : "options")}
-            className="min-h-11 max-w-full gap-2 whitespace-nowrap" aria-expanded={openMenu === "options"} title={activeModel.name}>
+            className="min-h-11 max-w-full gap-2 whitespace-nowrap" aria-expanded={openMenu === "options"} aria-controls={openMenu === "options"?"image-model-options":undefined} title={activeModel.name}>
             <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
             <span className="max-w-[13ch] truncate">{activeModel.name.replace(" (Mockup Mode)", "")}</span><span className="shrink-0 tabular-nums">{batchCount}×</span>
             <span className={cn("size-1.5 shrink-0 rounded-full", isModelReady ? "bg-accent" : "bg-accent-ink")} aria-hidden="true" />

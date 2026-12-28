@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { CandidateSkeleton, ImageCandidateGallery } from "./components/ImageFlowGuide";
+import { InlinePhotoMessage, PhotoAssistantMessage } from "./components/InlinePhotoMessage";
 import { PhotoCanvas, PhotoChat } from "./components/PhotoRefinement";
 import { emptyLocation, LocationSetupDialog, RestaurantStyleDialog, type LocationBrief } from "./components/LocationSetup";
 import { nameKey } from "./promptSystem/restaurantStore";
@@ -57,7 +58,7 @@ import {
 } from "./types";
 
 type BriefMessage = { author: "user" | "studio"; text: string };
-type EditMessage = { id: string; instruction: string; status: "pending" | "done" | "failed"; imageUrl?: string; error?: string };
+type EditMessage = { id: string; instruction: string; status: "pending" | "done" | "failed"; imageUrl?: string; asset?: SessionAsset; error?: string };
 
 interface ConversationTurn {
   id: string;
@@ -86,7 +87,7 @@ function readConversations(): { items: SavedConversation[]; unreadable: boolean 
     if (!Array.isArray(value) || value.some(item => !item || typeof item.id !== "string" || !Array.isArray(item.turns))) return { items: [], unreadable: true };
     // Legacy unscoped history is preserved, but never attached to a new card.
     const validAsset=(asset:unknown):boolean=>{if(!asset||typeof asset!=="object")return false;const a=asset as SessionAsset;return typeof a.id==="string"&&typeof a.item_name==="string"&&typeof a.image_url==="string"&&a.image_url.startsWith("/")&&!a.image_url.startsWith("//")&&!!a.metadata&&typeof a.seed==="number";};
-    const validMessages=(messages:unknown):boolean=>messages===undefined||Array.isArray(messages)&&messages.every(m=>m&&typeof m.id==="string"&&typeof m.instruction==="string"&&["pending","done","failed"].includes(m.status));
+    const validMessages=(messages:unknown):boolean=>messages===undefined||Array.isArray(messages)&&messages.every(m=>m&&typeof m.id==="string"&&typeof m.instruction==="string"&&["pending","done","failed"].includes(m.status)&&(m.asset===undefined||validAsset(m.asset)));
     if(value.some(item=>item.scope!==undefined&&(typeof item.scope!=="string"||!(item.scope==="standalone"||item.scope.startsWith("card:")||item.scope.startsWith("unattached:"))||typeof item.title!=="string"||!['restaurant','home_cook'].includes(item.dishType)||typeof item.category!=="string"||item.activeAsset!==null&&!validAsset(item.activeAsset)||item.turns.some((t:ConversationTurn)=>!t||typeof t.id!=="string"||typeof t.userPrompt!=="string"||!validAsset(t.primaryAsset)||!Array.isArray(t.media)||t.photoOptions!==undefined&&(!Array.isArray(t.photoOptions)||!t.photoOptions.every(validAsset))||!validMessages(t.editMessages)||t.editHistory!==undefined&&(!Array.isArray(t.editHistory)||!t.editHistory.every(validAsset))||t.variantEdits!==undefined&&(!t.variantEdits||typeof t.variantEdits!=="object"||Object.values(t.variantEdits).some(v=>!v||!validAsset(v.asset)||!Array.isArray(v.history)||!v.history.every(validAsset)||!validMessages(v.messages))))))) return {items:[],unreadable:true};
     return { items: value as SavedConversation[], unreadable: false };
   } catch { return { items: [], unreadable: true }; }
@@ -324,7 +325,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
   }, []);
 
   useEffect(() => {
-    if(inline){const log=feedBottomRef.current?.parentElement;if(log)log.scrollTop=log.scrollHeight;}
+    if(inline){const log=feedBottomRef.current?.closest('[role="log"]');if(log)log.scrollTop=log.scrollHeight;}
     else feedBottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [turns.length, isGenerating, briefMessages,inline]);
 
@@ -498,14 +499,18 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
           media,
           primaryAsset: responses[0],
           photoOptions: responses,
+          sourceOptionId: responses[0].id,
           brief,
         };
 
         setTurns((prev) => [...prev, newTurn]);
-        setActiveTurnId(null);
-        setActiveAsset(null);
+        // A single result is the natural next reference in a continuous chat.
+        // Multi-candidate batches still need an explicit selection to refine.
+        const singleInline = inline && responses.length === 1;
+        setActiveTurnId(singleInline ? newTurn.id : null);
+        setActiveAsset(singleInline ? responses[0] : null);
         setBriefMessages([]);
-        setIsEditMode(false);
+        setIsEditMode(singleInline);
         setSeed(baseSeed + count);
       } catch (err: unknown) {
         setErrorMsg(
@@ -529,6 +534,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
       aspectRatio,
       activeModel,
       activeVesselLabel,
+      inline,
     ]
   );
 
@@ -593,7 +599,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         ...turn,
         primaryAsset: editedAsset,
         editHistory: [...(turn.editHistory ?? []), sourceAsset],
-        editMessages: (turn.editMessages ?? []).map(message => message.id === messageId ? { ...message, status: "done", imageUrl: `${API_BASE}${editedAsset.image_url}` } : message),
+        editMessages: (turn.editMessages ?? []).map(message => message.id === messageId ? { ...message, status: "done", imageUrl: `${API_BASE}${editedAsset.image_url}`, asset: editedAsset } : message),
       } : turn));
       setActiveAsset(editedAsset);
       setSeed(nextSeed + 1);
@@ -681,6 +687,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
     setTurns(prev => prev.map(t => t.id===turn.id ? {...t,primaryAsset:selected,sourceOptionId:source,variantEdits:variants,editHistory:restore?.history??[],editMessages:restore?.messages??[]} : t));
     setIsEditMode(refine);
     if (refine) {
+      if(inline)requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll:true}));
       setClarification(null);
       setBriefMessages([]);
       setPromptText("");
@@ -956,7 +963,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
           {approvedFlow && composerLocation && <LocationSetupDialog options={Object.values(config?.restaurants ?? {}).map(r=>r.display_name.replace(/ Style$/i,""))} draft={composerLocation} onChange={setComposerLocation} onCancel={()=>{setComposerLocation(null);requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLInputElement>('[aria-label="Restaurant preset"]')?.focus());}} onUse={brief=>{setDraftLocation(brief);setConfig(current=>current&&withPromptRestaurants(current));setCategory(nameKey(brief.name));setDishType("restaurant");setLocationStyleSaved(false);setPromptText(promptText.trim().toLowerCase().startsWith(brief.dish.trim().toLowerCase())?promptText:[brief.dish,promptText].filter(Boolean).join(" — "));setComposerLocation(null);setClarification(null);requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>('[aria-label="Describe your dish"]')?.focus());showToast("Restaurant saved in this browser");}} onUseExisting={(name,profile,created)=>{if(created)showToast("Restaurant saved in this browser");setConfig(current=>current&&withPromptRestaurants(current));const key=Object.entries(config?.restaurants??{}).find(([,restaurant])=>nameKey(restaurant.display_name)===nameKey(name))?.[0]??nameKey(name);setCategory(key);setDraftLocation(isReadyRestaurantSetup(profile)&&promptText.trim().toLowerCase().startsWith(profile.dish.trim().toLowerCase())?profile:undefined);setDishType("restaurant");setComposerLocation(null);setClarification(null);setLocationStyleSaved(false);}}/>}
           {styleDialogOpen && draftLocation && activeAsset && <RestaurantStyleDialog brief={draftLocation} photo={activeAsset.image_url} photoSrc={API_BASE+activeAsset.image_url} onCancel={()=>setStyleDialogOpen(false)} onSaved={name=>{setLocationStyleSaved(true);setStyleDialogOpen(false);setConfig(current=>current&&withPromptRestaurants(current));setCategory(nameKey(name));showToast("Restaurant style saved locally");}}/>}
           {inline ? <section aria-label="Dish photo workspace" className="relative min-w-0 flex-1">
-            <div className="flex min-w-0 items-center justify-end gap-2 border-b border-border-divider px-3 py-1.5">
+            <div className="flex min-w-0 items-center gap-2 border-b border-border-divider px-3 py-1.5"><span className="text-xs font-semibold text-accent-ink">Photo</span>{cardTitleContext&&<span className="min-w-0 flex-1 truncate text-sm font-medium text-brand-navy" title={cardTitleContext}>{cardTitleContext}</span>}<span className="flex-1"/>
               <details className="relative" onKeyDown={e=>{if(e.key==="Escape"&&e.currentTarget.open){e.preventDefault();e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector<HTMLElement>("summary")?.focus()}}}><summary className="cursor-pointer rounded-full px-3 py-2 text-xs font-semibold text-text-secondary hover:bg-background-warm">Options</summary><div className="absolute right-0 top-full z-30 grid w-48 gap-1 rounded-xl border border-border-default bg-white p-2 shadow-lg">
                 <button type="button" onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");setShowHistory(true)}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm">Resume session</button>
                 <button type="button" disabled={isGenerating} onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");resetImageConversation();requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll:true}))}} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-background-warm disabled:opacity-40">New Session</button>
@@ -964,29 +971,42 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
               </div></details>
               <button ref={imageStudioClose} type="button" aria-label="Close photo creator" onClick={()=>{setActiveDrawer(null);focusPhotoLauncher()}} className="grid size-10 shrink-0 place-items-center rounded-full text-text-secondary hover:bg-background-warm focus-visible:outline focus-visible:outline-primary"><X size={18}/></button>
             </div>
-            <div className="grid min-w-0 items-start lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
-              {selectionCanvas && selectionChat ? <>
-                <div className="order-2 min-w-0 lg:order-1 lg:border-r border-border-divider">{selectionChat}</div>
-                <div className="order-1 min-w-0 p-4 lg:order-2">{selectionCanvas}</div>
-              </> : <>
-                <div className="flex min-h-[22rem] min-w-0 flex-col lg:h-[min(70dvh,42rem)] lg:border-r border-border-divider" aria-label="Photo conversation">
-                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5" role="log" aria-label="Photo generation conversation" aria-live="polite">
-                    {!turns.length&&!briefMessages.length&&<p className="rounded-xl bg-background-warm p-3 text-sm text-text-secondary">Describe what the photo should show. Your dish details are prefilled. Sample image generation only in this review.</p>}
-                    {turns.map(turn=><div key={turn.id}>{!!turn.briefing?.length?<BriefMessages messages={turn.briefing}/>:<BriefMessages messages={[{author:"user",text:turn.userPrompt}]}/>}<p className="mt-2 text-xs font-semibold text-text-secondary">{turn.photoOptions?.length||1} variation{(turn.photoOptions?.length||1)>1?"s":""} ready. Select an image to edit or use.</p></div>)}
-                    {!!briefMessages.length&&<BriefMessages messages={briefMessages}/>}
-                    {clarification?.missing==="form"&&<div className="flex flex-wrap gap-2">{["Bowl or plate","Wrap or sandwich"].map(value=><button type="button" key={value} onClick={()=>setPromptText(value)} className="rounded-full border border-border-default px-3 py-2 text-xs font-semibold">{value}</button>)}</div>}
-                    {isGenerating&&<p role="status" className="text-sm text-text-secondary">Preparing image samples…</p>}
-                    {historyStorageError&&<p role="alert" className="text-xs text-accent-ink">Browser history storage is unavailable or full.</p>}
-                    {errorMsg&&<p role="alert" className="text-sm text-accent-ink">{errorMsg}</p>}
-                    <div ref={feedBottomRef}/>
-                  </div>
-                  <div className="shrink-0 p-3 sm:px-4">{composerControls}</div>
+            <div className="flex min-h-[25rem] min-w-0 flex-col h-[min(72dvh,46rem)]" aria-label="Photo conversation">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-6" role="log" aria-label="Photo generation conversation" aria-live="polite">
+                <div className="mx-auto flex w-full max-w-[48rem] min-w-0 flex-col gap-5">
+                  {!turns.length&&!briefMessages.length&&<div className="mx-auto max-w-md py-5 text-center"><span className="mx-auto mb-3 grid size-11 place-items-center rounded-xl bg-primary-soft text-primary"><Camera size={24}/></span><h3 className="text-lg font-semibold text-brand-navy">Create your dish photo</h3><p className="mt-2 text-sm leading-relaxed text-text-secondary">Your dish details are prefilled. Describe the photo or ask for an adjustment.{STUDIO_DEMO?" This local review uses sample images.":""}</p></div>}
+                  {turns.map(turn=>{
+                    const assets=turn.photoOptions?.length?turn.photoOptions:[turn.primaryAsset];
+                    const source=turn.sourceOptionId??assets[0]?.id;
+                    const edits=turn.editMessages??[];
+                    const hasSuccessfulEdit=edits.some(m=>m.status==="done");
+                    const initial=turn.editHistory?.[0]??assets.find(a=>a.id===source)??turn.primaryAsset;
+                    const current=turn.primaryAsset;
+                    const active=activeTurnId===turn.id&&activeAsset?.id===current.id;
+                    const matchedCurrent=edits.some(m=>m.status==="done"&&(m.asset?.id===current.id||m.imageUrl===API_BASE+current.image_url));
+                    const photo=(asset:SessionAsset,label:string,editable:boolean,selected=false)=><InlinePhotoMessage key={asset.id} asset={asset} label={label} active={selected} editable={editable} busy={isGenerating} onEdit={()=>chooseOption(turn,asset,true)} onSave={()=>savePhoto(asset)} onUse={()=>{usePhoto(asset);focusPhotoLauncher()}}/>;
+                    return <section key={turn.id} className="min-w-0 space-y-4">
+                      {!!turn.briefing?.length?<BriefMessages messages={turn.briefing}/>:<BriefMessages messages={[{author:"user",text:turn.userPrompt}]}/>}
+                      <PhotoAssistantMessage><p className="text-sm leading-relaxed text-text-secondary">{assets.length===1?"Your photo is ready. Refine it here, or use it on the draft.":`${assets.length} image variations ready. Choose one to refine or use.`}</p>
+                        <div className={assets.length>1?"grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2":"space-y-3"}>
+                          {assets.map((base,index)=>{const a=base.id===source&&hasSuccessfulEdit?initial:base.id===source?current:turn.variantEdits?.[base.id]?.asset??base;return photo(a,assets.length>1?`Image ${index+1}`:"Photo",!(base.id===source&&hasSuccessfulEdit),active&&a.id===current.id)})}
+                        </div>
+                      </PhotoAssistantMessage>
+                      {edits.map((m,index)=>{const a=m.asset??[current,...(turn.editHistory??[])].find(a=>API_BASE+a.image_url===m.imageUrl);return <div key={m.id} className="space-y-3"><BriefMessages messages={[{author:"user",text:m.instruction}]}/><PhotoAssistantMessage>{m.status==="pending"?<CandidateSkeleton count={1}/>:m.status==="failed"?<p role="alert" className="text-sm text-accent-ink">{m.error??"Could not update the image. Try again."}</p>:<><p className="text-sm leading-relaxed text-text-secondary">Refinement ready.</p>{a&&photo(a,`Refinement ${index+1}`,a.id===current.id,active&&a.id===current.id)}</>}</PhotoAssistantMessage></div>})}
+                      {hasSuccessfulEdit&&!matchedCurrent&&current.id!==initial.id&&<PhotoAssistantMessage>{photo(current,"Current photo",true,active)}</PhotoAssistantMessage>}
+                      {hasSuccessfulEdit&&!matchedCurrent&&current.id===initial.id&&<PhotoAssistantMessage><p className="text-sm text-text-secondary">Original photo restored.</p>{photo(current,"Current photo",true,active)}</PhotoAssistantMessage>}
+                      {active&&!!turn.editHistory?.length&&<div className="pl-[2.625rem]"><button type="button" disabled={isGenerating} onClick={()=>revertPhotoEdit(turn)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border-default px-3 text-xs font-semibold text-brand-navy hover:bg-background-warm disabled:opacity-40"><ArrowCounterClockwise size={16}/>Restore previous</button></div>}
+                    </section>
+                  })}
+                  {!!briefMessages.length&&<BriefMessages messages={briefMessages}/>}
+                  {clarification?.missing==="form"&&<div className="flex flex-wrap gap-2">{["Bowl or plate","Wrap or sandwich"].map(value=><button type="button" key={value} onClick={()=>setPromptText(value)} className="rounded-full border border-border-default px-3 py-2 text-xs font-semibold">{value}</button>)}</div>}
+                  {isGenerating&&!isEditMode&&<>{pendingPrompt&&<BriefMessages messages={[{author:"user",text:pendingPrompt}]}/>}<PhotoAssistantMessage><CandidateSkeleton count={batchCount}/></PhotoAssistantMessage></>}
+                  {historyStorageError&&<p role="alert" className="text-xs text-accent-ink">Browser history storage is unavailable or full.</p>}
+                  {errorMsg&&<p role="alert" className="text-sm text-accent-ink">{errorMsg}</p>}
+                  <div ref={feedBottomRef}/>
                 </div>
-                <div className="min-w-0 space-y-3 border-t border-border-divider p-4 lg:max-h-[min(70dvh,42rem)] lg:overflow-y-auto lg:border-t-0" aria-label="Photo results">
-                  {isGenerating && <CandidateSkeleton count={batchCount}/>}
-                  {turns.length ? turns.map((turn,index)=><div key={turn.id}>{index===turns.length-1 ? <ImageCandidateGallery title={turn.primaryAsset.item_name} assets={turn.photoOptions?.length?turn.photoOptions.map(item=>item.id===turn.sourceOptionId?turn.primaryAsset:turn.variantEdits?.[item.id]?.asset??item):[turn.primaryAsset]} selected={activeTurnId===turn.id?activeAsset:null} busy={isGenerating} onSelect={asset=>chooseOption(turn,asset,false)} onEdit={asset=>chooseOption(turn,asset,true)} onSave={savePhoto} onUse={usePhoto}/> : <details><summary className="cursor-pointer py-2 text-xs font-semibold text-text-secondary">Earlier variations · {index+1}</summary><ImageCandidateGallery title={turn.primaryAsset.item_name} assets={turn.photoOptions?.length?turn.photoOptions.map(item=>item.id===turn.sourceOptionId?turn.primaryAsset:turn.variantEdits?.[item.id]?.asset??item):[turn.primaryAsset]} selected={activeTurnId===turn.id?activeAsset:null} busy={isGenerating} onSelect={asset=>chooseOption(turn,asset,false)} onEdit={asset=>chooseOption(turn,asset,true)} onSave={savePhoto} onUse={usePhoto}/></details>}</div>) : !isGenerating && <div className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl bg-background-warm p-4 text-center text-sm text-text-secondary"><Camera size={28} className="text-accent-ink" aria-hidden/><p>{isGenerating?"Preparing images…":"Your photo will appear here"}</p></div>}
-                </div>
-              </>}
+              </div>
+              <div className="shrink-0 border-t border-border-divider bg-white px-3 py-3 sm:px-6"><div className="mx-auto max-w-[48rem]">{composerControls}</div></div>
             </div>
           </section> : <>
           <div
@@ -1271,9 +1291,9 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
 
   if(editCardId && mainView==="overview") return <section className="rounded-xl border border-border-default p-5 space-y-3"><h2 className="font-semibold text-brand-navy">{catalogStatus==="loading"?"Loading original card…":"Original card unavailable"}</h2><p className="text-sm text-text-secondary">{catalogStatus==="loading"?"Preparing the correction workspace.":"The saved source card could not be found; review the existing item without creating another."}</p><button type="button" className="rounded-full border border-border-default px-4 py-2 text-sm font-semibold" onClick={onExitReviewEditor}>Back to Review</button></section>;
   return (
-    <div data-focused-creator={mainView==="studio"&&!onExitReviewEditor?"true":undefined} className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
+    <div data-photo-conversation-open={inline&&activeDrawer==="image_studio"?"true":undefined} data-focused-creator={mainView==="studio"&&!onExitReviewEditor?"true":undefined} className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
       {showRestaurantPrompts && <RestaurantPrompts onClose={() => { setShowRestaurantPrompts(false); setConfig(current => current && withPromptRestaurants(current)); }} />}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+      <header data-studio-page-header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div className="min-w-0">
           {mainView === "overview" ? (
             <div><h1 className="text-2xl font-bold tracking-tight text-brand-navy">Content</h1>{!STUDIO_DEMO&&<Button variant="ghost" size="sm" icon="glyphKey" onClick={()=>setShowApiModal(true)} className="mt-1 min-h-9 px-1 text-xs">API keys</Button>}</div>

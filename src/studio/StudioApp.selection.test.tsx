@@ -14,6 +14,7 @@ const image = (filename: string, seed: number) => ({
 describe("Image Studio selected-photo flow", () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
     studioFetch.mockReset();
     studioFetch.mockImplementation(async (url: string, request?: RequestInit) => {
@@ -123,6 +124,43 @@ describe("Image Studio selected-photo flow", () => {
     expect(historyLog()).toHaveTextContent("softer");
     expect(historyLog()).toHaveTextContent("Edit service unavailable");
   }, 15_000);
+  for (const kind of ["Home Recipe", "Fast-Food Hack"]) {
+    it(`uses one in-creator conversation for ${kind}, keeps image actions and applies only on explicit Use image`, async () => {
+      const user=userEvent.setup();
+      render(<ForkThisStudioPage startInCreator />);
+      await user.click(screen.getByRole("button", {name:new RegExp(kind==="Home Recipe"?"Home Recipe Create":"Fast-Food Hack Customize")}));
+      await user.click(within(screen.getByRole("navigation",{name:"Creation progress"})).getByRole("button",{name:/dish photo/i}));
+      await user.click(screen.getByRole("button",{name:"Generate image"}));
+      await user.click(screen.getByRole("button",{name:"Model and studio options"}));
+      expect(screen.getByRole("region",{name:"Image generation settings"})).toBeInTheDocument();
+      expect(screen.queryByRole("dialog",{name:"Image generation settings"})).not.toBeInTheDocument();
+      await user.keyboard("{Escape}");
+      const composer=screen.getByRole("textbox",{name:"Describe your dish"});
+      await user.type(composer,kind==="Home Recipe"?"Chicken rice bowl with rice and carrots{Enter}":"Chipotle chicken rice bowl with chicken and carrots{Enter}");
+      const thread=screen.getByRole("log",{name:"Photo generation conversation"});
+      const use=await within(thread).findByRole("button",{name:"Use photo"});
+      expect(screen.queryByRole("region",{name:"Photo results"})).not.toBeInTheDocument();
+      expect(within(thread).getByRole("link",{name:"Download photo"})).toHaveAttribute("download","option-1.png");
+      expect(within(thread).getByRole("button",{name:"Save photo to library"})).toBeInTheDocument();
+      await user.click(within(thread).getByRole("button",{name:"View full photo"}));
+      expect(screen.getByRole("dialog",{name:/View.*chicken/i})).toBeInTheDocument();
+      await user.click(screen.getByRole("button",{name:"Close image viewer"}));
+      await user.click(within(thread).getByRole("button",{name:"Edit photo"}));
+      await user.type(screen.getByRole("textbox",{name:"Image edit"}),"brighter{Enter}");
+      const refined=await within(thread).findByRole("button",{name:"Use refinement 1"});
+      expect(thread).toHaveTextContent("brighter");
+      expect(within(thread).getByRole("link",{name:"Download refinement 1"})).toHaveAttribute("download","edit-brighter.png");
+      expect(studioFetch.mock.calls.filter(([url])=>url.endsWith("/api/edit"))).toHaveLength(1);
+      expect(JSON.parse(studioFetch.mock.calls.find(([url])=>url.endsWith("/api/edit"))![1].body).source_filename).toBe("option-1.png");
+      expect(studioFetch.mock.calls.filter(([url,opt])=>url.endsWith("/api/cards")&&opt?.method==="POST")).toHaveLength(0);
+      expect(use).toBeInTheDocument();
+      await user.click(refined);
+      expect(screen.queryByRole("log",{name:"Photo generation conversation"})).not.toBeInTheDocument();
+      expect(await screen.findByText("Current dish photo")).toBeInTheDocument();
+      expect(studioFetch.mock.calls.filter(([url,opt])=>url.endsWith("/api/cards")&&opt?.method==="POST")).toHaveLength(0);
+    },15000);
+  }
+
   it("preserves text and clarification across reload and starts independent sessions",async()=>{
     const user=userEvent.setup(); const view=render(<ForkThisStudioPage/>);
     await user.click(screen.getAllByRole("button",{name:"Image Studio"})[0]);

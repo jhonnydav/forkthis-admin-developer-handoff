@@ -191,3 +191,20 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Approved single-conversation photo step: keep the current creation context,
+   while reclaiming the former split-panel header and spacing. */
+[data-photo-conversation-open="true"] [data-studio-page-header] { padding-bottom: 8px; }
+[data-photo-conversation-open="true"] [data-studio-page-header] h1 { font-size: 1.125rem; }
+[data-photo-conversation-open="true"] [data-studio-page-header] h1 + p { display:none; }
+[data-photo-conversation-open="true"] #studio-content > div { padding-block: 10px; }
+[data-photo-conversation-open="true"] nav[aria-label="Creation progress"] { box-shadow:none; }
+[data-photo-conversation-open="true"] nav[aria-label="Creation progress"] > div { padding-block:6px; }
+[data-photo-conversation-open="true"] nav[aria-label="Creation progress"] ol { padding-block:4px; }
+@media (min-width:1024px) {
+  [data-photo-conversation-open="true"] nav[aria-label="Creation progress"] { display:flex; align-items:center; gap:4px; }
+  [data-photo-conversation-open="true"] nav[aria-label="Creation progress"] > div { flex-wrap:nowrap; padding-inline:12px; }
+  [data-photo-conversation-open="true"] nav[aria-label="Creation progress"] > div p:nth-child(2) { display:none; }
+  [data-photo-conversation-open="true"] nav[aria-label="Creation progress"] ol { flex:1; padding-inline:8px; }
+  [data-photo-conversation-open="true"] nav[aria-label="Creation progress"] li button { min-height:40px; }
+}
