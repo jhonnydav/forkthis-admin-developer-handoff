@@ -121,9 +121,15 @@ describe('Research-first local restaurant prototype',()=>{
       expect(white).toHaveAttribute('aria-pressed','false')
       const profile=screen.getByRole('complementary',{name:'Restaurant profile preview'})
       expect(within(profile).getByText(/Shallow unmarked kraft fibre bowl/)).toBeVisible()
+      expect(within(profile).queryByRole('button',{name:'Edit food type'})).not.toBeInTheDocument()
+      expect(screen.getByRole('heading',{name:'Review the restaurant profile'})).toBeVisible()
+      expect(screen.getByRole('img',{name:/Illustrative lemon herb chicken bowl in kraft/})).toHaveAttribute('src','/img/create/restaurant-preview-kraft.webp')
+      expect(screen.getByRole('button',{name:'Refine details'})).toBeVisible()
+
       await user.click(white)
       expect(white).toHaveAttribute('aria-pressed','true')
       expect(kraft).toHaveAttribute('aria-pressed','false')
+      expect(screen.getByRole('img',{name:/Illustrative lemon herb chicken bowl in white/})).toHaveAttribute('src','/img/create/restaurant-preview-white.webp')
       await user.clear(screen.getByLabelText('Presentation guidance'))
       expect(screen.queryByRole('button',{name:'Approve profile & continue to photo'})).not.toBeInTheDocument()
       await user.type(screen.getByLabelText('Presentation guidance'),'Natural, visible food presentation.')
@@ -157,6 +163,7 @@ it('accepts a loose brief and only asks for missing facts, withholding save unti
   expect(screen.queryByRole('button',{name:/Save|Approve/})).not.toBeInTheDocument()
   await screen.findByText('Example findings ready',{}, {timeout:3000})
   expect(screen.getByRole('button',{name:'Approve profile & continue to photo'})).toBeEnabled()
+  expect(screen.getByText('No matching example preview available')).toBeVisible()
 })
 
 

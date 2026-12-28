@@ -265,3 +265,64 @@
   .restaurant-welcome-send { padding-inline:.75rem; }
   .restaurant-welcome-secondary { justify-content:center; text-align:center; }
 }
+
+/* Conversation continuity: each question and answer lives in one lane. */
+.restaurant-assistant-rich { background:white; padding: 1rem; }
+.restaurant-inline-question h5 { color:var(--color-brand-navy); font-size:.9375rem; font-weight:700; line-height:1.35; }
+.restaurant-inline-question > p { font-size:.8125rem; color:var(--color-text-secondary); line-height:1.5; margin-top:.375rem; }
+.restaurant-inline-fields { display:grid; gap:.75rem; margin-top:1rem; }
+.restaurant-inline-fields label { display:block; font-size:.75rem; color:var(--color-brand-navy); font-weight:600; margin-bottom:.375rem; }
+.restaurant-inline-references { margin-top:.875rem; padding-top:.625rem; border-top:1px solid var(--color-border-divider); }
+.restaurant-research-workspace .restaurant-research-card, .restaurant-research-workspace .restaurant-research-progress { border-radius: .75rem; box-shadow:none; padding:.875rem; }
+.restaurant-research-workspace .restaurant-assistant-rich:has(> .restaurant-research-card) { padding:0; border:0; box-shadow:none; }
+.restaurant-research-workspace .restaurant-assistant-rich:has(> .restaurant-research-findings-grid) { padding:0; border:0; box-shadow:none; }
+.restaurant-research-workspace .restaurant-research-findings-grid { grid-template-columns: minmax(0,1fr); align-items:start; }
+.restaurant-research-workspace .restaurant-research-progress { margin-top:.875rem; }
+.restaurant-research-workspace .restaurant-research-title h4 { font-size:1rem; }
+.restaurant-framing-summary { display:flex; align-items:center; gap:.625rem; padding:.75rem; border:1px solid var(--color-border-divider); background:var(--color-background-warm); border-radius:.75rem; }
+.restaurant-framing-summary > svg { flex-shrink:0; color:var(--color-accent-ink); }
+.restaurant-quiet-profile { border:1px solid var(--color-border-default); border-radius: .875rem; padding:.875rem; background:var(--color-surface-card); }
+.restaurant-quiet-profile-top { display:flex; gap:.625rem; align-items:flex-start; margin-bottom:.875rem; }
+.restaurant-quiet-profile-top h5 { font-weight:700; font-size:.875rem; color:var(--color-brand-navy); line-height:1.4; margin:.25rem 0; }
+.restaurant-quiet-progress { display:flex; justify-content:space-between; gap:.5rem; border-block:1px solid var(--color-border-divider); padding:.625rem 0; font-size:.6875rem; color:var(--color-text-secondary); }
+.restaurant-quiet-progress strong { color:var(--color-brand-navy); }
+.restaurant-quiet-profile dl > div { padding:.625rem 0; border-bottom:1px solid var(--color-border-divider); }
+.restaurant-quiet-profile dt { font-size:.6875rem; color:var(--color-text-secondary); }
+.restaurant-quiet-profile dd { margin-top:.2rem; font-size:.75rem; color:var(--color-brand-navy); font-weight:600; line-height:1.4; overflow-wrap:anywhere; }
+.restaurant-quiet-source { font-size:.6875rem; font-weight:600; color:var(--color-accent-ink); margin:.75rem 0 .4rem; }
+.restaurant-context-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem 1rem; padding:.75rem 1.5rem; border-top:1px solid var(--color-border-default); background:white; }
+.restaurant-footer-copy { min-width:0; flex:1 1 200px; color:var(--color-text-secondary); font-size:.75rem; line-height:1.4; }
+.restaurant-context-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.25rem; }
+.restaurant-review-status { display:inline-flex; align-items:center; gap:.35rem; color:var(--color-accent-ink); font-size:.75rem; font-weight:600; margin-bottom:.5rem; }
+.restaurant-final-review-grid { display:grid; gap:.875rem; margin:1rem 0 .75rem; }
+.restaurant-final-summary,.restaurant-final-preview { border:1px solid var(--color-border-divider); border-radius:.875rem; background:var(--color-surface-card); padding:.875rem; min-width:0; }
+.restaurant-final-summary h6 { font-size:.9375rem; font-weight:700; }
+.restaurant-final-summary > p { font-size:.75rem; color:var(--color-text-secondary); margin-top:.125rem; }
+.restaurant-final-summary dl { margin-top:.625rem; }
+.restaurant-final-summary dl > div { border-top:1px solid var(--color-border-divider); padding:.5rem 0; }
+.restaurant-final-summary dt { font-size:.6875rem; font-weight:600; color:var(--color-text-secondary); }
+.restaurant-final-summary dd { font-size:.75rem; line-height:1.45; color:var(--color-brand-navy); overflow-wrap:anywhere; }
+.restaurant-final-preview img { width:100%; aspect-ratio:1; max-height:16rem; object-fit:contain; border-radius:.625rem; background:#F7F7F7; }
+.restaurant-preview-placeholder { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:10rem; background:var(--color-background-warm); border-radius:.625rem; padding:1rem; text-align:center; gap:.4rem; color:var(--color-text-secondary); }
+.restaurant-preview-placeholder p { font-size:.75rem; font-weight:600; color:var(--color-brand-navy); }
+.restaurant-preview-placeholder span { font-size:.6875rem; }
+.restaurant-final-preview figcaption { margin-top:.625rem; font-size:.6875rem; line-height:1.5; color:var(--color-text-secondary); }
+.restaurant-final-preview figcaption strong { display:block; color:var(--color-brand-navy); font-size:.75rem; }
+@media (min-width:1200px) {
+  .restaurant-inline-fields { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .restaurant-final-review-grid { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); }
+}
+@media (max-width:767px) {
+  .restaurant-assistant-rich { padding:.75rem; }
+  .restaurant-context-footer { padding:.625rem 1rem max(.625rem,env(safe-area-inset-bottom)); gap:.25rem; }
+  .restaurant-footer-copy { flex-basis:100%; }
+  .restaurant-context-actions { width:100%; justify-content:flex-end; }
+  .restaurant-context-actions > .restaurant-save-action { flex:1 1 100%; }
+  .restaurant-context-actions > .restaurant-save-action:not(:last-child) { flex:1; }
+  .restaurant-context-actions > button:not(.restaurant-save-action) { min-height:2.5rem; }
+}
+.restaurant-final-review { scroll-margin-block: .875rem; }
+/* Only the transcript/profile lanes scroll; keep the outer dialog fixed when a
+   keyboard or programmatic focus reveals a chat control. */
+.ui-dialog.restaurant-chat-drawer,
+.ui-dialog.restaurant-chat-drawer .restaurant-setup { overflow: clip; }
