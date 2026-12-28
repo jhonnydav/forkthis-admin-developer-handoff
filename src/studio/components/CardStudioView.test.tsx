@@ -307,6 +307,15 @@ describe('template food card text limits', () => {
     expect(subtext).toHaveClass('line-clamp-2')
     expect(subtext).toHaveAttribute('title',expect.stringContaining(location))
   })
+  it('uses the existing square catalogue image in a neutral result card without recoloring arbitrary supplied art',async()=>{
+    const user=userEvent.setup(); const known='/img/food-cards-v2/01-chicken-bowl-640.webp';const supplied='https://example.test/restaurant-photo.jpg';
+    render(<CardStudioView {...settings} proposed catalog={[{...base,id:'known-matte',title:'Unique chicken matte',image_url:known},{...base,id:'uploaded-photo',title:'Unique supplied chicken',image_url:supplied}]}/>);
+    await user.type(screen.getByRole('searchbox'),'Unique');
+    const knownCard=screen.getByRole('button',{name:'Use Unique chicken matte as a template'});const suppliedCard=screen.getByRole('button',{name:'Use Unique supplied chicken as a template'});
+    const knownImg=knownCard.querySelector('img')!;const suppliedImg=suppliedCard.querySelector('img')!;
+    expect(knownImg).toHaveAttribute('src',known);expect(knownImg).toHaveClass('object-contain','mix-blend-multiply');expect(knownImg.parentElement).toHaveClass('aspect-square');
+    expect(suppliedImg).toHaveAttribute('src',supplied);expect(suppliedImg).toHaveClass('object-contain');expect(suppliedImg).not.toHaveClass('mix-blend-multiply');
+  });
   it('clamps the quick-template food titles and secondary text without changing their accessible names', () => {
     render(<CardStudioView {...settings} proposed />)
     const rail = screen.getByTestId('quick-templates-rail')

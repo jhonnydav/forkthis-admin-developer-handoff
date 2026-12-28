@@ -157,7 +157,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
   useEffect(()=>{if(startInCreator)setMainView("studio")},[startInCreator])
   useEffect(()=>{
     if(onExitReviewEditor)return;
-    if(mainView==="studio"){creatorHeading.current?.closest("header")?.scrollIntoView?.({block:"start"});creatorHeading.current?.focus({preventScroll:true})}
+    if(mainView==="studio"){const heading=creatorHeading.current??document.querySelector<HTMLHeadingElement>("[data-creator-entry-heading]");heading?.closest("header")?.scrollIntoView?.({block:"start"});heading?.focus({preventScroll:true})}
     else if(previousView.current==="studio")createControl.current?.focus()
     previousView.current=mainView
   },[mainView,onExitReviewEditor])
@@ -1345,7 +1345,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
   return (
     <div data-photo-conversation-open={inline&&activeDrawer==="image_studio"?"true":undefined} data-standalone-studio-open={standaloneStudioOpen?"true":undefined} data-focused-creator={(mainView==="studio"&&!onExitReviewEditor)||standaloneStudioOpen?"true":undefined} className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
       {showRestaurantPrompts && <RestaurantPrompts onClose={() => { setShowRestaurantPrompts(false); setConfig(current => current && withPromptRestaurants(current)); }} />}
-      <header inert={standaloneStudioOpen||undefined} data-studio-page-header className={mainView==="overview"?"flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4":"flex flex-col items-start gap-2 border-b border-border-divider pb-3 sm:gap-4 sm:pb-5"}>
+      <header inert={standaloneStudioOpen||undefined} data-studio-page-header className={mainView==="overview"?"flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4":creatorType===null&&!onExitReviewEditor?"flex flex-col items-start":"flex flex-col items-start gap-2 border-b border-border-divider pb-3 sm:gap-4 sm:pb-5"}>
         <div className="min-w-0">
           {mainView === "overview" ? (
             <div><h1 className="text-2xl font-bold tracking-tight text-brand-navy">Content</h1>{!STUDIO_DEMO&&<Button variant="ghost" size="sm" icon="glyphKey" onClick={()=>setShowApiModal(true)} className="mt-1 min-h-9 px-1 text-xs">API keys</Button>}</div>
@@ -1355,7 +1355,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
                 aria-label={onExitReviewEditor?"Back to Review":"Back to Content"} className="ui-action -ml-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2 sm:justify-start text-sm font-semibold text-text-secondary hover:bg-background-warm hover:text-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                 <ArrowLeft size={19} aria-hidden/> <span className={onExitReviewEditor?"":"hidden sm:inline"}>{onExitReviewEditor ? "Back to Review" : "Back to Content"}</span>
               </button>
-              {!onExitReviewEditor&&<div className="min-w-0"><h1 ref={creatorHeading} tabIndex={-1} className="break-words rounded text-2xl font-bold leading-tight tracking-tight text-brand-navy outline-none sm:text-[2rem]">{selectedCard?"Edit":"Create"} {creatorType==="recipe"?"recipe":creatorType==="food_hack"?"Fast Hack":"content"}</h1></div>}
+              {!onExitReviewEditor&&creatorType!==null&&<div className="min-w-0"><h1 ref={creatorHeading} tabIndex={-1} className="break-words rounded text-2xl font-bold leading-tight tracking-tight text-brand-navy outline-none sm:text-[2rem]">{selectedCard?"Edit":"Create"} {creatorType==="recipe"?"recipe":creatorType==="food_hack"?"Fast Hack":"content"}</h1></div>}
             </div>
           )}
         </div>

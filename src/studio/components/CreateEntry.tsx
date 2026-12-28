@@ -54,6 +54,9 @@ type TemplateResult = {
 } & ({ starter: StudioStarter } | { source: CatalogTemplate })
 
 const normalize = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+// These existing, reviewed local catalogue photos have square near-white studio mattes.
+// Blend only those known mattes onto the neutral card; keep uploaded/remote art unchanged.
+const neutralCatalogueMatte = (url:string) => /^\/img\/food-cards-v2\/[^/]+\.webp$/.test(url) || /^\/img\/create\/(carnitas-bowl|crispy-chicken|lettuce-wrap-burger|cantina-tacos)\.webp$/.test(url) || /^\/review-studio-api\/mockups\/items\/[^/]+\.png$/.test(url) || /^\/img\/figma-2026-10\/[^/]+\.webp$/.test(url) || /^\/review-studio-api\/photos\/(arbys|chickfila|chipotle|innout|jerseymikes|jimmyjohns|mcdonalds|pandaexpress|popeyes|salad|soup|subway|wendys)-(square|portrait)-[0-3]\.webp$/.test(url)
 const displayType = (type: StudioStarter['type']) => type === 'food_hack' ? 'Fast-Food Hack' : 'Home Recipe'
 const titleKey = (title: string, type: StudioStarter['type']) => type + ':' + normalize(title)
 
@@ -135,7 +138,7 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
   const pauseManual=()=>{resumeAfter.current=performance.now()+5000}
   return <div className="mx-auto w-full max-w-5xl min-w-0 pb-12">
     <header className="pb-5 pt-1 text-center sm:pb-6">
-      <h1 className="text-balance text-[clamp(1.65rem,3vw,2.35rem)] font-bold leading-tight tracking-tight text-brand-navy">What are you creating?</h1>
+      <h1 data-creator-entry-heading tabIndex={-1} className="text-balance rounded text-[clamp(1.65rem,3vw,2.35rem)] font-bold leading-tight tracking-tight text-brand-navy outline-none">What are you creating?</h1>
     </header>
     <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-5">
       {TYPES.map(({kind, name, copy, img}) =>
@@ -185,8 +188,8 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
             return <li className="w-40 min-w-0 shrink-0 sm:w-48" key={result.id}>
             <button type="button" aria-label={'Use ' + result.title + ' as a template'}
               onClick={() => 'source' in result ? onCatalogTemplate(result.source) : onTemplate(result.starter)}
-              className={`group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-border-default bg-white text-left hover:border-brand-navy ${FOCUS}`}>
-              <span className="flex h-24 w-full items-center justify-center bg-[#F7F7F7] sm:h-28">{result.image ? <img src={result.image} alt="" loading="lazy" width="192" height="112" className="h-full w-full object-contain" /> : result.type==='food_hack'?<Storefront size={28} aria-hidden className="text-text-secondary"/>:<CookingPot size={28} aria-hidden className="text-text-secondary"/>}</span>
+              className={`group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-border-default bg-[#F7F7F7] text-left hover:border-brand-navy ${FOCUS}`}>
+              <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[#F7F7F7]">{result.image ? <img src={result.image} alt="" loading="lazy" width="192" height="192" className={`h-full w-full object-contain ${neutralCatalogueMatte(result.image)?'mix-blend-multiply':''}`} /> : result.type==='food_hack'?<Storefront size={28} aria-hidden className="text-text-secondary"/>:<CookingPot size={28} aria-hidden className="text-text-secondary"/>}</span>
               <span className="flex min-w-0 flex-1 items-center gap-1.5 p-2.5">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-brand-navy" title={result.title}>{result.title}</span>
