@@ -1,5 +1,5 @@
 import { Input } from "@/components/ui/Field";
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowRight, CookingPot, Storefront, MagnifyingGlass, X } from '@/theme/AdminGlyphs'
 import { cardPhotoUrl } from '../cardPhoto'
 import { API_BASE } from '../types'
@@ -97,6 +97,42 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
   const searchId = useId()
   const hasQuery = query.trim().length > 0
   const matches = searchTemplates(query, catalog)
+  const templateRail=useRef<HTMLDivElement>(null)
+  const hovering=useRef(false),focusing=useRef(false),touching=useRef(false),resumeAfter=useRef(0)
+  const [edges,setEdges]=useState({left:false,right:false})
+  const [paused,setPaused]=useState(false),manualPaused=useRef(false)
+  const [reduceMotion,setReduceMotion]=useState(()=>Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
+  function refreshEdges(){
+    const rail=templateRail.current
+    if(!rail)return
+    const next={left:rail.scrollLeft>1,right:rail.scrollWidth-rail.clientWidth-rail.scrollLeft>1}
+    setEdges(previous=>previous.left===next.left&&previous.right===next.right?previous:next)
+  }
+  useEffect(()=>{
+    const rail=templateRail.current
+    if(!rail)return
+    const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const onReducedChange=()=>setReduceMotion(Boolean(reduced?.matches));onReducedChange();reduced?.addEventListener?.('change',onReducedChange)
+    let frame=0,last=0,direction=1,position=rail.scrollLeft
+    const tick=(now:number)=>{
+      const dt=last?Math.min(50,now-last):0
+      last=now
+      const max=rail.scrollWidth-rail.clientWidth
+      if(max>1&&!reduced?.matches&&!manualPaused.current&&!hovering.current&&!focusing.current&&!touching.current&&now>=resumeAfter.current&&document.visibilityState!=='hidden'){
+        // A gentle back-and-forth loop needs no visual or focusable duplicates.
+        position=Math.min(max,Math.max(0,position+direction*dt*.018))
+        if(position>=max)direction=-1
+        else if(position<=0)direction=1
+        rail.scrollLeft=position
+      }else position=rail.scrollLeft
+      frame=requestAnimationFrame(tick)
+    }
+    const observer=typeof ResizeObserver==='function'?new ResizeObserver(refreshEdges):undefined
+    observer?.observe(rail); refreshEdges()
+    frame=requestAnimationFrame(tick)
+    return()=>{cancelAnimationFrame(frame);observer?.disconnect();reduced?.removeEventListener?.('change',onReducedChange)}
+  },[])
+  const pauseManual=()=>{resumeAfter.current=performance.now()+5000}
   return <div className="mx-auto w-full max-w-5xl min-w-0 pb-12">
     <header className="pb-5 pt-1 text-center sm:pb-6">
       <h1 className="text-balance text-[clamp(1.65rem,3vw,2.35rem)] font-bold leading-tight tracking-tight text-brand-navy">What are you creating?</h1>
@@ -104,16 +140,16 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
     <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-5">
       {TYPES.map(({kind, name, copy, img}) =>
         <button type="button" key={kind} onClick={() => onChoose(kind)}
-          className={`group flex min-w-0 flex-col items-stretch overflow-hidden rounded-2xl border border-border-default bg-white text-left transition-colors hover:border-accent-button ${FOCUS}`}>
+          className={`group flex min-w-0 flex-col items-stretch overflow-hidden rounded-2xl border border-border-default bg-[#F7F7F7] text-left transition-[transform,border-color,box-shadow] motion-safe:hover:-translate-y-0.5 motion-safe:focus-visible:-translate-y-0.5 motion-reduce:transition-none hover:shadow-raised focus-visible:shadow-raised ${kind==="food_hack"?"hover:border-accent-button focus-visible:outline-accent-button":"hover:border-brand-navy focus-visible:outline-brand-navy"} ${FOCUS}`}>
           <span className="flex h-[clamp(7.5rem,18vw,15rem)] w-full items-center justify-center bg-[#F7F7F7]">
             <img src={img} alt="" className="h-full w-full object-contain" width="620" height="620" />
           </span>
           <span className="flex min-w-0 flex-1 items-center justify-between gap-2 p-3 sm:p-5">
             <span className="min-w-0 space-y-1">
-              <span className="block text-balance text-base font-bold text-brand-navy sm:text-xl">{name}</span>
+              <span className={`block text-balance text-base font-bold sm:text-xl ${kind==="food_hack"?"text-accent-ink":"text-brand-navy"}`}>{name}</span>
               <span className="block text-balance text-xs leading-snug text-text-secondary sm:text-sm">{copy}</span>
             </span>
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink group-hover:bg-accent-button group-hover:text-on-accent-button sm:size-10"><ArrowRight size={17} weight="bold" /></span>
+            <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full sm:size-10 ${kind==="food_hack"?"bg-accent-soft text-accent-ink group-hover:bg-accent-button group-hover:text-on-accent-button group-focus-visible:bg-accent-button group-focus-visible:text-on-accent-button":"bg-primary-soft text-brand-navy group-hover:bg-brand-navy group-hover:text-white group-focus-visible:bg-brand-navy group-focus-visible:text-white"}`}><ArrowRight size={17} weight="bold" /></span>
           </span>
         </button>)}
     </div>
@@ -155,8 +191,16 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
     </section>
 
     <section aria-labelledby="quick-templates-heading" className="mt-6 min-w-0 sm:mt-8">
-      <h2 id="quick-templates-heading" className="mb-3 text-lg font-bold text-brand-navy sm:text-xl">Quick templates</h2>
-      <div data-testid="quick-templates-rail" className="flex min-w-0 flex-wrap gap-2" onKeyDown={event=>{
+      <div className="mb-2 flex items-center justify-between gap-2"><h2 id="quick-templates-heading" className="text-lg font-bold text-brand-navy sm:text-xl">Quick templates</h2>{(edges.left||edges.right)&&!reduceMotion&&<button type="button" aria-label={paused?"Resume auto-scrolling quick templates":"Pause auto-scrolling quick templates"} onClick={()=>{manualPaused.current=!paused;setPaused(!paused)}} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-text-secondary hover:bg-background-warm focus-visible:outline-2 focus-visible:outline-focus"><span aria-hidden>{paused?"▶":"Ⅱ"}</span>{paused?"Play":"Pause"}</button>}</div>
+      <div className="relative min-w-0">
+      <div ref={templateRail} data-testid="quick-templates-rail" aria-label="Quick template actions" className="flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        onScroll={refreshEdges} onPointerEnter={event=>{if(event.pointerType==="mouse")hovering.current=true}}
+        onPointerLeave={()=>{hovering.current=false;pauseManual()}} onPointerDown={()=>{touching.current=true;pauseManual()}}
+        onPointerUp={()=>{touching.current=false;pauseManual()}} onPointerCancel={()=>{touching.current=false;pauseManual()}}
+        onWheel={pauseManual} onFocusCapture={()=>{focusing.current=true}}
+        onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null)){focusing.current=false;pauseManual()}}}
+        onKeyDown={event=>{
+        pauseManual()
         if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return
         const options=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"))
         const current=options.indexOf(document.activeElement as HTMLButtonElement)
@@ -166,10 +210,13 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
       }}>
         {STARTERS.map(template=><button key={titleKey(template.title,template.type)} type="button" onClick={()=>onTemplate(template)}
           aria-label={template.title+" · "+(template.chain||"Home Recipe")} title={template.title+" · "+(template.chain||"Home Recipe")}
-          className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-border-default bg-white px-3 py-2 text-left text-xs font-semibold text-brand-navy transition-colors hover:border-accent-button hover:bg-accent-soft sm:text-sm ${FOCUS}`}>
+          className={`inline-flex min-h-11 max-w-[90%] shrink-0 items-center gap-2 rounded-full border border-border-default bg-white px-3 py-2 text-left text-xs font-semibold text-brand-navy transition-colors hover:border-accent-button hover:bg-accent-soft sm:text-sm ${FOCUS}`}>
           {template.type==="food_hack"?<Storefront size={16} aria-hidden/>:<CookingPot size={16} aria-hidden/>}
           <span className="min-w-0 truncate" title={template.title}>{template.title}</span>
         </button>)}
+      </div>
+      {edges.left&&<span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-white to-transparent"/>}
+      {edges.right&&<span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white to-transparent"/>}
       </div>
     </section>
   </div>

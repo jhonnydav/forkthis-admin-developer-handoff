@@ -199,7 +199,6 @@
   border-radius: 8px;
 }
 .restaurant-research-approved-state { background: var(--color-background-warm); }
-.restaurant-research-workspace :where(input,textarea,select) { width: 100%; }
 .restaurant-research-progress.is-complete ol {
   display: flex;
   flex-wrap: wrap;
