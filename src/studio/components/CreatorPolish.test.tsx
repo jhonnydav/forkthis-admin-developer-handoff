@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
 import { CreatorProgress } from './CreatorProgress'
-import { comparisonError, FastHackComparisonStep, orderDraft, savedOrder } from './FastHackOrderStep'
+import { comparisonError, FastHackComparisonStep, FastHackOrderStep, orderDraft, savedOrder } from './FastHackOrderStep'
 
 vi.mock('../demoApi', () => ({ STUDIO_DEMO: true }))
 
@@ -56,4 +56,10 @@ test('demo explanation is explicit, calculated only from comparable readings and
   await user.clear(screen.getByLabelText('Usual order calories (kcal)'))
   expect(screen.queryByTestId('comparison-explanation')).not.toBeInTheDocument()
   expect(screen.getByRole('button',{name:'Generate explanation'})).toBeDisabled()
+})
+
+// The numbered order badge is small text; it must use the accessible action pair.
+test('Fast Hack order badge uses the contrast-safe orange and white pair', () => {
+  render(<FastHackOrderStep draft={orderDraft()} steps={[]} onOrder={vi.fn()} onSteps={vi.fn()}/>)
+  expect(screen.getByText('01')).toHaveClass('bg-accent-button', 'text-on-accent-button')
 })

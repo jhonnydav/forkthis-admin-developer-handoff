@@ -30,6 +30,17 @@ describe("Bulk menu workflow",()=>{
   });
   afterEach(()=>vi.restoreAllMocks());
 
+  it("uses the contrast-safe pair for current and completed progress badges",async()=>{
+    const {upload}=setup();
+    const progress=screen.getByRole("list",{name:"Bulk upload progress"});
+    expect(within(progress).getByText("1")).toHaveClass("bg-accent-button","text-on-accent-button");
+    await upload(fixture);
+    await screen.findByText("Your batch");
+    expect(within(progress).getByText("2")).toHaveClass("bg-accent-button","text-on-accent-button");
+    const completed=within(progress).getByText("Choose file").closest("li")!;
+    expect(completed.querySelector("span.bg-accent-button")).toHaveClass("text-on-accent-button");
+  });
+
   it("keeps required-field gaps in review, generates complete rows, and saves only after explicit confirmation",async()=>{
     const {user,upload,onCardUploaded,onBusyChange}=setup();
     expect(screen.getByRole("link",{name:"Sample CSV"})).toBeVisible();

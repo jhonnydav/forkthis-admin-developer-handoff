@@ -375,7 +375,7 @@ export default function BulkRunnerView({
         {!batchFile&&<p className="max-w-2xl text-sm leading-relaxed text-text-secondary">Import a menu, check each dish, then generate photos and save the cards you want to keep.</p>}
         <ol aria-label="Bulk upload progress" className="grid grid-cols-3 gap-1.5 pt-2 sm:gap-3">
           {["Choose file","Check dishes","Preview & save"].map((label,i)=><li key={label} aria-current={stage===i?"step":undefined} className={`min-w-0 flex items-center gap-1.5 rounded-xl border p-2 text-[11px] font-semibold leading-tight sm:gap-2 sm:p-3 sm:text-xs ${stage===i?"border-accent bg-accent-soft text-brand-navy":"border-border-default bg-surface-card text-text-secondary"}`}>
-            <span className={`grid size-6 shrink-0 place-items-center rounded-full ${stage>=i?"bg-accent text-brand-navy":"bg-background-warm text-text-secondary"}`}>{stage>i?<CheckCircle size={15} aria-hidden/>:i+1}</span><span>{label}</span>
+            <span className={`grid size-6 shrink-0 place-items-center rounded-full ${stage>=i?"bg-accent-button text-on-accent-button":"bg-background-warm text-text-secondary"}`}>{stage>i?<CheckCircle size={15} aria-hidden/>:i+1}</span><span>{label}</span>
           </li>)}
         </ol>
       </header>

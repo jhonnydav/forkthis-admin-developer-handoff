@@ -127,7 +127,7 @@ export const CHART_PALETTE = [
 export const CHART_OTHER = '#8A8F98'
 
 /** Sequential teal ramp for magnitude. The approved metric teal anchors the
- * midpoint; steps 0–2 take navy ink, steps 3–5 take white ink (>=4.5:1). */
+ * midpoint; steps 0–2 take deep navy label ink, steps 3–5 take white ink (>=4.5:1). Pair each background with CHART_SEQUENTIAL_INK; ordinary brand navy is too light on the middle swatches. */
 export const CHART_SEQUENTIAL = [
   '#83BDBD',
   '#6BAEAE',
@@ -135,6 +135,11 @@ export const CHART_SEQUENTIAL = [
   COLORS.metricTealInk,
   '#006363',
   '#004747',
+] as const
+
+/** Shared deep navy (#0D1C33) preserves the teal ramp without sacrificing small label contrast. */
+export const CHART_SEQUENTIAL_INK = [
+  '#0D1C33', '#0D1C33', '#0D1C33', COLORS.textOnDark, COLORS.textOnDark, COLORS.textOnDark,
 ] as const
 
 /** Every ForkThis text style tracks at -3% of its own size. */

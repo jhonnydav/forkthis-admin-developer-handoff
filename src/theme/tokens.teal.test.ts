@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COLORS, CHART_PALETTE, CHART_SEQUENTIAL } from './tokens'
+import { COLORS, CHART_PALETTE, CHART_SEQUENTIAL, CHART_SEQUENTIAL_INK } from './tokens'
 function luminance(hex:string) {
   const rgb=hex.match(/[0-9a-f]{2}/gi)!.map(x=>parseInt(x,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4)
   return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722
@@ -21,12 +21,14 @@ describe('Shared Admin brand and chart colors',()=>{
     expect(COLORS.accent).toBe('#FF7A00')
     expect(contrast(COLORS.accentInk,COLORS.accentSoft)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(COLORS.accentInk,'#FFFFFF')).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(COLORS.brandNavy,COLORS.accent)).toBeGreaterThanOrEqual(4.5)
+    // Small step badges use the accessible action pair, not decorative orange.
+    expect(contrast(COLORS.onAccentButton,COLORS.accentButton)).toBeGreaterThanOrEqual(4.5)
   })
   it('retains contrast for categorical marks and sequential labels',()=>{
     CHART_PALETTE.slice(1).forEach(color=>expect(contrast(color,'#FFFFFF')).toBeGreaterThanOrEqual(3))
     expect(contrast(COLORS.metricTealInk,'#FFFFFF')).toBeGreaterThanOrEqual(3)
     expect(contrast(COLORS.brandNavy,COLORS.metricTeal)).toBeGreaterThanOrEqual(4.5)
-    CHART_SEQUENTIAL.forEach((color,index)=>expect(contrast(color,index<3?COLORS.brandNavy:'#FFFFFF')).toBeGreaterThanOrEqual(4.5))
+    expect(CHART_SEQUENTIAL_INK).toHaveLength(CHART_SEQUENTIAL.length)
+    CHART_SEQUENTIAL.forEach((color,index)=>expect(contrast(color,CHART_SEQUENTIAL_INK[index])).toBeGreaterThanOrEqual(4.5))
   })
 })
