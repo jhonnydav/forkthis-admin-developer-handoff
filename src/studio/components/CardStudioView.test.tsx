@@ -208,6 +208,36 @@ describe('Search and reuse saved content as a template', () => {
   });
 });
 
+describe('recipe difficulty is retired', () => {
+  it('omits the field in details, expanded review and new recipe submission', async () => {
+    const user = userEvent.setup()
+    const recipe: ConsumerCard = {...base, card_type: 'recipe', id: 'template-recipe', title: 'Recipe QA template', prep_minutes: 15, difficulty: 'Medium'}
+    render(<CardStudioView {...settings} proposed catalog={[recipe]} />)
+    await user.type(screen.getByRole('searchbox'), recipe.title)
+    await user.click(screen.getByRole('button', {name:'Use '+recipe.title+' as a template'}))
+    expect(screen.queryByLabelText('Difficulty')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Meal Category')).toBeVisible()
+    expect(screen.getByLabelText('Total Time (min)')).toHaveValue(15)
+    await user.click(progress().getByRole('button',{name:/review.*save/i}))
+    await user.click(screen.getByText('Details', {selector:'summary',exact:false}))
+    expect(screen.queryByText('Difficulty')).not.toBeInTheDocument()
+    expect(screen.queryByText('Medium')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button',{name:'Send to Review'}))
+    expect(await screen.findByText('Sent to Review. Nothing has been published.')).toBeVisible()
+    expect(savedBody()).not.toHaveProperty('difficulty')
+    expect(getContentItems()[0]).toMatchObject({status:'in_review',kind:'recipe',payload:{difficulty:''}})
+  })
+  it('preserves a stored legacy value when editing without displaying or requiring it', async () => {
+    const user = userEvent.setup()
+    render(<CardStudioView {...settings} proposed selectedCard={{...base,card_type:'recipe',prep_minutes:15,difficulty:'Hard'}} />)
+    expect(screen.queryByLabelText('Difficulty')).not.toBeInTheDocument()
+    await user.click(progress().getByRole('button',{name:/review.*save/i}))
+    await user.click(screen.getByRole('button',{name:'Send to Review'}))
+    expect(await screen.findByText('Sent to Review. Nothing has been published.')).toBeVisible()
+    expect(savedBody()).toMatchObject({difficulty:'Hard'})
+  })
+})
+
 describe('admin-authored tags in the proposed editor', () => {
   beforeEach(() => localStorage.clear())
   for (const card_type of ['food_hack','recipe'] as const) {

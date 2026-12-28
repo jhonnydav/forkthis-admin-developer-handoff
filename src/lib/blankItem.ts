@@ -33,7 +33,7 @@ export function blankItemFor(
       kind: 'recipe',
       payload: {
         id: innerId, title: '', description: '', image: '', time: '',
-        calories: 0, protein: 0, carbs: 0, fat: 0, difficulty: 'Easy',
+        calories: 0, protein: 0, carbs: 0, fat: 0, difficulty: '',
         ingredients: [], steps: [], filterTags: [], category: defaultCategory,
       },
     }

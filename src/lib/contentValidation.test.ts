@@ -125,7 +125,7 @@ describe('missingFieldEntries (keys for the editor checklist)', () => {
   it('gives every missing field a stable key, policy first then structural', () => {
     const blank = blankItemFor('recipe', 'maria.chen')
     const entries = missingFieldEntries(blank, ['title', 'description', 'image', 'calories'])
-    // difficulty defaults to "Easy" on a blank recipe, so it is not missing.
+    // Difficulty is no longer recorded or required.
     expect(entries.map((e) => e.key)).toEqual([
       'title', 'description', 'image', 'calories', 'time', 'ingredients', 'steps',
     ])
@@ -158,11 +158,21 @@ describe('missingFieldEntries (keys for the editor checklist)', () => {
   })
 })
 
+describe('retired recipe difficulty', () => {
+  it('does not validate absent legacy difficulty on an otherwise complete recipe', () => {
+    const recipe = completeRecipe()
+    if (recipe.kind !== 'recipe') throw new Error('unreachable')
+    expect(missingFieldEntries({...recipe,payload:{...recipe.payload,difficulty:''}})).toEqual([])
+    expect(requiredKeysFor(recipe).has('difficulty')).toBe(false)
+    expect(STRUCTURAL_RULES.recipe.some(field=>field.key==='difficulty')).toBe(false)
+  })
+})
+
 describe('requiredKeysFor', () => {
   it('is the applicable policy keys plus the kind structural keys', () => {
     const recipe = blankItemFor('recipe', 'maria.chen')
     expect([...requiredKeysFor(recipe, ['title', 'calories', 'bogus'])]).toEqual([
-      'title', 'calories', 'time', 'difficulty', 'ingredients', 'steps',
+      'title', 'calories', 'time', 'ingredients', 'steps',
     ])
     // A restaurant has no title: the policy key does not apply to it.
     expect(requiredKeysFor(blankItemFor('restaurant', 'maria.chen'), ['title']).has('title')).toBe(false)
@@ -173,10 +183,8 @@ describe('STRUCTURAL_RULES (listed read-only in Settings)', () => {
   it('matches what structural validation reports, key for key and label for label, per kind', () => {
     const recipe = blankItemFor('recipe', 'maria.chen')
     if (recipe.kind !== 'recipe') throw new Error('unreachable')
-    // A blank recipe defaults difficulty to Easy; clear it so every rule fires.
-    const emptyRecipe = { ...recipe, payload: { ...recipe.payload, difficulty: '' } } as ContentItem
     const blanks: Record<ContentItem['kind'], ContentItem> = {
-      recipe: emptyRecipe,
+      recipe: recipe,
       hack: blankItemFor('hack', 'maria.chen'),
       restaurant: blankItemFor('restaurant', 'maria.chen'),
     }

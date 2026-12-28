@@ -205,7 +205,6 @@ function RecipeBody({ item }: { item: ContentItem }) {
       <Facts
         rows={[
           { label: 'Time', value: p.time || <None>Not set</None> },
-          { label: 'Difficulty', value: p.difficulty || <None>Not set</None> },
         ]}
       />
       <SubHeading>Ingredients ({p.ingredients.length})</SubHeading>

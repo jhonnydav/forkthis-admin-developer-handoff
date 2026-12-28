@@ -66,8 +66,7 @@ export function ContentCardPreview({ item, softCard = false, unknownNutrition = 
             <p className="font-semibold text-text-primary">
               {item.payload.ingredients.length} ingredient
               {item.payload.ingredients.length === 1 ? '' : 's'} · {item.payload.steps.length}{' '}
-              step{item.payload.steps.length === 1 ? '' : 's'} · {item.payload.time || '— min'} ·{' '}
-              {item.payload.difficulty || 'Difficulty'}
+              step{item.payload.steps.length === 1 ? '' : 's'} · {item.payload.time || '— min'}
             </p>
           </div>
         )}

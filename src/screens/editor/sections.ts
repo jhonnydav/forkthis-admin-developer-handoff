@@ -74,8 +74,8 @@ export function sectionsFor(kind: ContentKind): SectionDef[] {
         slug: 'recipe',
         title: 'Recipe',
         nav: 'Recipe',
-        description: 'How long it takes, how hard it is, and how to make it.',
-        keys: ['time', 'difficulty', 'ingredients', 'steps'],
+        description: 'How long it takes and how to make it.',
+        keys: ['time', 'ingredients', 'steps'],
       },
     ]
   }

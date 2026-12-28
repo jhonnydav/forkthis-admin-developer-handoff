@@ -89,7 +89,6 @@ type StructuralCheck<K extends ContentItem['kind']> = MissingField & { filled: (
 const STRUCTURAL_CHECKS: { [K in ContentItem['kind']]: StructuralCheck<K>[] } = {
   recipe: [
     { key: 'time', label: 'Time', filled: (p) => text(p.time) },
-    { key: 'difficulty', label: 'Difficulty', filled: (p) => text(p.difficulty) },
     { key: 'ingredients', label: 'At least one ingredient', filled: (p) => p.ingredients.some(item => item.trim().length > 0) },
     { key: 'steps', label: 'At least one step', filled: (p) => p.steps.some(item => item.trim().length > 0) },
   ],

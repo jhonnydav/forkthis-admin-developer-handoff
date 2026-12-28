@@ -14,7 +14,7 @@ export function makeReviewItem(card: ConsumerCard, prior?: ContentItem, now = ne
     filterTags: [...card.dietary_tags], category: card.review_category ?? getSettings().defaultCategory,
   }
   if (card.card_type === 'recipe') return { ...base, kind: 'recipe', payload: {
-    ...p, time: card.prep_minutes ? card.prep_minutes + 'min' : '', difficulty: card.difficulty ?? '',
+    ...p, time: card.prep_minutes ? card.prep_minutes + 'min' : '', difficulty: card.difficulty ?? (prior?.kind === 'recipe' ? prior.payload.difficulty : ''),
     ingredients: card.ingredients.map(item => item.name + ' · ' + (item.unit_label || item.grams + 'g')), steps: card.steps,
   }}
   const order = card.fast_hack_order

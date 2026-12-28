@@ -118,6 +118,5 @@ export function extractFields(fileName: string, kind: ContentKind): ExtractedFie
   return [
     ...common,
     field('time', `${10 + (h % 30)} min`, `… Ready in ${10 + (h % 30)} minutes …`),
-    field('difficulty', 'Easy'),
   ]
 }

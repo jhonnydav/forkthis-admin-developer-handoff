@@ -102,7 +102,8 @@ export default function CardStudioView({
   const [reviewId, setReviewId] = useState<string>();
   const [reviewCategory, setReviewCategory] = useState<MealCategory>(getSettings().defaultCategory);
   const [prepMinutes, setPrepMinutes] = useState("");
-  const [difficulty, setDifficulty] = useState("");
+  // Legacy difficulty is carried only for editing an existing recipe, never requested from editors.
+  const legacyDifficulty = useRef<string | undefined>(undefined);
   const focusDishName = useRef(false);
   const dishNameInput = useRef<HTMLInputElement>(null);
 
@@ -183,6 +184,7 @@ export default function CardStudioView({
       setSteps([""]);
       setHasChosenType(true);
       setEditingCardId(null);
+      legacyDifficulty.current = undefined;
       setCardType(initialDraft.card_type);
       setTitle(initialDraft.title);
       setChainOrPrep(initialDraft.chain_or_prep);
@@ -242,6 +244,7 @@ export default function CardStudioView({
 
     focusDishName.current = true;
     setCardType(type);
+    legacyDifficulty.current = undefined;
     setAdminTags([]);
     setHasChosenType(true);
     setCurrentStep(1);
@@ -255,7 +258,7 @@ export default function CardStudioView({
     setCardType(source.card_type);
     setReviewCategory(source.review_category ?? getSettings().defaultCategory);
     setPrepMinutes(source.prep_minutes ? String(source.prep_minutes) : "");
-    setDifficulty(source.difficulty ?? "");
+    legacyDifficulty.current = editingId && source.card_type === "recipe" ? source.difficulty : undefined;
     setSubmitted(false);
     setReviewId(undefined);
     setTitle(source.title);
@@ -339,7 +342,7 @@ export default function CardStudioView({
           goal_benefits: benefitLines(benefits.benefits),
           ...(fastHack ? { fast_hack_order: savedOrder(order) } : {}),
           totals,
-          ...(STUDIO_DEMO ? { review_category: reviewCategory, ...(!fastHack ? { prep_minutes: Number(prepMinutes) || undefined, difficulty } : {}) } : {}),
+          ...(STUDIO_DEMO ? { review_category: reviewCategory, ...(!fastHack ? { prep_minutes: Number(prepMinutes) || undefined, ...(legacyDifficulty.current !== undefined ? { difficulty: legacyDifficulty.current } : {}) } : {}) } : {}),
         }),
       });
       const data = await res.json();
@@ -488,10 +491,9 @@ export default function CardStudioView({
             {(proposed || !fastHack) && <div className="space-y-3 rounded-xl border border-border-default p-3 sm:p-4">
               <h3 className="text-sm font-bold text-brand-navy">Classification</h3>
               <div className={`grid min-w-0 items-start gap-3 ${fastHack ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : ""}`}>
-            {STUDIO_DEMO && proposed && <div className={`grid min-w-0 gap-3 ${fastHack ? "" : "sm:grid-cols-3"}`}>
+            {STUDIO_DEMO && proposed && <div className={`grid min-w-0 gap-3 ${fastHack ? "" : "sm:grid-cols-2"}`}>
               <label className="block text-sm font-bold text-brand-navy">Meal Category<Select aria-label="Meal Category" className="mt-1.5 h-10 w-full rounded-lg border border-border-default px-2 text-sm font-normal" value={reviewCategory} onChange={e=>{setReviewCategory(e.target.value as MealCategory);setSavedSuccess(false)}}>{Object.entries(mealCategoryLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</Select></label>
-              {!fastHack && <><label className="block text-sm font-bold text-brand-navy">Total Time (min)<Input type="number" min="1" value={prepMinutes} onChange={e=>{setPrepMinutes(e.target.value);setSavedSuccess(false)}} className="mt-1 h-10 w-full rounded-lg border border-border-default px-3 text-sm font-normal" placeholder="15"/></label>
-              <label className="block text-sm font-bold text-brand-navy">Difficulty<Select value={difficulty} onChange={e=>{setDifficulty(e.target.value);setSavedSuccess(false)}} className="mt-1 h-10 w-full rounded-lg border border-border-default px-2 text-sm font-normal"><option value="">Select</option>{["Easy","Medium","Hard"].map(v=><option key={v} value={v}>{v}</option>)}</Select></label></>}
+              {!fastHack && <label className="block text-sm font-bold text-brand-navy">Total Time (min)<Input type="number" min="1" value={prepMinutes} onChange={e=>{setPrepMinutes(e.target.value);setSavedSuccess(false)}} className="mt-1 h-10 w-full rounded-lg border border-border-default px-3 text-sm font-normal" placeholder="15"/></label>}
             </div>}
             {proposed && <div className="min-w-0"><AdminTags selected={adminTags} known={existingAdminTags} onChange={tags=>{setAdminTags(tags);setSavedSuccess(false)}}/></div>}
             {!fastHack && !proposed && (
@@ -625,7 +627,7 @@ export default function CardStudioView({
             {([["Calories",totals.calories,"kcal"],["Protein",totals.protein_g,"g"],["Carbs",totals.carbs_g,"g"],["Fat",totals.fat_g,"g"],["Fiber",totals.fiber_g,"g"]] as const).map(([label,value,unit])=><div key={label} className="rounded-lg border border-border-default p-3"><p className="text-xs font-medium text-text-secondary">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-brand-navy">{completedIngredients || macroOverride ? formatNutritionValue(value,unit) : "—"}</p></div>)}
           </div>
           {([
-            ["Details",1, [[fastHack?"Order Name":"Dish Name",title],["Description",description],["Meal Category",mealCategoryLabels[reviewCategory]],...(!fastHack?[["Total Time",prepMinutes?prepMinutes+"min":""],["Difficulty",difficulty]]:[]),...(fastHack?[["Location",chainOrPrep],...(draftForCard?[["Branch or Area",draftForCard.branch],["Packaging",draftForCard.packaging],["Style",savedStyleName?"Version 1 saved in this browser":"Not saved"]]:[])]:[]),["Tags",visibleTags.join(", ")]]],
+            ["Details",1, [[fastHack?"Order Name":"Dish Name",title],["Description",description],["Meal Category",mealCategoryLabels[reviewCategory]],...(!fastHack?[["Total Time",prepMinutes?prepMinutes+"min":""]]:[]),...(fastHack?[["Location",chainOrPrep],...(draftForCard?[["Branch or Area",draftForCard.branch],["Packaging",draftForCard.packaging],["Style",savedStyleName?"Version 1 saved in this browser":"Not saved"]]:[])]:[]),["Tags",visibleTags.join(", ")]]],
             ["Ingredients & Nutrition",1,[["Ingredients",ingredients.map(i=>i.name+" · "+(i.unit_label||i.grams+"g")).join("\n")],["Sodium & Sugar","Not available in the current data source"]]],
             [fastHack?"Ordering Instructions":"Preparation",2,[...(fastHack?[["Order at the Counter",order.order_name],["Add",order.additions.filter(Boolean).join(", ")],["Remove",order.removals.filter(Boolean).join(", ")],["Tip",order.order_tip]]:[]),["Steps",cleanSteps.map((v,i)=>(i+1)+". "+v).join("\n")]]],
             ...(fastHack?[["Compare to Usual",3,[["Usual Order",order.usualName],["Calories",order.usualCalories?formatNutritionValue(order.usualCalories,"kcal"):""],["Protein",order.usualProtein?order.usualProtein+"g":""],...(STUDIO_DEMO?[["Usual carbs",order.usualCarbs?order.usualCarbs+"g":""],["Usual fat",order.usualFat?order.usualFat+"g":""],["Usual fiber",order.usualFiber?order.usualFiber+"g":""]]:[["Other Baseline Nutrients","Not available in the current data source"]])]]]:[]),
