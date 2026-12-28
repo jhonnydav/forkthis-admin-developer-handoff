@@ -229,3 +229,39 @@
   .restaurant-profile-hero { padding: .75rem; gap: .5rem; }
   .restaurant-profile-hero .restaurant-profile-avatar { width: 36px; height: 36px; }
 }
+
+/* A single calm entry canvas before the conversation earns a profile. */
+.restaurant-welcome-transcript { display: flex; flex-direction: column; }
+.restaurant-welcome-shell { width: min(100%, 48rem); margin-block: auto; padding-block: 2rem; }
+.restaurant-welcome { width: 100%; }
+.restaurant-welcome-intro { max-width: 35rem; margin: 0 auto 2rem; text-align:center; }
+.restaurant-welcome-mark { display: grid; place-items:center; width: 3.75rem; height: 3.75rem; border-radius: 1.2rem; margin: 0 auto 1rem; color: var(--color-accent-ink); background: var(--color-accent-soft); }
+.restaurant-welcome-eyebrow { font-size: .75rem; font-weight: 600; color: var(--color-text-secondary); margin-bottom:.625rem; }
+.restaurant-welcome-intro h4 { font-size: clamp(1.65rem, 3vw, 2.25rem); color: var(--color-brand-navy); font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
+.restaurant-welcome-intro > p:last-child { color: var(--color-text-secondary); font-size:.9375rem; line-height:1.55; margin: .875rem auto 0; max-width: 30rem; }
+.restaurant-welcome-composer { padding: .875rem; border: 1px solid var(--color-border-strong); border-radius: 1.25rem; background: white; box-shadow: 0 8px 26px rgb(27 58 107 / .07); transition: border-color .15s, box-shadow .15s; }
+.restaurant-welcome-composer:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft), 0 8px 26px rgb(27 58 107 / .08); }
+.restaurant-welcome-textarea { display:block; width:100%; min-height:7.25rem; max-height:18rem; padding:.75rem; border:0; border-radius:.75rem; background:transparent; color:var(--color-brand-navy); font-size:1rem; line-height:1.55; outline:0; resize:vertical; }
+.restaurant-welcome-textarea:focus { outline:none !important; box-shadow:none !important; }
+.restaurant-welcome-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.625rem; padding-top:.625rem; border-top: 1px solid var(--color-border-divider); }
+.restaurant-welcome-tools { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; }
+.restaurant-welcome-tools > button { min-height:2.75rem; }
+.restaurant-welcome-refs { padding: 0 .4rem .8rem; }
+.restaurant-welcome-link-row { display:flex; align-items:center; gap:.5rem; padding: 0 .4rem .8rem; }
+.restaurant-welcome-link-row input { min-width:0; flex:1; }
+.restaurant-welcome-secondary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem .75rem; padding: .625rem .25rem 0; }
+.restaurant-welcome-secondary > p,.restaurant-welcome-local { font-size:.6875rem; color:var(--color-text-secondary); line-height:1.5; }
+.restaurant-welcome-local { text-align:center; margin-top:1.5rem; }
+@media (max-width:767px) {
+  .restaurant-welcome-shell { padding-block:1.5rem; }
+  .restaurant-welcome-intro { margin-bottom:1.5rem; }
+  .restaurant-welcome-intro h4 { font-size:1.65rem; }
+  .restaurant-welcome-intro > p:last-child { font-size:.875rem; }
+  .restaurant-welcome-composer { padding:.625rem; }
+  .restaurant-welcome-textarea { min-height:7rem; font-size:.9375rem; padding:.625rem; }
+  .restaurant-welcome-actions { gap:.25rem; }
+  .restaurant-welcome-tools { gap:0; }
+  .restaurant-welcome-tools > button { padding-inline:.5rem; font-size:.75rem; }
+  .restaurant-welcome-send { padding-inline:.75rem; }
+  .restaurant-welcome-secondary { justify-content:center; text-align:center; }
+}

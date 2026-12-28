@@ -147,7 +147,7 @@ describe('Research-first local restaurant prototype',()=>{
 it('accepts a loose brief and only asks for missing facts, withholding save until review-ready', async()=>{
   const user=userEvent.setup()
   render(<Fixture/>)
-  expect(screen.getByText('Give us anything about the restaurant.')).toBeVisible()
+  expect(screen.getByText('Tell us about the restaurant')).toBeVisible()
   expect(screen.queryByRole('button',{name:/Save|Approve/})).not.toBeInTheDocument()
   await user.type(screen.getByLabelText('Restaurant brief'),'Restaurant: Test Kitchen\nLocation: Toronto\nDish: Chicken bowl\nPackaging: Kraft bowl')
   await user.click(screen.getByRole('button',{name:'Continue'}))
@@ -162,9 +162,9 @@ it('accepts a loose brief and only asks for missing facts, withholding save unti
 
 it('starts the real modal with an attachment-first brief even when launched from a typed restaurant search',async()=>{
  const user=userEvent.setup();render(<Fixture modal initial={{...emptyLocation(),name:'North Fork',dish:'Chicken bowl'}}/>);
- expect(screen.getByText('Give us anything about the restaurant.')).toBeVisible();
+ expect(screen.getByText('Tell us about the restaurant')).toBeVisible();
  expect(screen.getByLabelText('Restaurant brief')).toHaveValue('Restaurant: North Fork\nDish: Chicken bowl');
- expect(screen.getByRole('button',{name:'Add images'})).toBeEnabled();
+ expect(screen.getByRole('button',{name:'Add photos'})).toBeEnabled();
  expect(screen.queryByRole('button',{name:/Save|Approve/})).not.toBeInTheDocument();
  await user.click(screen.getByRole('button',{name:'Continue'}));
  expect(screen.getByLabelText('Restaurant name')).toHaveValue('North Fork');
@@ -172,4 +172,21 @@ it('starts the real modal with an attachment-first brief even when launched from
  await user.click(screen.getByRole('button',{name:'Manual setup'}));
  expect(screen.getByRole('button',{name:'Edit answer: reference dish'})).toHaveTextContent('Chicken bowl');
  expect(screen.getByLabelText('Restaurant reply')).toBeVisible();
+})
+
+it('starts with one focused welcome composer, adds a URL locally and reveals the profile after submission',async()=>{
+ const user=userEvent.setup()
+ render(<Fixture/>)
+ expect(screen.getByRole('heading',{name:'Tell us about the restaurant'})).toBeVisible()
+ expect(screen.queryByRole('complementary',{name:'Restaurant profile preview'})).not.toBeInTheDocument()
+ expect(screen.queryByRole('button',{name:'Cancel'})).not.toBeInTheDocument()
+ await user.click(screen.getByRole('button',{name:'Add link'}))
+ await user.type(screen.getByRole('textbox',{name:'Website or menu URL'}),'https://example.com/menu')
+ await user.click(screen.getByRole('button',{name:'Add'}))
+ expect(screen.getByLabelText('Restaurant brief')).toHaveValue('Website: https://example.com/menu')
+ await user.click(screen.getByRole('button',{name:'Continue'}))
+ expect(screen.getByRole('complementary',{name:'Restaurant profile preview'})).toBeVisible()
+ expect(screen.getByLabelText('Restaurant name')).toBeVisible()
+ expect(screen.queryByRole('button',{name:/Save|Approve/})).not.toBeInTheDocument()
+ expect(screen.getByRole('button',{name:'Edit answer: restaurant brief'})).toBeVisible()
 })

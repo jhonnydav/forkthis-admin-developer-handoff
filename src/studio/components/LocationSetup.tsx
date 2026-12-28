@@ -100,6 +100,7 @@ export function LocationSetupDialog(props:LocationSetupProps){return <Dialog ari
 export function LocationSetup({draft,onChange,onUse,onUseExisting,onCancel,options,modal=false}:LocationSetupProps){
   const id=useId(),[error,setError]=useState(''),[busy,setBusy]=useState(false),[reply,setReply]=useState(''),[editField,setEditField]=useState<ReplyField|null>(null),[editType,setEditType]=useState(false),[mobileProfileOpen,setProfileOpen]=useState(false)
   const [openBrief,setOpenBrief]=useState(()=>modal&&draft.name.trim()?[`Restaurant: ${draft.name}`,draft.branch.trim()&&`Location: ${draft.branch}`,draft.dish.trim()&&`Dish: ${draft.dish}`,draft.packaging.trim()&&`Packaging: ${draft.packaging}`].filter(Boolean).join('\n'):''),[briefSubmitted,setBriefSubmitted]=useState(false),[manualMode,setManualMode]=useState(!modal&&!!draft.name.trim()),[profileExpanded,setProfileExpanded]=useState(false)
+  const [linkOpen,setLinkOpen]=useState(false),[briefLink,setBriefLink]=useState('')
   const [researchPhase,setResearchPhase]=useState(0),[researchChoice,setResearchChoice]=useState<string|null>(null),[presentation,setPresentation]=useState(draftPresentation)
   const researchBefore=useRef<LocationBrief|null>(null)
   const researchActive=researchPhase>0, researchDraft=researchPhase===4
@@ -114,6 +115,7 @@ export function LocationSetup({draft,onChange,onUse,onUseExisting,onCancel,optio
   },[])
   const profileOpen=wideProfile||mobileProfileOpen
   const briefing=!manualMode&&!researchPhase
+  const initialWelcome=briefing&&!briefSubmitted
   const foodTypeRef=useRef<HTMLDivElement>(null),footerAction=useRef<HTMLButtonElement>(null),fileRef=useRef<HTMLInputElement>(null),composer=useRef<HTMLTextAreaElement>(null),chatEnd=useRef<HTMLDivElement>(null)
   const draftRef=useRef(draft);draftRef.current=draft;const alive=useRef(true)
   useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
@@ -142,12 +144,20 @@ export function LocationSetup({draft,onChange,onUse,onUseExisting,onCancel,optio
     const dish=field('dish|food|menu item')
     const packaging=field('packaging|container')
     apply({...draftRef.current,...(name?{name:name.slice(0,120)}:{}),...(branch?{branch:branch.slice(0,120)}:{}),...(dish?{dish:dish.slice(0,120),foodType:classify(dish)||''}:{}),...(packaging?{packaging:packaging.slice(0,180)}:{})})
-    setBriefSubmitted(true)
+    setBriefSubmitted(true);setLinkOpen(false);requestAnimationFrame(()=>document.querySelector('.restaurant-brief-clarification')?.scrollIntoView?.({block:'start'}))
+  }
+  function addBriefLink(){
+    const value=briefLink.trim()
+    if(!value)return
+    try{const parsed=new URL(value);if(!['http:','https:'].includes(parsed.protocol))throw new Error()}catch{setError('Enter an http or https website or menu URL.');return}
+    const next=[openBrief.trim(), 'Website: '+value].filter(Boolean).join('\n')
+    if(next.length>1000){setError('Please shorten the brief to add this link.');return}
+    setOpenBrief(next);setBriefLink('');setLinkOpen(false);setError('')
   }
   function loadExample(){
     if(hasName)return
     apply({...draftRef.current,name:demoRestaurant,dish:draftRef.current.dish.trim()||demoDish,foodType:classify(draftRef.current.dish.trim()||demoDish)||'bowl'})
-    setOpenBrief('Restaurant: Juniper & Grain Kitchen\nLocation: Example neighbourhood\nDish: Lemon herb chicken bowl');setBriefSubmitted(true);setReply('');setEditField(null)
+    setOpenBrief('Restaurant: Juniper & Grain Kitchen\nLocation: Example neighbourhood\nDish: Lemon herb chicken bowl');setBriefSubmitted(true);setLinkOpen(false);setReply('');setEditField(null);requestAnimationFrame(()=>document.querySelector('.restaurant-brief-clarification')?.scrollIntoView?.({block:'start'}))
   }
   function beginResearch(){
     if(!hasName||duplicate||busy||researchActive)return
@@ -227,37 +237,41 @@ export function LocationSetup({draft,onChange,onUse,onUseExisting,onCancel,optio
   const displayRow=(label:string,value:string,onEdit:()=>void)=><div className="flex min-w-0 items-start justify-between gap-2 border-b border-border-divider py-3 last:border-b-0"><div className="min-w-0"><dt className="text-[11px] font-semibold text-text-secondary">{label}</dt><dd className={`mt-1 break-words text-sm leading-relaxed ${value?'font-medium text-brand-navy':'text-text-secondary'}`}>{value||'Not added'}</dd></div><Button variant="ghost" size="sm" className="size-10 p-0" aria-label={`Edit ${label.toLowerCase()}`} onClick={onEdit}><PencilSimple size={14} aria-hidden/></Button></div>
   return <section aria-labelledby={id} className={"restaurant-setup "+(modal?'h-full':'mt-3 rounded-2xl border border-border-default')+" flex min-h-0 flex-col overflow-hidden bg-surface-card"}>
     <header className="restaurant-setup-header shrink-0 flex items-center justify-between gap-3 border-b border-border-default px-4 py-3 sm:px-6 sm:py-4"><div className="flex min-w-0 items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Storefront size={22} aria-hidden/></span><div className="min-w-0"><h3 id={id} className="text-lg font-bold leading-tight text-brand-navy sm:text-xl">Add a restaurant</h3><p className="text-xs text-text-secondary">Build a reusable restaurant profile in conversation</p></div></div><div className="flex shrink-0 items-center gap-2">{modal&&<Button variant="ghost" size="sm" className="size-11 p-0" aria-label="Close restaurant setup" onClick={onCancel}><X size={19} aria-hidden/></Button>}</div></header>
-    <div className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden ${profileOpen?'lg:grid-cols-[minmax(0,1fr)_clamp(240px,25%,300px)] lg:grid-rows-[minmax(0,1fr)]':''}`}>
+    <div className={`grid min-h-0 flex-1 overflow-hidden ${initialWelcome?'grid-rows-[minmax(0,1fr)]':'grid-rows-[minmax(0,1fr)_auto]'} ${!initialWelcome&&profileOpen?'lg:grid-cols-[minmax(0,1fr)_clamp(240px,25%,300px)] lg:grid-rows-[minmax(0,1fr)]':''}`}>
       <div className="restaurant-conversation flex min-h-0 min-w-0 flex-col overflow-hidden bg-white">
-        <div className="restaurant-conversation-heading shrink-0 flex items-center justify-between gap-2 border-b border-border-divider px-4 py-2.5 sm:px-6 sm:py-3">
+        <div hidden={initialWelcome} className="restaurant-conversation-heading shrink-0 flex items-center justify-between gap-2 border-b border-border-divider px-4 py-2.5 sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-center gap-2"><span className="restaurant-conversation-dot" aria-hidden/><p className="truncate text-xs font-semibold text-brand-navy">{researchActive?'Research workspace':briefing?'Restaurant briefing':'Guided conversation'}</p></div>
           <span className="max-w-[52%] truncate rounded-full bg-surface-card px-2.5 py-1 text-[11px] font-semibold text-text-secondary" title={replyStatus}>{replyStatus}</span>
         </div>
-        <div className="restaurant-chat-transcript min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-        <div className="mx-auto max-w-[42rem] space-y-4">
-          {!researchActive&&<div className="restaurant-demo-notice flex items-start gap-2.5 rounded-xl border border-border-divider bg-surface-card px-3.5 py-2.5 text-xs leading-relaxed text-text-secondary"><Sparkle size={15} className="shrink-0 text-accent-ink" aria-hidden/><p><span className="font-semibold text-brand-navy">Local assistant.</span> No live brand research or photo analysis.</p></div>}
+        <div className={`restaurant-chat-transcript min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 ${initialWelcome?'restaurant-welcome-transcript':''}`}>
+        <div className={`mx-auto space-y-4 ${initialWelcome?'restaurant-welcome-shell':'max-w-[42rem]'}`}>
+          {!researchActive&&!initialWelcome&&<div className="restaurant-demo-notice flex items-start gap-2.5 rounded-xl border border-border-divider bg-surface-card px-3.5 py-2.5 text-xs leading-relaxed text-text-secondary"><Sparkle size={15} className="shrink-0 text-accent-ink" aria-hidden/><p><span className="font-semibold text-brand-navy">Local assistant.</span> No live brand research or photo analysis.</p></div>}
           <div role="log" aria-label="Restaurant setup conversation" aria-live="polite" aria-relevant="additions text" className="space-y-4 sm:space-y-5">
             {briefing&&<div className="restaurant-brief-entry space-y-4">
-              <AssistantTurn><p className="font-semibold">Give us anything about the restaurant.</p><p className="mt-1 text-xs text-text-secondary">Share a name, location, a menu link, food or packaging details. You can also add a logo or reference photos. We'll organize what you provide and ask only for missing details.</p></AssistantTurn>
-              <div className="restaurant-research-start rounded-2xl border border-border-default p-4">
-                <label htmlFor={id+'-open-brief'} className="block text-xs font-semibold text-brand-navy">Restaurant brief</label>
-                <Textarea id={id+'-open-brief'} aria-label="Restaurant brief" rows={4} maxLength={1000} className="mt-2" placeholder="Tell us what you know, or paste a menu or website link…" value={openBrief} onChange={event=>{setOpenBrief(event.target.value);setBriefSubmitted(false)}}/>
-                <div className="mt-3 flex flex-wrap items-center gap-2"><Button variant="secondary" size="sm" className="min-h-11" disabled={busy||draft.references.length>=3} onClick={()=>fileRef.current?.click()}><UploadSimple size={16}/>Add images</Button><span className="text-[11px] text-text-secondary">Optional · up to 3 · logo, food or packaging</span></div>
-                {draft.references.length>0&&<ul className="restaurant-brief-references mt-3">{draft.references.map((reference,index)=><li className="restaurant-reference-chip" key={reference.id??index}><img src={reference.src} alt="" className="size-10 shrink-0 rounded-md object-contain"/><span className="min-w-0 flex-1 truncate text-xs font-medium text-brand-navy" title={reference.name}>{reference.name}</span><Button variant="ghost" size="sm" className="size-9 p-0" aria-label={`Remove brief image ${reference.name}`} disabled={busy} onClick={()=>update({references:draftRef.current.references.filter((_,i)=>i!==index)})}><X size={14}/></Button></li>)}</ul>}
-                <p className="mt-2 text-[11px] text-text-secondary">References remain local. Images and links are not analyzed or fetched.</p>
-                <div className="mt-3 flex flex-wrap gap-2"><Button variant="primary" size="sm" className="min-h-11" disabled={busy||(!openBrief.trim()&&!draft.references.length)} onClick={submitBrief}>Continue <ArrowRight size={15}/></Button>{!hasName&&<Button variant="ghost" size="sm" className="min-h-11" onClick={loadExample}>Try Juniper &amp; Grain example</Button>}<Button variant="ghost" size="sm" className="min-h-11" onClick={()=>setManualMode(true)}>Manual setup</Button></div>
-              </div>
-              {briefSubmitted&&<><UserTurn>{openBrief.trim()||`${draft.references.length} reference image(s) attached`}</UserTurn><AssistantTurn><p className="font-semibold">{hasName?'Thanks. I have the restaurant name.':'Which restaurant are these references for?'}</p><p className="mt-1 text-xs text-text-secondary">{draft.branch?'Location provided.':'Add a branch or area if you know it; otherwise leave it blank.'} {draft.packaging?'Packaging provided; review it in the findings.':'We can clarify packaging after the example findings.'}</p></AssistantTurn><div className="rounded-2xl border border-border-default bg-white p-4 space-y-3">
+              {initialWelcome&&<div className="restaurant-welcome">
+                <div className="restaurant-welcome-intro"><span className="restaurant-welcome-mark"><Sparkle size={27} aria-hidden/></span><p className="restaurant-welcome-eyebrow">Studio Assistant</p><h4>Tell us about the restaurant</h4><p>Share anything you know. A name, location, menu link or a few photos is enough to get started. We'll organize your brief and clarify what is missing.</p></div>
+                <form className="restaurant-welcome-composer ui-composer-surface" onSubmit={event=>{event.preventDefault();submitBrief()}}>
+                  <label htmlFor={id+'-open-brief'} className="sr-only">Restaurant brief</label>
+                  <Textarea unstyled id={id+'-open-brief'} aria-label="Restaurant brief" rows={4} maxLength={1000} className="restaurant-welcome-textarea" placeholder="Give us anything about the restaurant…" value={openBrief} onChange={event=>{setOpenBrief(event.target.value);setError('')}}/>
+                  {draft.references.length>0&&<ul className="restaurant-brief-references restaurant-welcome-refs">{draft.references.map((reference,index)=><li className="restaurant-reference-chip" key={reference.id??index}><img src={reference.src} alt="" className="size-10 shrink-0 rounded-md object-contain"/><span className="min-w-0 flex-1 truncate text-xs font-medium text-brand-navy" title={reference.name}>{reference.name}</span><Button variant="ghost" size="sm" className="size-9 p-0" aria-label={`Remove brief image ${reference.name}`} disabled={busy} onClick={()=>update({references:draftRef.current.references.filter((_,i)=>i!==index)})}><X size={14}/></Button></li>)}</ul>}
+                  {linkOpen&&<div className="restaurant-welcome-link-row"><Input type="url" aria-label="Website or menu URL" placeholder="https://…" value={briefLink} onChange={event=>setBriefLink(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();addBriefLink()}}}/><Button type="button" variant="secondary" size="sm" onClick={addBriefLink}>Add</Button><Button type="button" variant="ghost" size="sm" aria-label="Cancel link" onClick={()=>setLinkOpen(false)}><X size={16}/></Button></div>}
+                  <div className="restaurant-welcome-actions"><div className="restaurant-welcome-tools"><Button type="button" variant="ghost" size="sm" disabled={busy||draft.references.length>=3} onClick={()=>fileRef.current?.click()}><UploadSimple size={17} aria-hidden/>Add photos</Button><Button type="button" variant="ghost" size="sm" aria-expanded={linkOpen} onClick={()=>setLinkOpen(open=>!open)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M10 13.5l4-4M7.8 15.9l-1.6 1.6a3.6 3.6 0 005.1 5.1l4.3-4.3a3.6 3.6 0 000-5.1M16.2 8.1l1.6-1.6a3.6 3.6 0 00-5.1-5.1L8.4 5.7a3.6 3.6 0 000 5.1" transform="translate(0 1) scale(.92)"/></svg>Add link</Button></div><Button variant="primary" type="submit" className="restaurant-welcome-send min-h-11" disabled={busy||(!openBrief.trim()&&!draft.references.length)}>Continue <ArrowRight size={17} aria-hidden/></Button></div>
+                </form>
+                <div className="restaurant-welcome-secondary"><p>Up to 3 optional photos · logo, food or packaging</p><div className="flex flex-wrap justify-center gap-1">{!hasName&&<Button variant="ghost" size="sm" className="min-h-11" onClick={loadExample}>Try Juniper &amp; Grain example</Button>}<Button variant="ghost" size="sm" className="min-h-11" onClick={()=>setManualMode(true)}>Manual setup</Button></div></div>
+                <p className="restaurant-welcome-local">Local setup preview. Images and links stay local and aren't analyzed or fetched.</p>
+                {error&&<LiveMessage id={id+'-error'} role="alert" className="mt-2 text-xs font-medium text-accent-ink">{error}</LiveMessage>}
+              </div>}
+              {briefSubmitted&&<div className="restaurant-brief-clarification space-y-4"><UserTurn label="restaurant brief" onEdit={()=>setBriefSubmitted(false)}>{openBrief.trim()||`${draft.references.length} reference image(s) attached`}</UserTurn><AssistantTurn><p className="font-semibold">{hasName?'Thanks. I have the restaurant name.':'Which restaurant are these references for?'}</p><p className="mt-1 text-xs text-text-secondary">{draft.branch?'Location provided.':'Add a branch or area if you know it; otherwise leave it blank.'} {draft.packaging?'Packaging provided; review it in the findings.':'We can clarify packaging after the example findings.'}</p></AssistantTurn><div className="rounded-2xl border border-border-default bg-white p-4 space-y-3">
                 <label className="block text-xs font-semibold text-brand-navy" htmlFor={id+'-brief-name'}>Restaurant name</label><Input id={id+'-brief-name'} value={draft.name} maxLength={120} onChange={e=>apply({...draftRef.current,name:e.target.value})} placeholder="Restaurant name"/>
                 <label className="block text-xs font-semibold text-brand-navy" htmlFor={id+'-brief-location'}>Branch or area (optional)</label>
                 <Input id={id+'-brief-location'} aria-label="Branch or area" value={draft.branch} maxLength={120} onChange={e=>apply({...draftRef.current,branch:e.target.value})} placeholder="Branch or area (optional)"/>
-                <Button variant="primary" size="sm" className="min-h-11" disabled={!hasName||!!duplicate||busy} onClick={beginResearch}><Sparkle size={16}/>Research restaurant</Button>
-              </div></>}
+                <div className="flex flex-wrap gap-2"><Button variant="primary" size="sm" className="min-h-11" disabled={!hasName||!!duplicate||busy} onClick={beginResearch}><Sparkle size={16}/>Research restaurant</Button><Button variant="ghost" size="sm" className="min-h-11" onClick={()=>setManualMode(true)}>Manual setup</Button></div>
+              </div></div>}
             </div>}
             {!researchActive&&manualMode&&<AssistantTurn><p className="font-semibold">Which restaurant are we adding?</p><p className="mt-1 text-xs text-text-secondary">Let's complete a reusable profile for its dish photos.</p></AssistantTurn>}
             {hasName&&manualMode&&!researchActive&&<UserTurn label="restaurant name" onEdit={()=>editAnswer('name')}>{draft.name}</UserTurn>}
             {!!draft.branch&&manualMode&&!researchActive&&<UserTurn label="branch" onEdit={()=>editAnswer('branch')}>{draft.branch}</UserTurn>}
-            {duplicate&&<AssistantTurn><p className="font-semibold">Already in the restaurant list</p><p className="mt-1 text-xs text-text-secondary">Let's use {duplicate}'s existing profile, or edit the name above.</p>{onUseExisting&&<Button variant="secondary" size="sm" className="mt-3 min-h-11" onClick={()=>onUseExisting(duplicate,getRestaurantSetup(duplicate))}>Choose {duplicate}</Button>}</AssistantTurn>}
+            {!initialWelcome&&duplicate&&<AssistantTurn><p className="font-semibold">Already in the restaurant list</p><p className="mt-1 text-xs text-text-secondary">Let's use {duplicate}'s existing profile, or edit the name above.</p>{onUseExisting&&<Button variant="secondary" size="sm" className="mt-3 min-h-11" onClick={()=>onUseExisting(duplicate,getRestaurantSetup(duplicate))}>Choose {duplicate}</Button>}</AssistantTurn>}
             {!duplicate&&manualMode&&!researchActive&&<div className="restaurant-research-start rounded-2xl border border-border-default p-4">
               <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Sparkle size={20} aria-hidden/></span><div className="min-w-0 flex-1"><p className="text-sm font-bold text-brand-navy">Research-first setup</p><p className="mt-1 text-xs leading-relaxed text-text-secondary">Build an editable starting profile from simulated example findings, then review what the assistant needs clarified.</p></div></div>
               <div className="mt-3 flex flex-wrap items-center gap-2"><Button variant="primary" size="sm" className="min-h-11" disabled={!hasName||busy} onClick={beginResearch}><Sparkle size={16} aria-hidden/>Research restaurant</Button>{!hasName&&<Button variant="secondary" size="sm" className="min-h-11" onClick={loadExample}>Try Juniper &amp; Grain example</Button>}</div>
@@ -316,7 +330,7 @@ export function LocationSetup({draft,onChange,onUse,onUseExisting,onCancel,optio
           </div><div ref={chatEnd}/>
         </div></div>
         <Input ref={fileRef} unstyled type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="Meal or packaging references" tabIndex={-1} disabled={busy||draft.references.length>=3} onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void attach(files)}}/>
-        <div hidden={researchActive||briefing} className="restaurant-chat-composer sticky bottom-0 shrink-0 border-t border-border-default bg-white px-4 py-3 sm:px-6">
+        {!researchActive&&!briefing&&<div className="restaurant-chat-composer sticky bottom-0 shrink-0 border-t border-border-default bg-white px-4 py-3 sm:px-6">
           <form className="mx-auto max-w-[42rem]" onSubmit={e=>{e.preventDefault();sendReply()}}>
             {editField&&<div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-brand-navy"><span>Editing {replyLabels[editField].toLowerCase()}</span><Button size="sm" variant="ghost" onClick={()=>{setEditField(null);setReply('')}}>Cancel edit</Button></div>}
             <div className="ui-composer-surface restaurant-composer-surface border border-border-default bg-white px-2.5 pb-2 pt-2 shadow-sm">
@@ -327,9 +341,9 @@ export function LocationSetup({draft,onChange,onUse,onUseExisting,onCancel,optio
               </div>
             </div>
           </form>
-        </div>
+        </div>}
       </div>
-      <aside aria-label="Restaurant profile preview" className={`restaurant-chat-profile min-h-0 min-w-0 overflow-y-auto overscroll-contain border-t border-border-default bg-white px-4 py-2 sm:px-6 ${profileOpen?'max-h-[28dvh] lg:max-h-none lg:border-l lg:border-t-0 lg:py-4':'max-h-none'}`}>
+      {!initialWelcome&&<aside aria-label="Restaurant profile preview" className={`restaurant-chat-profile min-h-0 min-w-0 overflow-y-auto overscroll-contain border-t border-border-default bg-white px-4 py-2 sm:px-6 ${profileOpen?'max-h-[28dvh] lg:max-h-none lg:border-l lg:border-t-0 lg:py-4':'max-h-none'}`}>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold text-brand-navy">Restaurant profile</p>
@@ -353,15 +367,15 @@ export function LocationSetup({draft,onChange,onUse,onUseExisting,onCancel,optio
           <p className="text-[11px] leading-relaxed text-text-secondary">Style uses the selected candidate, shared photo policy and editor approval. Saving a restaurant does not publish it or approve an image style.</p>
           </>}
         </div>
-      </aside>
+      </aside>}
     </div>
-    <footer className="restaurant-chat-footer shrink-0 border-t border-border-default bg-surface-card px-4 py-3 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-center lg:gap-6">
+    {!initialWelcome&&<footer className="restaurant-chat-footer shrink-0 border-t border-border-default bg-surface-card px-4 py-3 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-center lg:gap-6">
       <div className="min-w-0"><p className="text-xs leading-relaxed text-text-secondary">{researchActive?(researchDraft?'Review the example findings, then approve this local restaurant profile.':'Preparing the simulated research draft…'):ready?'Profile is ready. Reusable photo style is approved separately.':briefing?'Provide a brief to begin.':hasName?'Complete the remaining profile details.':'Enter the restaurant name to continue.'}</p>{error&&<LiveMessage id={id+"-error"} role="alert" className="mt-2 text-xs font-medium text-accent-ink">{error}</LiveMessage>}</div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 lg:mt-0">
         <Button variant="ghost" size="sm" className="min-h-11" onClick={onCancel}>Cancel</Button>
         {duplicate&&onUseExisting?<Button ref={footerAction} variant="primary" className="restaurant-save-action min-h-11 min-w-0 flex-1 lg:flex-none" disabled={busy} onClick={()=>onUseExisting(duplicate,getRestaurantSetup(duplicate))}>Use existing <ArrowRight size={16} aria-hidden/></Button>:researchActive?(reviewReady?<Button ref={footerAction} variant="primary" className="restaurant-save-action min-h-11 min-w-0 flex-1 lg:flex-none" disabled={busy} onClick={saveComplete}>Approve profile &amp; continue to photo <ArrowRight size={16} aria-hidden/></Button>:null):manualMode&&ready&&!reply.trim()&&!editField?<Button ref={footerAction} variant="primary" className="restaurant-save-action min-h-11 min-w-0 flex-1 lg:flex-none" disabled={busy} onClick={saveComplete}>Save Restaurant &amp; Use <ArrowRight size={16} aria-hidden/></Button>:null}
       </div>
-    </footer>
+    </footer>}
   </section>
 }
 
