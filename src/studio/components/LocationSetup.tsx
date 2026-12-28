@@ -99,7 +99,7 @@ function UserTurn({children,onEdit,label}:{children:ReactNode;onEdit?:()=>void;l
 export function LocationSetupDialog(props:LocationSetupProps){return <Dialog aria-label="Add New Restaurant" onDismiss={props.onCancel} className="restaurant-chat-drawer"><LocationSetup {...props} modal/></Dialog>}
 export function LocationSetup({draft,onChange,onUse,onUseExisting,onCancel,options,modal=false}:LocationSetupProps){
   const id=useId(),[error,setError]=useState(''),[busy,setBusy]=useState(false),[reply,setReply]=useState(''),[editField,setEditField]=useState<ReplyField|null>(null),[editType,setEditType]=useState(false),[mobileProfileOpen,setProfileOpen]=useState(false)
-  const [openBrief,setOpenBrief]=useState(''),[briefSubmitted,setBriefSubmitted]=useState(false),[manualMode,setManualMode]=useState(!!draft.name.trim()),[profileExpanded,setProfileExpanded]=useState(false)
+  const [openBrief,setOpenBrief]=useState(()=>modal&&draft.name.trim()?[`Restaurant: ${draft.name}`,draft.branch.trim()&&`Location: ${draft.branch}`,draft.dish.trim()&&`Dish: ${draft.dish}`,draft.packaging.trim()&&`Packaging: ${draft.packaging}`].filter(Boolean).join('\n'):''),[briefSubmitted,setBriefSubmitted]=useState(false),[manualMode,setManualMode]=useState(!modal&&!!draft.name.trim()),[profileExpanded,setProfileExpanded]=useState(false)
   const [researchPhase,setResearchPhase]=useState(0),[researchChoice,setResearchChoice]=useState<string|null>(null),[presentation,setPresentation]=useState(draftPresentation)
   const researchBefore=useRef<LocationBrief|null>(null)
   const researchActive=researchPhase>0, researchDraft=researchPhase===4

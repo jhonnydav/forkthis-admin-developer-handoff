@@ -5,9 +5,9 @@ import userEvent from '@testing-library/user-event'
 import { LocationSetup, emptyLocation, type LocationBrief } from './LocationSetup'
 import { restaurantSetups } from '../promptSystem/restaurantSetups'
 
-function Fixture({initial=emptyLocation(),onUse=vi.fn()}:{initial?:LocationBrief;onUse?:(v:LocationBrief)=>void}){
+function Fixture({initial=emptyLocation(),onUse=vi.fn(),modal=false}:{initial?:LocationBrief;onUse?:(v:LocationBrief)=>void;modal?:boolean}){
   const [draft,setDraft]=useState(initial)
-  return <LocationSetup draft={draft} onChange={setDraft} onUse={onUse} onUseExisting={()=>{}} onCancel={()=>{}} options={[]} />
+  return <LocationSetup modal={modal} draft={draft} onChange={setDraft} onUse={onUse} onUseExisting={()=>{}} onCancel={()=>{}} options={[]} />
 }
 describe('Restaurant conversation controls',()=>{
   it('keeps desktop preview visible, updates its selected form, and leaves choices in stable order',async()=>{
@@ -157,4 +157,19 @@ it('accepts a loose brief and only asks for missing facts, withholding save unti
   expect(screen.queryByRole('button',{name:/Save|Approve/})).not.toBeInTheDocument()
   await screen.findByText('Example findings ready',{}, {timeout:3000})
   expect(screen.getByRole('button',{name:'Approve profile & continue to photo'})).toBeEnabled()
+})
+
+
+it('starts the real modal with an attachment-first brief even when launched from a typed restaurant search',async()=>{
+ const user=userEvent.setup();render(<Fixture modal initial={{...emptyLocation(),name:'North Fork',dish:'Chicken bowl'}}/>);
+ expect(screen.getByText('Give us anything about the restaurant.')).toBeVisible();
+ expect(screen.getByLabelText('Restaurant brief')).toHaveValue('Restaurant: North Fork\nDish: Chicken bowl');
+ expect(screen.getByRole('button',{name:'Add images'})).toBeEnabled();
+ expect(screen.queryByRole('button',{name:/Save|Approve/})).not.toBeInTheDocument();
+ await user.click(screen.getByRole('button',{name:'Continue'}));
+ expect(screen.getByLabelText('Restaurant name')).toHaveValue('North Fork');
+ expect(screen.getByRole('button',{name:'Research restaurant'})).toBeEnabled();
+ await user.click(screen.getByRole('button',{name:'Manual setup'}));
+ expect(screen.getByRole('button',{name:'Edit answer: reference dish'})).toHaveTextContent('Chicken bowl');
+ expect(screen.getByLabelText('Restaurant reply')).toBeVisible();
 })
