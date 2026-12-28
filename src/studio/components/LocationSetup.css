@@ -114,3 +114,110 @@
   .restaurant-send, .restaurant-save-action { transition: none; }
   .restaurant-send:not(:disabled):active, .restaurant-save-action:not(:disabled):active { transform: none; }
 }
+
+/* The research demo is a reviewable workspace inside the existing dialog,
+   not a separate flow. All findings and source status stay visible. */
+.restaurant-research-start {
+  background: linear-gradient(125deg, #fff 30%, var(--color-background-warm));
+  box-shadow: 0 2px 6px rgb(19 31 56 / .045);
+}
+.restaurant-research-progress { box-shadow: 0 2px 7px rgb(19 31 56 / .035); }
+.restaurant-research-marker {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 23px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  font-size: 11px;
+}
+.restaurant-research-marker.is-done {
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  background: var(--color-accent-soft);
+}
+.restaurant-research-marker.is-active {
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.restaurant-research-spinner {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: restaurant-research-spin .75s linear infinite;
+}
+@keyframes restaurant-research-spin { to { transform: rotate(360deg); } }
+.restaurant-research-card {
+  box-shadow: 0 2px 7px rgb(19 31 56 / .045);
+}
+.restaurant-research-pill {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: .25rem .55rem;
+  background: var(--color-background-warm);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+.restaurant-uncertainty {
+  background: var(--color-accent-soft);
+  border-color: color-mix(in srgb, var(--color-accent) 24%, white);
+}
+.restaurant-research-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: .625rem;
+  min-height: 100px;
+  padding: .75rem;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-default);
+  background: white;
+  color: var(--color-brand-navy);
+  text-align: left;
+  transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+.restaurant-research-choice:hover { border-color: var(--color-accent); }
+.restaurant-research-choice.is-selected {
+  border-color: var(--color-accent);
+  background: #fffaf5;
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.restaurant-research-choice-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  background: var(--color-background-warm);
+  color: var(--color-accent-ink);
+  border-radius: 8px;
+}
+.restaurant-research-approved-state { background: var(--color-background-warm); }
+.restaurant-research-workspace :where(input,textarea,select) { width: 100%; }
+.restaurant-research-progress.is-complete ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+.restaurant-research-progress.is-complete ol li {
+  margin-top: 0;
+  font-size: 11px;
+}
+@media (max-width: 767px) {
+  .restaurant-research-start,.restaurant-research-card,.restaurant-research-progress { padding: .875rem; }
+  .restaurant-research-title h4 { font-size: 1rem; }
+  .restaurant-research-choice { min-height: 80px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .restaurant-research-spinner { animation: none; }
+  .restaurant-research-choice { transition: none; }
+}
+@media (min-width: 1200px) {
+  .restaurant-research-findings-grid { grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); align-items: stretch; }
+}
