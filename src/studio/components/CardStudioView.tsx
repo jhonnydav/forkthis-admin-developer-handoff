@@ -569,8 +569,7 @@ export default function CardStudioView({
           {footer(1, 3, () => !order.order_name.trim() ? "Enter the order name." : !cleanSteps.length ? "Add at least one order instruction." : null)}
         </section>}
         {fastHack && currentStep === 3 && <section>
-          <FastHackComparisonStep fullComparison={proposed} draft={order} totals={totals} macroReady={completedIngredients || Boolean(macroOverride && !macrosDirty && Object.values(macroOverride).some(value=>Number.isFinite(value)&&value>0))} currentName={title} onOrder={updateOrder} />
-          <div className="mt-4 border-t border-border-divider pt-4"><CardBenefitsFields value={benefits} onChange={updateBenefits} /></div>
+          <FastHackComparisonStep fullComparison={proposed} draft={order} totals={totals} macroReady={completedIngredients || Boolean(macroOverride && !macrosDirty && Object.values(macroOverride).some(value=>Number.isFinite(value)&&value>0))} currentName={title} onOrder={updateOrder} benefits={benefits} onBenefits={updateBenefits} />
           {footer(2, 4, () => comparisonError(order))}
         </section>}
         {currentStep === photoStep && <section className="space-y-4">

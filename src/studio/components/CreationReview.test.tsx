@@ -78,8 +78,8 @@ describe('Proposed creation review only',()=>{
   })
   it('keeps verified zero separate from unsupported usual sodium/fiber/sugar',()=>{
     render(<FastHackComparisonStep fullComparison draft={{...orderDraft(),usualName:'Regular',usualCalories:'0',usualProtein:'0'}} totals={{calories:120,protein_g:0,carbs_g:12,fat_g:3,fiber_g:2}} macroReady onOrder={()=>{}}/>)
-    const grid=within(screen.getByRole('table'));expect(grid.getByRole('row',{name:/Fiber/})).toHaveTextContent('2gNot available')
-    expect(grid.getByRole('row',{name:/Protein/})).toHaveTextContent('0g0g')
-    expect(grid.getByRole('row',{name:/Sodium/})).toHaveTextContent('Not availableNot available')
+    const grid=within(screen.getByRole('table'));expect(grid.getByRole('row',{name:/Fiber/})).toHaveTextContent('Not available2g—Not comparable');expect(grid.queryByLabelText('Fiber (g)')).not.toBeInTheDocument()
+    expect(grid.getByRole('row',{name:/Protein/})).toHaveTextContent('0g0g');expect(grid.getByLabelText('Usual order protein (g)')).toHaveValue(0)
+    expect(grid.queryByRole('row',{name:/Sodium/})).not.toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { CheckCircle, Plus, Sparkle, Trash } from '@/theme/AdminGlyphs'
+import { Plus, Sparkle, Trash } from '@/theme/AdminGlyphs'
 import { STUDIO_DEMO } from '../demoApi'
 import { Button, Field, Input, Textarea } from '@/components/ui'
 import { formatNutritionValue } from '@/lib/nutritionCheck'
@@ -116,69 +116,86 @@ function difference(actual:number|undefined,baseline:number|undefined,unit:strin
   const amount=formatNutritionValue(rounded===0?'<0.1':rounded,unit)
   return {text:`${raw<0?'−':'+'}${amount}`,detail:`${amount} ${raw<0?'less':'more'} than the usual order`}
 }
-function ComparisonMeasure({label,unit,current,usual}:{label:string;unit:string;current:number|undefined;usual:number|undefined}){
-  const change=difference(current,usual,unit)
-  const display=(value:number|undefined)=>value==null?'Not available':formatNutritionValue(value,unit)
-  return <section aria-label={`${label} comparison`} className="min-w-0 rounded-xl border border-border-default bg-surface-card p-3 sm:p-4">
-    <h3 className="text-sm font-bold text-brand-navy">{label}</h3>
-    <dl className="mt-3 grid grid-cols-2 divide-x divide-border-divider rounded-lg bg-background-warm p-2.5"><div className="min-w-0 pr-2"><dt className="text-xs text-text-secondary">This Fast Hack</dt><dd className={`mt-1 break-words font-bold tabular-nums text-brand-navy ${current==null?'text-xs':'text-xl'}`}>{display(current)}</dd></div><div className="min-w-0 pl-2.5"><dt className="text-xs text-text-secondary">Usual order</dt><dd className={`mt-1 break-words font-bold tabular-nums text-brand-navy ${usual==null?'text-xs':'text-xl'}`}>{display(usual)}</dd></div></dl>
-    <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1"><span className="text-sm font-bold tabular-nums text-brand-navy">{change.text}</span><span className="text-xs text-text-secondary">{change.detail}</span></div>
-  </section>
-}
+type UsualNutrientKey = 'usualCalories' | 'usualProtein' | 'usualCarbs' | 'usualFat' | 'usualFiber'
+type ComparisonRow = { label: string; unit: string; current?: number; usual?: number; key: UsualNutrientKey; required?: boolean }
 
-export function FastHackComparisonStep({ draft, totals, macroReady, onOrder, fullComparison = false, currentName='This Fast Hack' }: {
+export function FastHackComparisonStep({ draft, totals, macroReady, onOrder, fullComparison = false, currentName='This Fast Hack', benefits, onBenefits }: {
   draft: OrderDraft; totals: { calories: number; protein_g: number; carbs_g?: number; fat_g?:number; fiber_g?:number }; fullComparison?: boolean; macroReady: boolean; currentName?:string; onOrder: (patch: Partial<OrderDraft>) => void
+  benefits?: CardBenefitsDraft; onBenefits?: (next: CardBenefitsDraft) => void
 }) {
   const id = useId()
   const existing = savedOrder(draft).comparison
-  const hasInput=[draft.usualName,draft.usualCalories,draft.usualProtein,draft.usualCarbs,draft.usualFat,draft.usualFiber].some(value=>value.trim())
-  const currentCalories=macroReady?totals.calories:undefined,currentProtein=macroReady?totals.protein_g:undefined
-  const rows = [
-    {label:'Calories',unit:'kcal',current:currentCalories,usual:existing?.calories},
-    {label:'Protein',unit:'g',current:currentProtein,usual:existing?.protein_g},
-    {label:'Carbs',unit:'g',current:macroReady?totals.carbs_g:undefined,usual:existing?.carbs_g},
-    {label:'Fat',unit:'g',current:macroReady?totals.fat_g:undefined,usual:existing?.fat_g},
-    {label:'Fiber',unit:'g',current:macroReady?totals.fiber_g:undefined,usual:existing?.fiber_g},
-    {label:'Sodium',unit:'mg',current:undefined,usual:undefined},
-    {label:'Sugar',unit:'g',current:undefined,usual:undefined},
+  const hasInput = [draft.usualName,draft.usualCalories,draft.usualProtein,draft.usualCarbs,draft.usualFat,draft.usualFiber].some(value=>value.trim())
+  const rows: ComparisonRow[] = [
+    {label:'Calories',unit:'kcal',key:'usualCalories',required:true,current:macroReady?totals.calories:undefined,usual:existing?.calories},
+    {label:'Protein',unit:'g',key:'usualProtein',required:true,current:macroReady?totals.protein_g:undefined,usual:existing?.protein_g},
+    ...(fullComparison ? [
+      {label:'Carbs',unit:'g',key:'usualCarbs' as const,current:macroReady?totals.carbs_g:undefined,usual:existing?.carbs_g},
+      {label:'Fat',unit:'g',key:'usualFat' as const,current:macroReady?totals.fat_g:undefined,usual:existing?.fat_g},
+      {label:'Fiber',unit:'g',key:'usualFiber' as const,current:macroReady?totals.fiber_g:undefined,usual:existing?.fiber_g},
+    ] : []),
   ]
-  const comparable=rows.filter(row=>row.current!=null&&row.usual!=null&&Number.isFinite(row.current)&&Number.isFinite(row.usual))
-  const signature=JSON.stringify([currentName,existing,rows])
-  const [previewSignature,setPreviewSignature]=useState('')
-  const previewReady=previewSignature===signature
+  const valid = (value: number | undefined): value is number => value != null && Number.isFinite(value)
+  const [includeOptional,setIncludeOptional] = useState(false)
+  const shown = rows.filter(row => (STUDIO_DEMO && includeOptional) || row.required || valid(row.current) || valid(row.usual) || (STUDIO_DEMO && draft[row.key].trim()))
+  const omitted = rows.filter(row => !shown.includes(row))
+  const comparable = shown.filter(row => valid(row.current) && valid(row.usual))
+  const signature = JSON.stringify([currentName,existing,rows])
+  const [previewSignature,setPreviewSignature] = useState('')
+  const previewReady = previewSignature===signature
+  const inputLabel = (row: ComparisonRow) => row.required ? `Usual order ${row.label.toLowerCase()} (${row.unit})` : `${row.label} (${row.unit})`
+  const baselineInput = (row: ComparisonRow) => <Input aria-label={inputLabel(row)} aria-describedby={id+'-nutrition-hint'} className="min-w-0 appearance-none px-1.5 text-xs tabular-nums sm:px-2.5 sm:text-sm [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" type="number" min="0" max={row.key==='usualCalories'?'10000':'1000'} step="any" placeholder="—" value={draft[row.key]} onChange={event=>onOrder({[row.key]:event.target.value})} />
+  const display = (value: number | undefined, unit: string) => valid(value) ? formatNutritionValue(value,unit) : <span className="text-xs text-text-secondary" title="Not available">—<span className="sr-only">Not available</span></span>
+
   return <div className="space-y-4">
     <header className="border-b border-border-divider pb-3">
       <p aria-hidden="true" className="mb-1 text-[10px] font-bold uppercase tracking-wider text-accent-ink">03 · Comparison</p>
       <h2 className="text-2xl font-bold tracking-tight text-brand-navy">Compared to the usual</h2>
-      <p className="mt-1 text-sm text-text-secondary">Compare the edited order with the restaurant’s usual order for the same serving.</p>
+      <p className="mt-1 text-sm text-text-secondary">Show how your Fast Hack changes the same serving of a usual order.</p>
     </header>
-    <div className="grid min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2"><section className="min-w-0 space-y-3 rounded-xl border border-border-default bg-background-warm p-3 sm:p-4"><div><p className="text-xs font-semibold text-text-secondary">Your edited order</p><p className="mt-1 break-words text-base font-bold text-brand-navy">{currentName||'This Fast Hack'}</p></div><p className="text-xs text-text-secondary">Nutrition is taken from the calculated ingredients in Details, not invented by AI.</p><div className="grid grid-cols-2 gap-2"><div className="rounded-lg bg-surface-card p-2.5"><p className="text-[11px] text-text-secondary">Calories</p><p className="mt-1 text-base font-bold text-brand-navy">{currentCalories==null?'—':formatNutritionValue(currentCalories,'kcal')}</p></div><div className="rounded-lg bg-surface-card p-2.5"><p className="text-[11px] text-text-secondary">Protein</p><p className="mt-1 text-base font-bold text-brand-navy">{currentProtein==null?'—':`${currentProtein}g`}</p></div></div>{!macroReady&&<p className="text-xs font-medium text-status-review-text">Return to Details to calculate the edited order’s macros.</p>}</section>
-    <section className="min-w-0 space-y-3 rounded-xl border border-border-default p-3 sm:p-4"><h3 className="text-sm font-bold text-brand-navy">Usual order details</h3><Field label="Usual order name" htmlFor={id + '-name'}><Input id={id + '-name'} maxLength={120} value={draft.usualName} placeholder="e.g., Regular chicken burrito" onChange={e => onOrder({ usualName: e.target.value })} /></Field>
-    <div className="grid min-w-0 grid-cols-2 items-end gap-2">
-      <Field label="Usual order calories (kcal)" htmlFor={id + '-kcal'}><Input id={id + '-kcal'} type="number" min="0" max="10000" step="any" value={draft.usualCalories} onChange={e => onOrder({ usualCalories: e.target.value })} /></Field>
-      <Field label="Usual order protein (g)" htmlFor={id + '-protein'}><Input id={id + '-protein'} type="number" min="0" max="1000" step="any" value={draft.usualProtein} onChange={e => onOrder({ usualProtein: e.target.value })} /></Field>
+    <div className="grid min-w-0 items-stretch gap-3 md:grid-cols-2" aria-label="Orders being compared">
+      <section className="min-w-0 rounded-xl border border-border-default p-3 sm:p-4" aria-label="Usual order">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-text-secondary">01 · Usual order</p>
+        <Field label="Usual order name" htmlFor={id+'-name'}><Input id={id+'-name'} maxLength={120} value={draft.usualName} placeholder="e.g., Regular chicken bowl" onChange={e=>onOrder({usualName:e.target.value})}/></Field>
+        <p className="mt-2 text-xs text-text-secondary">Use the restaurant’s published nutrition for the same serving.</p>
+      </section>
+      <section className="min-w-0 rounded-xl border border-accent bg-accent-soft p-3 sm:p-4" aria-label="Fast Hack">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-accent-ink">02 · Fast Hack</p>
+        <p className="break-words text-base font-bold text-brand-navy">{currentName||'This Fast Hack'}</p>
+        <p className="mt-2 text-xs text-text-secondary">{macroReady?'Nutrition comes from your calculated ingredients in Details.':'Return to Details to calculate the edited order’s macros.'}</p>
+      </section>
     </div>
-    <p className="text-xs text-text-secondary">Use published nutrition for the same serving. Enter all three fields or leave them blank.</p>
-    {STUDIO_DEMO && fullComparison && <details className="rounded-lg border border-border-default p-2.5">
-      <summary className="cursor-pointer rounded text-xs font-semibold text-brand-navy">Additional verified nutrients (optional)</summary>
-      <p className="my-2 text-xs text-text-secondary">Additional metrics are stored in this browser; leave unknown values blank.</p>
-      <div className="grid grid-cols-2 gap-2">{([['usualCarbs','Carbs'],['usualFat','Fat'],['usualFiber','Fiber']] as const).map(([key,label])=><Field key={key} label={label+' (g)'} htmlFor={id+'-'+key}><Input id={id+'-'+key} type="number" min="0" max="1000" step="any" value={draft[key]} onChange={e=>onOrder({[key]:e.target.value})}/></Field>)}</div>
-    </details>}</section></div>
-    <section aria-label="Comparison summary" className="space-y-2"><div className="flex flex-wrap items-start justify-between gap-2"><h3 className="text-base font-bold text-brand-navy">Comparison summary</h3><span className="text-xs text-text-secondary">Change vs usual</span></div>
-      {hasInput&&!existing&&<p className="rounded-lg bg-background-warm p-2.5 text-xs text-text-secondary">Complete the usual order details with valid values to see the comparison.</p>}
-      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2"><ComparisonMeasure label="Calories" unit="kcal" current={currentCalories} usual={existing?.calories}/><ComparisonMeasure label="Protein" unit="g" current={currentProtein} usual={existing?.protein_g}/></div>
-    </section>
-    {fullComparison && <section className="overflow-hidden rounded-xl border border-border-default" aria-label="Nutrition breakdown">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-divider px-3 py-3 sm:px-4"><div><h3 className="text-sm font-bold text-brand-navy">Nutrition breakdown per serving</h3><p className="mt-0.5 text-xs text-text-secondary">{comparable.length} of {rows.length} nutrients comparable</p></div><span className="text-xs font-semibold text-text-secondary">Change = hack − usual</span></div>
-      <div className="overflow-x-auto"><table className="w-full text-left text-xs sm:text-sm"><caption className="sr-only">Nutrition breakdown per serving</caption><thead><tr>{["Nutrient","This Fast Hack","Usual order","Change"].map(col=><th key={col} scope="col" className="bg-background-warm px-2.5 py-2 text-[11px] font-semibold text-text-secondary">{col}</th>)}</tr></thead><tbody>{rows.map(({label,unit,current,usual})=><tr key={label} className="border-t border-border-divider"><th scope="row" className="px-2.5 py-3 font-semibold text-brand-navy">{label}</th><td className="px-2.5 py-3 tabular-nums text-text-primary">{current == null ? "Not available" : formatNutritionValue(current,unit)}</td><td className="px-2.5 py-3 tabular-nums text-text-primary">{usual == null ? "Not available" : formatNutritionValue(usual,unit)}</td><td className="px-2.5 py-3 font-semibold tabular-nums text-brand-navy">{difference(current,usual,unit).text}</td></tr>)}</tbody></table></div>
-      <p className="border-t border-border-divider px-3 py-3 text-xs text-text-secondary">{STUDIO_DEMO?'Extra usual-order nutrients are stored locally only. ':'The service supports usual-order calories and protein. '}Missing readings are unavailable, not zero. Changes are arithmetic, not health claims.</p>
-    </section>}
-    {fullComparison && <section className="space-y-3 rounded-xl border border-border-default bg-background-warm p-3 sm:p-4" aria-label="AI comparison explanation">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-2.5"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-brand-navy"><Sparkle size={19} aria-hidden="true"/></span><div><h3 className="text-sm font-bold text-brand-navy">Explain the changes</h3><p className="mt-0.5 text-xs text-text-secondary">{STUDIO_DEMO?'AI preview · simulated from verified entries only.':'Live AI requires a configured provider.'}</p></div></div>
-        <Button className="min-h-11 whitespace-nowrap" disabled={!STUDIO_DEMO||!comparable.length} variant="secondary" onClick={()=>setPreviewSignature(signature)}><Sparkle size={15}/> Generate explanation</Button>
+    <section className="min-w-0 rounded-xl border border-border-default" aria-label="Nutrition breakdown">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-3 sm:px-4">
+        <h3 className="text-base font-bold text-brand-navy">Nutrition per serving</h3>
+        <span className="text-xs text-text-secondary">Change = hack − usual</span>
       </div>
-      {previewReady && comparable.length>0 ? <div data-testid="comparison-explanation" className="space-y-2 rounded-lg bg-surface-card p-3" role="status"><p className="text-xs font-semibold text-accent-ink">Demo explanation · not a live AI result</p><p className="text-sm text-brand-navy">{currentName||'This Fast Hack'} compared with {existing?.name}: </p><ul className="space-y-2">{comparable.map(row=><li key={row.label} className="flex gap-2 text-sm"><CheckCircle className="mt-0.5 shrink-0 text-brand-navy" size={16}/><span><strong>{row.label}: </strong>{difference(row.current,row.usual,row.unit).detail}.</span></li>)}</ul><p className="text-xs text-text-secondary">No claims about ingredients or unavailable nutrients were inferred. Review before using.</p></div> : <p className="text-xs text-text-secondary">{!comparable.length?'Enter and verify both orders before generating an explanation.':'Ready to explain the recorded differences. Changes to values require regenerating.'}</p>}
+      <p id={id+'-nutrition-hint'} className="px-3 pb-3 text-xs text-text-secondary sm:px-4">Enter the usual order name, calories and protein together, or leave them blank. Unknown values stay blank; a dash means unavailable.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full table-fixed text-left text-xs sm:text-sm">
+          <caption className="sr-only">Nutrition breakdown per serving</caption>
+          <colgroup><col style={{width:'24%'}}/><col style={{width:'28%'}}/><col style={{width:'24%'}}/><col style={{width:'24%'}}/></colgroup>
+          <thead><tr>{['Nutrient','Usual','Fast Hack','Change'].map(col=><th key={col} scope="col" className="break-words bg-background-warm px-1.5 py-2 text-[11px] font-semibold text-text-secondary sm:px-3">{col}</th>)}</tr></thead>
+          <tbody>{shown.map(row=><tr key={row.label} className="border-t border-border-divider">
+            <th scope="row" className="break-words px-1.5 py-2 font-semibold text-brand-navy sm:px-3">{row.label}<span className="block text-[10px] font-normal text-text-secondary">{row.unit}</span></th>
+            <td className="px-1.5 py-2 text-text-primary sm:px-3">{row.required || STUDIO_DEMO ? baselineInput(row) : display(row.usual,row.unit)}</td>
+            <td className="break-words px-1.5 py-2 font-semibold tabular-nums text-brand-navy sm:px-3">{display(row.current,row.unit)}</td>
+            <td className="break-words px-1.5 py-2 font-semibold tabular-nums text-brand-navy sm:px-3">{valid(row.current)&&valid(row.usual)?difference(row.current,row.usual,row.unit).text:<span className="text-xs font-normal text-text-secondary" title="Not comparable">—<span className="sr-only">Not comparable</span></span>}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {STUDIO_DEMO && fullComparison && omitted.length>0 && <div className="border-t border-border-divider px-3 py-2 sm:px-4"><Button variant="secondary" className="min-h-11" onClick={()=>setIncludeOptional(true)}><Plus size={14}/> Add optional nutrients</Button></div>}
+      {hasInput&&!existing&&<p className="border-t border-border-divider px-3 py-2 text-xs font-medium text-status-review-text sm:px-4">Complete the usual order details with valid values to see the comparison.</p>}
+      <p className="border-t border-border-divider px-3 py-3 text-xs text-text-secondary sm:px-4">{fullComparison && (STUDIO_DEMO?'Extra usual-order nutrients are stored locally only. ':'The service supports usual-order calories and protein. ')}Changes are arithmetic, not health claims.</p>
+    </section>
+    {(fullComparison || (benefits && onBenefits)) && <section className="space-y-3 rounded-xl border border-border-default p-3 sm:p-4" aria-label="Explain the changes">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h3 className="text-base font-bold text-brand-navy">Editorial notes</h3><p className="mt-0.5 text-xs text-text-secondary">Explain the actual changes in a few clear, editable points.</p></div>
+        {fullComparison && <Button className="min-h-11 whitespace-nowrap" disabled={!STUDIO_DEMO||!comparable.length} variant="secondary" onClick={()=>setPreviewSignature(signature)}><Sparkle size={15}/> Generate explanation</Button>}
+      </div>
+      {fullComparison && previewReady && comparable.length>0 && <div data-testid="comparison-explanation" className="space-y-1.5 rounded-lg bg-background-warm p-3" role="status"><p className="text-xs font-semibold text-accent-ink">Demo explanation · not a live AI result</p><p className="text-sm text-brand-navy">{comparable.map(row=>`${row.label}: ${difference(row.current,row.usual,row.unit).detail}`).join('; ')}.</p><p className="text-xs text-text-secondary">Review before using; no claims about ingredients or missing nutrients were inferred.</p></div>}
+      {fullComparison && !STUDIO_DEMO && <p className="text-xs text-text-secondary">Live AI requires a configured provider.</p>}
+      {benefits && onBenefits && <CardBenefitsFields compact value={benefits} onChange={onBenefits}/>}
     </section>}
   </div>
 }
@@ -187,20 +204,20 @@ export type CardBenefitsDraft = { reasons: string; benefits: string }
 export const emptyBenefits: CardBenefitsDraft = { reasons: '', benefits: '' }
 export const benefitLines = (value: string): string[] => value.split(/\r?\n/u).map(line => line.trim()).filter(Boolean)
 
-export function CardBenefitsFields({ value, onChange }: { value: CardBenefitsDraft; onChange: (next: CardBenefitsDraft) => void }) {
+export function CardBenefitsFields({ value, onChange, compact = false }: { value: CardBenefitsDraft; onChange: (next: CardBenefitsDraft) => void; compact?: boolean }) {
   function list(key: keyof CardBenefitsDraft, title: string, numbered: boolean) {
     const items = value[key] ? value[key].split('\n') : ['']
-    return <fieldset className="min-w-0 space-y-2 rounded-xl border border-border-default p-4">
+    return <fieldset className={compact?"min-w-0 space-y-2":"min-w-0 space-y-2 rounded-xl border border-border-default p-4"}>
       <legend className="px-1 text-sm font-bold text-brand-navy">{title}</legend>
       {items.map((item, index) => <div key={index} className="flex items-center gap-2">
         <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{numbered ? index + 1 : '✓'}</span>
-        <Input aria-label={`${title} ${index + 1}`} value={item} maxLength={280} onChange={event => { const next = [...items]; next[index] = event.target.value; onChange({ ...value, [key]: next.join('\n') }) }} />
+        {compact ? <Textarea aria-label={`${title} ${index + 1}`} rows={2} className="min-h-12 min-w-0 resize-y text-sm" value={item} maxLength={280} onChange={event => { const next = [...items]; next[index] = event.target.value.replace(/\r?\n/g,' '); onChange({ ...value, [key]: next.join('\n') }) }}/> : <Input aria-label={`${title} ${index + 1}`} value={item} maxLength={280} onChange={event => { const next = [...items]; next[index] = event.target.value; onChange({ ...value, [key]: next.join('\n') }) }} />}
         {items.length > 1 && <Button variant="ghost" aria-label={`Remove ${title} ${index + 1}`} onClick={() => onChange({ ...value, [key]: items.filter((_, i) => i !== index).join('\n') })}><Trash size={16} /></Button>}
       </div>)}
       <Button variant="secondary" onClick={() => onChange({ ...value, [key]: [...items, ''].join('\n') })}><Plus size={14} /> Add item</Button>
     </fieldset>
   }
-  return <div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-brand-navy">Benefits</h2><div className="flex items-center gap-2"><span className="text-xs text-text-secondary">AI suggestions require a configured provider.</span><Button variant="secondary" disabled>Use AI</Button></div></div>
+  return <div className="space-y-3">{!compact && <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-brand-navy">Benefits</h2><div className="flex items-center gap-2"><span className="text-xs text-text-secondary">AI suggestions require a configured provider.</span><Button variant="secondary" disabled>Use AI</Button></div></div>}
     <div className="grid min-w-0 gap-4 sm:grid-cols-2">{list('reasons', 'Why it works', true)}{list('benefits', 'Gold benefits', false)}</div>
   </div>
 }
