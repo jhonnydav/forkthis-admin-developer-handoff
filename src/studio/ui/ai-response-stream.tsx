@@ -1,3 +1,5 @@
+import { foodArtworkClass } from "@/components/foodArtworkPolicy";
+import { FoodArtwork } from "@/components/FoodArtwork";
 import { Select, Textarea } from "@/components/ui/Field";
 import { StudioImageActions } from "./studio-image-actions";
 
@@ -270,7 +272,7 @@ function SplitMediaTile({
       disabled={!isVisible || imgError}
       aria-pressed={selected}
       aria-label={`Expand image ${index + 1}: ${item.alt}`}
-      className={`group relative h-full w-full cursor-pointer overflow-hidden bg-white text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ai-accent)] focus-visible:ring-inset disabled:cursor-wait ${selected ? "ring-2 ring-inset ring-accent-ink" : ""} ${className}`}
+      className={`group relative h-full w-full cursor-pointer overflow-hidden bg-[#F7F7F7] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ai-accent)] focus-visible:ring-inset disabled:cursor-wait ${selected ? "ring-2 ring-inset ring-accent-ink" : ""} ${className}`}
     >
       <div
         aria-hidden="true"
@@ -292,9 +294,7 @@ function SplitMediaTile({
           alt={item.alt}
           onLoad={() => setImgLoaded(true)}
           onError={() => setImgError(true)}
-          className={`h-full w-full object-contain bg-white transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] ${
-            isVisible ? "scale-100 opacity-100" : "scale-[1.04] opacity-0"
-          }`}
+          className={foodArtworkClass(item.imageUrl,`h-full w-full transition-opacity duration-700 ${isVisible ? "opacity-100" : "opacity-0"}`)}
         />
       ) : (
         <div
@@ -857,9 +857,9 @@ export function AiResponseStream({
                 disabled={selectDisabled}
                 aria-label="Preview selected image"
                 onClick={openFocusedImage}
-                className="block w-full overflow-hidden rounded-2xl border border-border-default bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="block w-full overflow-hidden rounded-2xl border border-border-default bg-[#F7F7F7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <img src={focusedMedia.imageUrl} alt={focusedMedia.alt} className="mx-auto block max-h-[430px] w-full object-contain" />
+                <img src={focusedMedia.imageUrl} alt={focusedMedia.alt} className={foodArtworkClass(focusedMedia.imageUrl,"mx-auto block max-h-[430px] w-full")} />
               </button>
               {onChangeSelection && (
                 <button type="button" disabled={selectDisabled} onClick={() => {
@@ -1173,7 +1173,7 @@ export function AiResponseStream({
             <div
               key={activeModalItem.id}
               onClick={(e) => e.stopPropagation()}
-              className={`min-ai-modal-frame-${uid} relative flex max-h-[68dvh] max-w-[min(86vw,860px)] items-center justify-center overflow-hidden rounded-2xl bg-white`}
+              className={`min-ai-modal-frame-${uid} relative flex max-h-[68dvh] max-w-[min(86vw,860px)] items-center justify-center overflow-hidden rounded-2xl bg-[#F7F7F7]`}
               style={{
                 boxShadow:
                   "0 24px 64px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.12)",
@@ -1182,7 +1182,7 @@ export function AiResponseStream({
               <img
                 src={activeModalItem.imageUrl}
                 alt={activeModalItem.alt}
-                className={`block h-auto w-auto max-w-[min(86vw,860px)] object-contain select-none ${editing ? "max-h-[38dvh] sm:max-h-[48dvh]" : "max-h-[68dvh]"}`}
+                className={foodArtworkClass(activeModalItem.imageUrl,`block h-auto w-auto max-w-[min(86vw,860px)] select-none ${editing ? "max-h-[38dvh] sm:max-h-[48dvh]" : "max-h-[68dvh]"}`)}
               />
             </div>
 
@@ -1207,7 +1207,7 @@ export function AiResponseStream({
             <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Refine your image</h2><p className="mt-0.5 text-xs text-zinc-400">Tell me what to change. Each edit builds on the image above.</p></div>{inlineEdit.demo && <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-zinc-300">Demo previews</span>}</div>
             <div ref={editLog} role="log" aria-live="polite" aria-label="Edit conversation" className="my-3 max-h-[21dvh] space-y-3 overflow-y-auto break-words text-sm">
               {!inlineEdit.history.length && !inlineEdit.pending && <p className="text-xs text-zinc-400">Try a suggestion or describe your own edit below.</p>}
-              {inlineEdit.history.map(entry => <div key={entry.id} className="space-y-2"><div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-white/10 px-3 py-2 text-zinc-100">{entry.instruction}</div><div className="flex items-center gap-2 text-xs text-zinc-300"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 text-white">✦</span><span>{entry.status === 'pending' ? 'Preparing your edit…' : entry.status === 'failed' ? (entry.error || 'This edit could not be completed.') : inlineEdit.demo ? 'Sample preview ready' : 'Here’s the updated image'}</span>{entry.imageUrl && <img src={entry.imageUrl} alt="" className="h-10 w-10 rounded-lg bg-white object-cover" />}</div></div>)}
+              {inlineEdit.history.map(entry => <div key={entry.id} className="space-y-2"><div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-white/10 px-3 py-2 text-zinc-100">{entry.instruction}</div><div className="flex items-center gap-2 text-xs text-zinc-300"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 text-white">✦</span><span>{entry.status === 'pending' ? 'Preparing your edit…' : entry.status === 'failed' ? (entry.error || 'This edit could not be completed.') : inlineEdit.demo ? 'Sample preview ready' : 'Here’s the updated image'}</span>{entry.imageUrl && <FoodArtwork src={entry.imageUrl} alt="" className="h-10 w-10 rounded-lg" />}</div></div>)}
             </div>
             {inlineEdit.error && <p role="alert" className="mt-2 text-sm text-red-200">{inlineEdit.error}</p>}
             {!inlineEdit.history.length && <div className="mb-2 flex flex-wrap gap-2">{['Brighter lighting', 'More space around the food', 'Softer colors'].map(suggestion => <button key={suggestion} type="button" onClick={() => { setEditText(suggestion); editComposer.current?.focus(); }} className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">{suggestion}</button>)}</div>}
@@ -1249,7 +1249,7 @@ export function AiResponseStream({
                     onClick={() => setLightboxIndex(idx)}
                     aria-label={`View image ${idx + 1}`}
                     aria-current={isCurrent}
-                    className={`h-9 w-13 cursor-pointer overflow-hidden rounded-xl transition-all duration-200 ${
+                    className={`h-9 w-13 cursor-pointer overflow-hidden rounded-xl bg-[#F7F7F7] transition-all duration-200 ${
                       isCurrent
                         ? "scale-105 opacity-100 ring-1 ring-white/85"
                         : "opacity-45 hover:opacity-80"
@@ -1258,7 +1258,7 @@ export function AiResponseStream({
                     <img
                       src={thumb.imageUrl}
                       alt={thumb.alt}
-                      className="h-full w-full object-cover"
+                      className={foodArtworkClass(thumb.imageUrl,"h-full w-full")}
                     />
                   </button>
                 );

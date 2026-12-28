@@ -1,3 +1,4 @@
+import { FoodArtwork } from "@/components/FoodArtwork";
 import { Field, Select, Input, Textarea } from "@/components/ui/Field";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { studioFetch as fetch, STUDIO_DEMO } from "@/studio/demoApi";
@@ -446,7 +447,7 @@ export default function BulkRunnerView({
           <div className="flex items-start justify-between gap-3"><div><h3 className="text-base font-semibold text-brand-navy">Save {selected.length} {selected.length===1?"card":"cards"}?</h3>
             <p className="mt-1 text-xs leading-relaxed text-text-secondary">{STUDIO_DEMO?"These cards are saved in this browser, not published.":"These cards will be uploaded to the app."} Review photos first. Nutrition, ingredients and steps are not imported from the photo batch; complete them in Edit Card.</p></div>
             <Button variant="ghost" aria-label="Cancel save review" onClick={()=>setConfirmIds(null)}><X size={18}/></Button></div>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">{selected.map(row=><li key={row.rowNum} className="flex min-w-0 items-center gap-3 rounded-xl border border-border-default p-2"><img alt="" src={`${API_BASE}${row.result!.image_url}`} className="size-12 shrink-0 rounded-lg object-cover"/><span className="min-w-0 break-words text-xs font-semibold text-brand-navy">{row.item_name}</span></li>)}</ul>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">{selected.map(row=><li key={row.rowNum} className="flex min-w-0 items-center gap-3 rounded-xl border border-border-default p-2"><FoodArtwork alt="" src={`${API_BASE}${row.result!.image_url}`} className="size-12 shrink-0 rounded-lg"/><span className="min-w-0 break-words text-xs font-semibold text-brand-navy">{row.item_name}</span></li>)}</ul>
           <div className="mt-4 flex flex-wrap justify-end gap-2"><Button variant="secondary" onClick={()=>setConfirmIds(null)}>Keep reviewing</Button><Button disabled={busy} onClick={()=>void confirmSave()}>{STUDIO_DEMO?"Save cards":"Confirm upload"} ({selected.length})</Button></div>
         </div>}
 
@@ -463,7 +464,7 @@ export default function BulkRunnerView({
               const status=saved?"Saved":row.app_status==="upload_failed"?"Save failed":row.app_status==="uploading"?"Saving…":generated?"Photo ready":row.status==="running"?"Generating…":row.status==="failed"?"Generation failed":issues.required.length?"Missing details":row.match_score<100?"Check details":"Ready";
               return <article key={row.rowNum} data-bulk-item={row.rowNum} className="overflow-hidden rounded-xl border border-border-default bg-surface-card">
                 <div className="flex min-w-0 flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-4">
-                  {generated?<img src={`${API_BASE}${row.result!.image_url}`} alt={row.item_name+" photo preview"} className="size-16 shrink-0 rounded-lg bg-background-warm object-cover sm:size-20"/>:<div className="grid size-10 shrink-0 place-items-center rounded-lg bg-background-warm text-xs font-semibold tabular-nums text-text-secondary">{row.rowNum}</div>}
+                  {generated?<FoodArtwork src={`${API_BASE}${row.result!.image_url}`} alt={row.item_name+" photo preview"} className="size-16 shrink-0 rounded-lg sm:size-20"/>:<div className="grid size-10 shrink-0 place-items-center rounded-lg bg-background-warm text-xs font-semibold tabular-nums text-text-secondary">{row.rowNum}</div>}
                   <div className="min-w-[6rem] flex-1"><p className="break-words text-sm font-semibold text-brand-navy">{row.item_name||"Unnamed dish"}</p><p className="mt-0.5 break-words text-xs text-text-secondary">{category} · {row.dish_type==="home_cook"?"Recipe":"Restaurant"}</p>
                     <span className={`mt-1.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${issues.required.length||row.status==="failed"||row.app_status==="upload_failed"?"bg-accent-soft text-accent-ink":"bg-background-warm text-brand-navy"}`}>{status}{!generated&&row.match_score<100?` · ${row.match_score}% match`:""}</span>
                   </div>

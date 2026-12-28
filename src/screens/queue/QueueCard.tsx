@@ -30,7 +30,7 @@ export function QueueCard({item,flags,canBulk,checked,onToggle,publishBlocked}:{
       <Input unstyled type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${title}`} className="size-4 accent-control-on"/>
     </label>}
     <div className="flex min-w-0 items-center gap-2.5">
-      <AppImage src={thumbnailFor(item)??''} alt="" className="size-10 shrink-0 rounded-lg object-cover sm:size-11"/>
+      <AppImage foodArtwork={item.kind!=='restaurant'} src={thumbnailFor(item)??''} alt="" className="size-10 shrink-0 rounded-lg object-contain sm:size-11"/>
       <div className="min-w-0 flex-1">
         <Link to={`/review/${encodeURIComponent(item.id)}`} data-queue-id={item.id} className="ui-action inline-flex max-w-full items-center gap-1.5 rounded text-[14px] font-semibold leading-snug text-brand-navy underline-offset-2 hover:underline" title={title}>
           <span className="truncate">{title}</span><HugeiconsIcon icon={AppIcons.next} size={13} strokeWidth={1.8} aria-hidden className="shrink-0 text-text-secondary"/>

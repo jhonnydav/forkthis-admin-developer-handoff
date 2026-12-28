@@ -34,9 +34,10 @@ export function ImageReview({ item, assets }: { item: ContentItem; assets: Asset
       ) : (
         <>
           <AppImage
+            foodArtwork={item.kind!=='restaurant'}
             src={src ?? ''}
             alt={source?.alt ?? titleFor(item)}
-            className="mb-4 aspect-[4/3] w-full max-w-[520px] rounded-lg object-cover"
+            className="mb-4 aspect-square w-full max-w-[520px] rounded-lg object-contain"
           />
 
           <dl className="grid gap-x-4 gap-y-2 text-[13px] sm:grid-cols-[120px_minmax(0,1fr)]">

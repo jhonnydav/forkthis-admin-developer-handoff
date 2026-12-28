@@ -1,3 +1,4 @@
+import { FoodArtwork } from "./FoodArtwork";
 import { useState, type CSSProperties } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AppIcons } from '@/theme/icons'
@@ -23,11 +24,13 @@ export function AppImage({
   alt,
   className,
   style,
+  foodArtwork = false,
 }: {
   src: string
   alt: string
   className?: string
   style?: CSSProperties
+  foodArtwork?: boolean
 }) {
   const { url, loading, missing } = useAssetUrl(src)
   /**
@@ -42,7 +45,7 @@ export function AppImage({
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
 
   if (loading) {
-    return <Skeleton style={style} className={`animate-pulse bg-background-warm ${className ?? ''}`} />
+    return <Skeleton style={style} className={`animate-pulse ${foodArtwork?'bg-[#F7F7F7]':'bg-background-warm'} ${className ?? ''}`} />
   }
 
   const broken = !url || missing || failedUrl === url
@@ -54,13 +57,14 @@ export function AppImage({
         aria-label={missing ? `${alt} — image data missing` : alt}
         title={missing ? 'The stored image for this item could not be found.' : undefined}
         style={style}
-        className={`flex items-center justify-center bg-background-warm ${className ?? ''}`}
+        className={`flex items-center justify-center ${foodArtwork?'bg-[#F7F7F7]':'bg-background-warm'} ${className ?? ''}`}
       >
         <HugeiconsIcon icon={AppIcons.recipe} size={16} strokeWidth={1.6} />
       </div>
     )
   }
 
+  if(foodArtwork)return <FoodArtwork src={url} alt={alt} className={className} style={style} loading="lazy" onError={()=>setFailedUrl(url)}/>
   return (
     <img
       src={url}

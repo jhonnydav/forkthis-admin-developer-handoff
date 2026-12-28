@@ -225,6 +225,23 @@ describe('Search and reuse saved content as a template', () => {
   });
 });
 
+describe('one-click review-only examples',()=>{
+ it('loads coherent editable Recipe and Fast Hack examples without saving anything',async()=>{
+   const user=userEvent.setup(); const recipe=render(<CardStudioView {...settings} proposed/>);
+   await user.click(screen.getByRole('button',{name:'Try Recipe demo'}));
+   expect(screen.getByLabelText('Dish Name')).toHaveValue('Grilled Chicken & Quinoa Bowl');
+   await user.click(progress().getByRole('button',{name:/review.*save/i}));
+   expect(screen.getByRole('button',{name:'Send to Review'})).toBeEnabled();
+   expect(studioFetch).not.toHaveBeenCalled();recipe.unmount();
+   render(<CardStudioView {...settings} proposed/>);
+   await user.click(screen.getByRole('button',{name:'Try Fast Hack demo'}));
+   expect(screen.getByLabelText('Order Name')).toHaveValue('Carnitas & Black Bean Bowl');
+   await user.click(progress().getByRole('button',{name:/review.*save/i}));
+   expect(screen.getByRole('button',{name:'Send to Review'})).toBeEnabled();
+   expect(studioFetch).not.toHaveBeenCalled();
+ })
+})
+
 describe('recipe difficulty is retired', () => {
   it('omits the field in details, expanded review and new recipe submission', async () => {
     const user = userEvent.setup()

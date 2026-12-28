@@ -1,3 +1,6 @@
+import { creatorDemoPreset } from "../creatorDemoPresets";
+import { foodArtworkClass } from "@/components/foodArtworkPolicy";
+import { FoodArtwork } from "@/components/FoodArtwork";
 import { Select, Input, Textarea } from "@/components/ui/Field";
 import { buttonClass } from "@/components/ui/Button";
 import { formatNutritionValue } from "@/lib/nutritionCheck";
@@ -283,6 +286,10 @@ export default function CardStudioView({
     setSavedSuccess(false);
   }
 
+  function applyCreatorDemo(kind: "food_hack"|"recipe") {
+    focusDishName.current=true;setTemplateIngredientHints([]);populateCard(creatorDemoPreset(kind),null);onToast("Demo example loaded. Edit any section before saving.");
+  }
+
   function applyCatalogTemplate(source: CatalogTemplate) {
     focusDishName.current = true;
     setTemplateIngredientHints([...(source.ingredientHints ?? [])]);
@@ -375,7 +382,7 @@ export default function CardStudioView({
   const photoOnly=proposed && currentStep===photoStep;
 
   if (!hasChosenType) {
-    return <CreateEntry onChoose={startFlow} onTemplate={applyStarterTemplate} onCatalogTemplate={applyCatalogTemplate} catalog={catalog} catalogStatus={catalogStatus} />;
+    return <CreateEntry onChoose={startFlow} onDemo={STUDIO_DEMO&&proposed?applyCreatorDemo:undefined} onTemplate={applyStarterTemplate} onCatalogTemplate={applyCatalogTemplate} catalog={catalog} catalogStatus={catalogStatus} />;
   }
 
   const stepNames = fastHack ? ["Fast Food Hack details", "Start your order", "Compared to the usual", "Dish photo", ...(proposed ? ["Review & Save"] : [])] : ["Recipe details", "Instructions", "Dish photo", proposed ? "Review & Save" : "Review"];
@@ -593,7 +600,7 @@ export default function CardStudioView({
             <button type="button" aria-label="Choose from library" className="grid min-w-0 grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-xl sm:flex sm:flex-col sm:items-start sm:gap-2 border border-border-default bg-surface-card p-3 text-left hover:border-primary hover:bg-primary-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={()=>setShowImagePicker(true)}><span className="row-span-2 grid size-9 place-items-center rounded-lg bg-primary-soft text-primary"><ImageIcon size={19} aria-hidden/></span><span className="text-sm font-bold text-brand-navy">Choose from library</span><span className="col-start-2 text-xs text-text-secondary">Reuse a saved image</span></button>
           </div>
           {resolvedImgSrc && <div data-attached-photo-preview className="grid min-w-0 items-center gap-4 rounded-xl border border-border-default bg-surface-card p-3 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] sm:gap-6 sm:p-4">
-            <div className="mx-auto aspect-[4/3] w-full max-w-[17rem] overflow-hidden rounded-lg bg-[#F7F7F7]"><img src={resolvedImgSrc} alt={title ? `${title} dish photo` : "Selected dish photo"} className="block h-full w-full object-contain" /></div>
+            <div className="mx-auto aspect-[4/3] w-full max-w-[17rem] overflow-hidden rounded-lg bg-[#F7F7F7]"><img src={resolvedImgSrc} alt={title ? `${title} dish photo` : "Selected dish photo"} className={foodArtworkClass(resolvedImgSrc,"block h-full w-full")} /></div>
             <div className="min-w-0 space-y-2"><span className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-navy"><Check size={16} aria-hidden/>Current dish photo</span><p className="text-sm leading-relaxed text-text-secondary">This is the image that will appear on your dish card.</p><button className="min-h-10 rounded-lg border border-border-default px-3 text-xs font-semibold text-text-secondary hover:bg-background-warm hover:text-brand-navy" type="button" onClick={()=>{setImageUrl("");setSavedSuccess(false)}}>Remove photo</button></div>
           </div>}
           {uploadError && <p role="alert" className="text-sm text-red-700">{uploadError}</p>}
@@ -622,7 +629,7 @@ export default function CardStudioView({
           <div className="min-h-0 space-y-4 xl:overflow-y-auto xl:overscroll-contain xl:pr-1">
           <header className="space-y-1"><p className="text-xs font-bold uppercase tracking-wider text-accent-ink">Final Check</p><h2 className="text-2xl font-bold text-brand-navy">Review &amp; Save</h2><p className="text-sm text-text-secondary">Check the essentials, then expand a section for details. Nothing is published from here.</p></header>
           <div className="flex items-center gap-3 rounded-xl border border-border-default bg-background-warm p-3">
-            {resolvedImgSrc && <img src={resolvedImgSrc} className="size-20 shrink-0 rounded-lg bg-white object-contain" alt="Photo selected for this order" />}
+            {resolvedImgSrc && <FoodArtwork src={resolvedImgSrc} className="size-20 shrink-0 rounded-lg" alt="Photo selected for this order" />}
             <div className="min-w-0 flex-1"><span className="text-xs font-semibold text-text-secondary">{fastHack?"Fast Food Hack":"Home Recipe"} · {mealCategoryLabels[reviewCategory]}</span><h3 className="break-words text-lg font-bold text-brand-navy">{title || "Untitled"}</h3>{fastHack&& <p className="text-sm text-text-secondary">{chainOrPrep || "No location selected"}</p>}<p className="mt-1 text-xs text-text-secondary">{ingredients.length} ingredients · {cleanSteps.length} steps · {visibleTags.length} tags</p></div>
           </div>
           <div><h3 className="mb-2 text-sm font-bold text-brand-navy">Nutrition summary</h3><div aria-label="Nutrition summary" className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border-default p-3 sm:grid-cols-5">
@@ -692,10 +699,10 @@ export default function CardStudioView({
                       }}
                       className="p-1.5 rounded-xl border border-slate-200 hover:border-primary bg-white text-left transition"
                     >
-                      <img
+                      <FoodArtwork
                         src={cardPhotoUrl(item.image_url, API_BASE)}
                         alt={item.item_name}
-                        className="aspect-square w-full object-contain"
+                        className="aspect-square w-full rounded-md"
                       />
                       <div className="text-[10px] font-medium truncate mt-1" title={item.assigned_title || item.item_name}>
                         {item.assigned_title || item.item_name}
@@ -727,10 +734,10 @@ export default function CardStudioView({
                       }}
                       className="p-1.5 rounded-xl border border-slate-200 hover:border-primary bg-white text-left transition"
                     >
-                      <img
+                      <FoodArtwork
                         src={`${API_BASE}${rel}`}
                         alt={rec.item_name}
-                        className="aspect-square w-full object-contain"
+                        className="aspect-square w-full rounded-md"
                       />
                       <div className="text-[10px] font-medium truncate mt-1" title={rec.chain_name}>
                         {rec.chain_name}

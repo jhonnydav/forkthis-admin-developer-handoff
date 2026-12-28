@@ -1,3 +1,4 @@
+import { FoodArtwork } from "@/components/FoodArtwork";
 import { Textarea } from "@/components/ui/Field";
 import { Button, IconButton } from "@/components/ui/Button";
 import { RestaurantAutocomplete } from "@/studio/components/RestaurantAutocomplete";
@@ -221,10 +222,10 @@ export function AiPromptComposer({
         {editingAsset && (
           <div className={cn("flex min-w-0 items-center justify-between gap-2 rounded-xl px-2.5 py-2",conversationFirst?"bg-accent-soft text-accent-ink":"border border-border-default bg-background-warm")}>
             <div className="flex items-center gap-2 min-w-0">
-              <img
+              <FoodArtwork
                 src={`${API_BASE}${editingAsset.image_url}`}
                 alt={editingAsset.item_name}
-                className="size-11 shrink-0 rounded-md border border-border-default bg-white object-contain"
+                className="size-11 shrink-0 rounded-md border border-border-default"
               />
               <div className="min-w-0"><span className="flex items-center gap-1.5 text-xs font-semibold text-accent-ink"><MagicWand className="size-4 shrink-0"/>Editing this image</span><span className="block truncate text-xs text-text-secondary">{editingAsset.item_name}</span></div>
             </div>

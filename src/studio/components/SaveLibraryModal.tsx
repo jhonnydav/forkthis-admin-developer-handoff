@@ -1,3 +1,4 @@
+import { FoodArtwork } from "@/components/FoodArtwork";
 import { Dialog } from "@/components/ui";
 import { Input } from "@/components/ui/Field";
 import { studioFetch as fetch } from "@/studio/demoApi";
@@ -110,10 +111,10 @@ export default function SaveLibraryModal({
         <form onSubmit={handleSave} className="p-5 space-y-4">
           {/* Preview strip */}
           <div className="flex items-center gap-3 p-3 rounded-xl bg-[#F8FAF9] border border-[#E5E7EB]">
-            <img
+            <FoodArtwork
               src={`${API_BASE}${asset.image_url}`}
               alt={asset.item_name}
-              className="w-14 h-14 rounded-lg border border-[#E5E7EB] bg-white object-contain shrink-0"
+              className="w-14 h-14 rounded-lg border border-[#E5E7EB] shrink-0"
             />
             <div className="min-w-0">
               <div className="text-xs font-bold text-brand-navy truncate">

@@ -40,7 +40,7 @@ export function ContentCardPreview({ item, softCard = false, unknownNutrition = 
       ? 'overflow-hidden rounded-2xl border-0 bg-surface-card shadow-raised'
       : 'overflow-hidden rounded-2xl bg-surface-card shadow-raised'}>
       <div data-preview-image-frame className="relative aspect-square w-full overflow-hidden bg-[#F7F7F7]">
-        <AppImage src={p.image} alt={p.title} className="block h-full w-full object-contain object-center" />
+        <AppImage foodArtwork src={p.image} alt={p.title} className="block h-full w-full" />
       </div>
       <div className="p-4">
         {item.kind === 'hack' && (

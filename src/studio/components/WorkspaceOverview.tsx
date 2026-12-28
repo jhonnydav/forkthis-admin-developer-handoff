@@ -1,3 +1,4 @@
+import { foodArtworkClass } from "@/components/foodArtworkPolicy";
 import { Input } from "@/components/ui/Field";
 import { StudioTypeFilter } from "./StudioTypeFilter";
 import { cardPhotoUrl } from "../cardPhoto";
@@ -337,12 +338,12 @@ export default function WorkspaceOverview({
                     >
                       <td className="px-3 py-3 lg:px-5">
                         <div className="flex min-w-0 items-center gap-2 lg:gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                          <div className="w-10 h-10 rounded-lg bg-[#F7F7F7] border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
                             {imgSrc ? (
                               <img
                                 src={imgSrc}
                                 alt={card.title}
-                                className="w-full h-full object-contain"
+                                className={foodArtworkClass(imgSrc,"w-full h-full")}
                               />
                             ) : (
                               <ImageIcon className="w-4 h-4 text-slate-300" />

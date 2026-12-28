@@ -1,3 +1,4 @@
+import { foodArtworkClass } from "@/components/foodArtworkPolicy";
 import { Input } from "@/components/ui/Field";
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowRight, CookingPot, Storefront, MagnifyingGlass, X } from '@/theme/AdminGlyphs'
@@ -54,9 +55,6 @@ type TemplateResult = {
 } & ({ starter: StudioStarter } | { source: CatalogTemplate })
 
 const normalize = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-// These existing, reviewed local catalogue photos have square near-white studio mattes.
-// Blend only those known mattes onto the neutral card; keep uploaded/remote art unchanged.
-const neutralCatalogueMatte = (url:string) => /^\/img\/food-cards-v2\/[^/]+\.webp$/.test(url) || /^\/img\/create\/(carnitas-bowl|crispy-chicken|lettuce-wrap-burger|cantina-tacos)\.webp$/.test(url) || /^\/review-studio-api\/mockups\/items\/[^/]+\.png$/.test(url) || /^\/img\/figma-2026-10\/[^/]+\.webp$/.test(url) || /^\/review-studio-api\/photos\/(arbys|chickfila|chipotle|innout|jerseymikes|jimmyjohns|mcdonalds|pandaexpress|popeyes|salad|soup|subway|wendys)-(square|portrait)-[0-3]\.webp$/.test(url)
 const displayType = (type: StudioStarter['type']) => type === 'food_hack' ? 'Fast-Food Hack' : 'Home Recipe'
 const titleKey = (title: string, type: StudioStarter['type']) => type + ':' + normalize(title)
 
@@ -88,8 +86,9 @@ function searchTemplates(query: string, catalog: readonly CatalogTemplate[]): Te
     .sort((a, b) => Number(normalize(b.title).startsWith(normalizedQuery)) - Number(normalize(a.title).startsWith(normalizedQuery)))
 }
 
-export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, catalogStatus }: {
+export function CreateEntry({ onChoose, onDemo, onTemplate, onCatalogTemplate, catalog, catalogStatus }: {
   onChoose: (kind: StudioStarter['type']) => void
+  onDemo?: (kind: StudioStarter['type']) => void
   onTemplate: (starter: StudioStarter) => void
   onCatalogTemplate: (source: CatalogTemplate) => void
   catalog: readonly CatalogTemplate[]
@@ -142,8 +141,9 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
     </header>
     <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-5">
       {TYPES.map(({kind, name, copy, img}) =>
-        <button type="button" key={kind} onClick={() => onChoose(kind)}
-          className={`group flex min-w-0 flex-col items-stretch overflow-hidden rounded-2xl border border-border-default bg-[#F7F7F7] text-center transition-[transform,border-color,box-shadow] motion-safe:hover:-translate-y-0.5 motion-safe:focus-visible:-translate-y-0.5 motion-reduce:transition-none hover:shadow-raised focus-visible:shadow-raised ${kind==="food_hack"?"hover:border-accent-button focus-visible:outline-accent-button":"hover:border-brand-navy focus-visible:outline-brand-navy"} ${FOCUS}`}>
+        <div key={kind} className="flex min-w-0 flex-col gap-1">
+        <button type="button" onClick={() => onChoose(kind)}
+          className={`group flex min-w-0 flex-1 flex-col items-stretch overflow-hidden rounded-2xl border border-border-default bg-[#F7F7F7] text-center transition-[transform,border-color,box-shadow] motion-safe:hover:-translate-y-0.5 motion-safe:focus-visible:-translate-y-0.5 motion-reduce:transition-none hover:shadow-raised focus-visible:shadow-raised ${kind==="food_hack"?"hover:border-accent-button focus-visible:outline-accent-button":"hover:border-brand-navy focus-visible:outline-brand-navy"} ${FOCUS}`}>
           <span className="flex h-[clamp(7.5rem,18vw,15rem)] w-full items-center justify-center bg-[#F7F7F7]">
             <img src={img} alt="" className="h-full w-full object-contain" width="620" height="620" />
           </span>
@@ -154,7 +154,9 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
             </span>
             <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full sm:size-8 ${kind==="food_hack"?"bg-accent-soft text-accent-ink group-hover:bg-accent-button group-hover:text-on-accent-button group-focus-visible:bg-accent-button group-focus-visible:text-on-accent-button":"bg-primary-soft text-brand-navy group-hover:bg-brand-navy group-hover:text-white group-focus-visible:bg-brand-navy group-focus-visible:text-white"}`}><ArrowRight size={17} weight="bold" /></span>
           </span>
-        </button>)}
+        </button>
+        {onDemo&&<button type="button" onClick={()=>onDemo(kind)} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-text-secondary underline-offset-4 hover:text-brand-navy hover:underline focus-visible:outline-2 focus-visible:outline-primary">Try {kind==='food_hack'?'Fast Hack':'Recipe'} demo <ArrowRight size={13} className="ml-1 inline-block" aria-hidden/></button>}
+        </div>)}
     </div>
 
     <section aria-labelledby={searchId + '-heading'} className="mt-7 min-w-0 sm:mt-8">
@@ -189,7 +191,7 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
             <button type="button" aria-label={'Use ' + result.title + ' as a template'}
               onClick={() => 'source' in result ? onCatalogTemplate(result.source) : onTemplate(result.starter)}
               className={`group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-border-default bg-[#F7F7F7] text-left hover:border-brand-navy ${FOCUS}`}>
-              <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[#F7F7F7]">{result.image ? <img src={result.image} alt="" loading="lazy" width="192" height="192" className={`h-full w-full object-contain ${neutralCatalogueMatte(result.image)?'mix-blend-multiply':''}`} /> : result.type==='food_hack'?<Storefront size={28} aria-hidden className="text-text-secondary"/>:<CookingPot size={28} aria-hidden className="text-text-secondary"/>}</span>
+              <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[#F7F7F7]">{result.image ? <img src={result.image} alt="" loading="lazy" width="192" height="192" className={foodArtworkClass(result.image,"h-full w-full")} /> : result.type==='food_hack'?<Storefront size={28} aria-hidden className="text-text-secondary"/>:<CookingPot size={28} aria-hidden className="text-text-secondary"/>}</span>
               <span className="flex min-w-0 flex-1 items-center gap-1.5 p-2.5">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-brand-navy" title={result.title}>{result.title}</span>

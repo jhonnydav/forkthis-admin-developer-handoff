@@ -1,3 +1,4 @@
+import { foodArtworkClass } from "@/components/foodArtworkPolicy";
 
 import { useState } from "react";
 import { StudioTypeFilter } from "./StudioTypeFilter";
@@ -73,11 +74,11 @@ export default function LibraryView({
               className="bg-white rounded-2xl border border-[#E5E7EB] hover:border-accent transition overflow-hidden flex flex-col justify-between p-4 gap-3"
             >
               <div>
-                <div className="relative aspect-square w-full rounded-xl border border-[#E5E7EB] bg-white overflow-hidden flex items-center justify-center">
+                <div className="relative aspect-square w-full rounded-xl border border-[#E5E7EB] bg-[#F7F7F7] overflow-hidden flex items-center justify-center">
                   <img
                     src={`${API_BASE}${item.image_url}`}
                     alt={item.assigned_title || item.item_name}
-                    className="w-full h-full object-contain"
+                    className={foodArtworkClass(`${API_BASE}${item.image_url}`,"w-full h-full")}
                   />
                   <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-icon-well text-brand-navy">
                     {item.assignment_type === "food_hack" ? (

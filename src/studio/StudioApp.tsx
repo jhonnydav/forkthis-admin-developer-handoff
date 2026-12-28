@@ -1,3 +1,5 @@
+import { foodArtworkClass } from "@/components/foodArtworkPolicy";
+import { FoodArtwork } from "@/components/FoodArtwork";
 import { Input } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { CandidateSkeleton, ImageCandidateGallery } from "./components/ImageFlowGuide";
@@ -467,7 +469,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
 
       try {
         const seeds = Array.from({ length: count }, (_, i) => baseSeed + i);
-        const responses = await Promise.all(
+        let responses = await Promise.all(
           seeds.map(async (s, index) => {
             const placement = studioPresentation(brief, index);
             const res = await fetch(`${API_BASE}/api/generate`, {
@@ -512,11 +514,12 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
           })
         );
 
+        if(STUDIO_DEMO)responses=Array.from(new Map(responses.map(asset=>[asset.image_url,asset])).values());
         const angleLabel =
           cameraAngle === "overhead_90deg"
             ? "90° Overhead Bird's-Eye"
             : "Low three-quarter";
-        const thinkingText = STUDIO_DEMO ? "Preparing crop and lighting variations from the sample photo library." : [
+        const thinkingText = STUDIO_DEMO ? "Selecting matching pre-rendered illustrative examples. No live image generation." : [
           `Compiling ForkThis! Studio brief for "${derivedTitle}":`,
           `1. Mode & Vessel: ${activeVesselLabel} (${dishType === "restaurant" ? "unbranded QSR packaging, zero logos" : "matte white ceramic dishware"}).`,
           `2. Camera Geometry: Locked to ${angleLabel} at ${aspectRatio} aspect ratio.`,
@@ -526,7 +529,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         const media: AiSampleMedia[] = responses.map((r, idx) => ({
           id: r.id,
           imageUrl: `${API_BASE}${r.image_url}`,
-          alt: `${r.item_name} — Studio Render ${idx + 1}`,
+          alt: `${r.item_name} — ${STUDIO_DEMO?"Illustrative example":"Studio Render"} ${idx + 1}`,
           caption: r.item_name,
           metadata: mediaMetadata(r, idx),
           filename: r.filename,
@@ -538,7 +541,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
           briefing,
           thinkingText,
           thinkingDurationMs: Math.max(900, responses[0].duration_ms),
-          introText: STUDIO_DEMO ? "Choose a sample photo to use or edit." : `Your ${derivedTitle} photo is ready.`,
+          introText: STUDIO_DEMO ? "Review the illustrative sample photo. It is not a new generation or verified restaurant product." : `Your ${derivedTitle} photo is ready.`,
           outroText: "",
           media,
           primaryAsset: responses[0],
@@ -1003,7 +1006,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
                 const lastTurn = item.turns.at(-1);
                 const lastMessage = lastTurn?.editMessages?.at(-1)?.instruction || lastTurn?.userPrompt || item.promptText || "Image conversation";
                 return <button key={item.id} type="button" disabled={isGenerating} onClick={() => openSavedConversation(item)} aria-current={item.id === conversationId ? "true" : undefined} className={`group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40 ${item.id === conversationId ? "bg-white shadow-sm ring-1 ring-slate-200" : "hover:bg-white"}`}>
-                  {item.activeAsset||lastTurn ? <img src={`${API_BASE}${item.activeAsset?.image_url ?? lastTurn?.primaryAsset.image_url}`} alt="" className="size-11 shrink-0 rounded-lg bg-white object-contain" /> : <Camera size={24} aria-hidden/>}<span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-brand-navy">{item.title}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{lastMessage}</span></span>
+                  {item.activeAsset||lastTurn ? <FoodArtwork src={`${API_BASE}${item.activeAsset?.image_url ?? lastTurn?.primaryAsset.image_url}`} alt="" className="size-11 shrink-0 rounded-lg" /> : <Camera size={24} aria-hidden/>}<span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-brand-navy">{item.title}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{lastMessage}</span></span>
                 </button>;
               })}</div></section>)}
             </div><p className="border-t border-slate-200 px-5 py-4 text-xs leading-relaxed text-slate-500">Saved in this browser only. Image links may expire. Unattached drafts can be resumed here without changing another card.</p>
@@ -1169,13 +1172,13 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
                         <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-transparent group-hover:border-accent-ink transition" />
                         <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 border-t border-r border-transparent group-hover:border-accent-ink transition" />
 
-                        <div className="relative aspect-square w-full rounded-xl bg-[#f4f6f7] overflow-hidden flex items-center justify-center mb-3">
+                        <div className="relative aspect-square w-full rounded-xl bg-[#F7F7F7] overflow-hidden flex items-center justify-center mb-3">
                           <div aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400"><Camera size={25} weight="light" /><span className="text-xs">Preview unavailable</span></div>
                           <img
                             src={img}
                             alt={preset.label}
                             onError={e => { e.currentTarget.style.display = "none"; }}
-                            className="relative w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+                            className={foodArtworkClass(img,"relative w-full h-full")}
                           />
                           <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#F8FAFC]/95 border border-border-default text-[10px] font-mono font-medium text-brand-navy">
                             {tag}

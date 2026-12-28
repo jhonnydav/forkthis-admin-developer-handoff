@@ -1,3 +1,4 @@
+import { foodArtworkClass } from "@/components/foodArtworkPolicy";
 import { useState } from "react";
 
 import { Image as ImageIcon } from "@/theme/AdminGlyphs";
@@ -58,7 +59,7 @@ export default function FoodCardPreview({
           <img
             src={imageSrc}
             alt={title || "Dish"}
-            className="block h-full w-full object-contain object-center"
+            className={foodArtworkClass(imageSrc,"block h-full w-full")}
             onError={() => setFailedSrc(imageSrc)}
           />
         ) : (

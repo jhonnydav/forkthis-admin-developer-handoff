@@ -1,13 +1,14 @@
 import { getContentItems, dispatchContent } from '@/state/contentStore'
 import { localWorkspaceAllowed } from '@/lib/handoffMode'
 import config from './demo-config.json'
-import type { ConsumerCard, LibraryItem, UsdaFoodItem } from './types'
+import { INITIAL_QSR_RECORDS, type ConsumerCard, type LibraryItem, type UsdaFoodItem } from './types'
 
 export const STUDIO_DEMO = import.meta.env.VITE_FORKTHIS_FLOW_DEMO === 'true'
   && (localWorkspaceAllowed() || import.meta.env.MODE === 'test')
 const root = '/review-studio-api'
 const photo = (key: string, ratio = 'square', variant = 0) => `/photos/${key}-${ratio}-${variant}.webp`
 const date = new Date().toISOString()
+const deckPhoto=(key:string)=>key==='chipotle'?'/mockups/items/04_chipotle_carnitas_bowl.png':key==='chickfila'?'/mockups/items/07_chickfila_deluxe.png':photo(key)
 
 const food = (name: string, calories: number, protein_g: number, carbs_g: number, fat_g: number, fiber_g: number): UsdaFoodItem =>
   ({ name, calories, protein_g, carbs_g, fat_g, fiber_g })
@@ -62,10 +63,10 @@ const deck: ConsumerCard[] = examples.map((dish) => {
     return { ...values, id: `${dish.id}-${index}`, name: base.name, grams, unit_label: `${grams}g`, source: 'manual' as const, base_per_100g: base }
   })
   const totals = Object.fromEntries(totalsKeys.map(key => [key, Math.round(entries.reduce((sum, entry) => sum + entry[key], 0) * 10) / 10])) as ConsumerCard['totals']
-  return { id: `demo-${dish.id}`, card_type: dish.chain ? 'food_hack' : 'recipe', title: dish.title, subtitle: dish.desc, chain_or_prep: dish.chain ?? '', image_url: photo(dish.id), dietary_tags: [], ingredients: entries, steps: dish.steps, totals, updated_at: date }
+  return { id: `demo-${dish.id}`, card_type: dish.chain ? 'food_hack' : 'recipe', title: dish.title, subtitle: dish.desc, chain_or_prep: dish.chain ?? '', image_url: deckPhoto(dish.id), dietary_tags: [], ingredients: entries, steps: dish.steps, totals, updated_at: date }
 })
 const photos: LibraryItem[] = examples.map(({id, title, chain}) => ({
-  id: `demo-photo-${id}`, created_at: date, filename: `${id}-square-0.webp`, image_url: photo(id), item_name: title, category: chain ? id : 'ceramic_plate',
+  id: `demo-photo-${id}`, created_at: date, filename: deckPhoto(id).split('/').pop()!, image_url: deckPhoto(id), item_name: title, category: chain ? id : 'ceramic_plate',
   dish_type: chain ? 'restaurant' : 'home_cook', assignment_type: chain ? 'food_hack' : 'recipe', assigned_title: title,
   notes: 'Preloaded sample photo for this demo.', prompt_compiled: 'Supplied demo image; not generated in this session.', white_edge_verified: false,
 }))
@@ -78,14 +79,21 @@ function rows<T>(name: string, initial: T[]): T[] {
 function write<T>(name: string, entries: T[]) { localStorage.setItem(store + name, JSON.stringify(entries)) }
 
 let nextVariant = 0
-function choosePhoto(title: string, category: string, dishType: string, cameraAngle: string): string {
-  if (dishType === 'restaurant' && category !== 'fast_food_wrap' && Object.hasOwn(config.restaurants, category)) return category
-  if (/salmon|fish/i.test(title)) return 'salmon'
-  if (/salad|greens/i.test(title)) return 'salad'
-  if (/soup|lentil/i.test(title)) return 'soup'
-  if (/yogurt|breakfast/i.test(title)) return 'yogurt'
-  if (/sandwich|wrap/i.test(title) || cameraAngle === 'eye_level_0deg') return 'wrap'
-  return 'grains'
+const titleKey=(title:string)=>title.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+function choosePhoto(title: string, category: string, dishType: string, cameraAngle: string): {family:string}|{mockup:string}|null {
+  const key=titleKey(title)
+  if(dishType==='restaurant'&&category!=='fast_food_wrap'){
+    const alias=category==='chipotle'&&['high protein double carnitas burrito bowl','carnitas burrito bowl','double carnitas bowl'].includes(key)?'double carnitas burrito bowl':category==='chickfila'&&key==='crispy chicken deluxe'?'crispy chicken deluxe sandwich':key
+    const match=INITIAL_QSR_RECORDS.find(record=>record.category===category&&titleKey(record.item_name)===alias)
+    return match?{mockup:match.asset_filename}:null
+  }
+  if(key==='lemon herb salmon')return {family:'salmon'}
+  if(['grilled chicken garden salad','grilled chicken salad','chicken garden salad'].includes(key))return {family:'salad'}
+  if(key==='red lentil soup')return {family:'soup'}
+  if(['greek yogurt with berries','greek yogurt berries'].includes(key))return {family:'yogurt'}
+  if(['chicken wrap','grilled chicken wrap'].includes(key)||key==='chicken dinner'&&cameraAngle==='eye_level_0deg')return {family:'wrap'}
+  if(['grilled chicken quinoa bowl','chicken quinoa bowl','chicken grain bowl','harvest chicken bowl'].includes(key)||key==='chicken dinner'&&cameraAngle==='overhead_90deg')return {family:'grains'}
+  return null
 }
 
 export async function studioFetch(input: string, init?: RequestInit): Promise<Response> {
@@ -114,19 +122,24 @@ export async function studioFetch(input: string, init?: RequestInit): Promise<Re
       const req = json()
       const title = String(req.item_name ?? '')
       const source = /^([a-z]+)-(?:square|portrait)-[0-3]\.webp$/.exec(String(req.source_filename ?? ''))
-      const key = source?.[1] ?? choosePhoto(title, String(req.category ?? ''), String(req.dish_type ?? ''), String(req.camera_angle ?? ''))
+      const picked=route==='/api/edit'?(source&&['grains','wrap'].includes(source[1])?{family:source[1]}:null):choosePhoto(title,String(req.category??''),String(req.dish_type??''),String(req.camera_angle??''))
+      if(!picked)return unavailable(route==='/api/edit'?'No distinct pre-rendered edit exists for this example. Connect an image model to refine it.':'No matching pre-rendered food example is available for this dish and restaurant. Try a supported sample or attach a photo. No unrelated food will be substituted.')
+      const key='family' in picked?picked.family:null
       const ratio = req.aspect_ratio === '4:5' ? 'portrait' : 'square'
       const instruction = String(req.instruction ?? '')
+      const variants=key==='grains'||key==='wrap'
       const variant = route === '/api/edit'
         ? (/light|bright/i.test(instruction) ? 1 : /wider|space|zoom out/i.test(instruction) ? 2 : /softer|muted|saturation/i.test(instruction) ? 3 : null)
-        : (Number.isFinite(req.seed) ? Math.abs(Math.trunc(req.seed)) : nextVariant++) % 4
+        : variants?(Number.isFinite(req.seed) ? Math.abs(Math.trunc(req.seed)) : nextVariant++) % 4:0
       if (variant === null) return unavailable('Demo edits support brighter lighting, more space, or softer colors. Ingredient and object edits need a live image model.')
+      const imageUrl='mockup' in picked?`/mockups/items/${picked.mockup}`:photo(key!,ratio,variant)
+      const filename=imageUrl.split('/').pop()!
       await new Promise(resolve => setTimeout(resolve, 350))
       return Response.json({
-        image_url: photo(key, ratio, variant), filename: `${key}-${ratio}-${variant}.webp`, white_edge_verified: false,
-        prompt_compiled: 'Demo photo from the sample library. Generation and editing are simulated.',
+        image_url: imageUrl, filename, white_edge_verified: false,
+        prompt_compiled: 'Illustrative pre-rendered sample, not a live generated photo or verified restaurant product.',
         seed: Number.isFinite(req.seed) ? req.seed : variant, duration_ms: 350,
-        metadata: { plate_reference_loaded: false, restaurant_reference_loaded: false, category: req.category, dish_type: req.dish_type, camera_angle: req.camera_angle, aspect_ratio: req.aspect_ratio, resolution: 'Preview', output_format: 'webp' },
+        metadata: { plate_reference_loaded: false, restaurant_reference_loaded: false, category: req.category, dish_type: req.dish_type, camera_angle: req.camera_angle, aspect_ratio: 'mockup' in picked?'1:1':ratio==='portrait'?'4:5':'1:1', resolution: 'Illustrative preview', output_format: 'mockup' in picked?'png':'webp' },
       })
     }
     if (method === 'POST' && route === '/api/cards') {
