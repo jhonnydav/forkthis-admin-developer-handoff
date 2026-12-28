@@ -504,13 +504,12 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         };
 
         setTurns((prev) => [...prev, newTurn]);
-        // A single result is the natural next reference in a continuous chat.
-        // Multi-candidate batches still need an explicit selection to refine.
+        // Keep a single result selected, but entering editing always requires an explicit action.
         const singleInline = inline && responses.length === 1;
         setActiveTurnId(singleInline ? newTurn.id : null);
         setActiveAsset(singleInline ? responses[0] : null);
         setBriefMessages([]);
-        setIsEditMode(singleInline);
+        setIsEditMode(false);
         setSeed(baseSeed + count);
       } catch (err: unknown) {
         setErrorMsg(
@@ -602,19 +601,19 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         editMessages: (turn.editMessages ?? []).map(message => message.id === messageId ? { ...message, status: "done", imageUrl: `${API_BASE}${editedAsset.image_url}`, asset: editedAsset } : message),
       } : turn));
       setActiveAsset(editedAsset);
+      if (inline) setIsEditMode(false);
       setSeed(nextSeed + 1);
       showToast("Image updated");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Conversational edit failed.";
       setTurns(prev => prev.map(turn => turn.id === latestTurn.id ? { ...turn, editMessages: (turn.editMessages ?? []).map(entry => entry.id === messageId ? { ...entry, status: "failed", error: message } : entry) } : turn));
-      setErrorMsg(
-        message
-      );
+      setErrorMsg(message);
+      if (inline) setPromptText(instruction);
     } finally {
       setIsGenerating(false);
       setPendingPrompt("");
     }
-  }, [activeAsset, activeTurnId, turns, isGenerating, activeModel]);
+  }, [activeAsset, activeTurnId, turns, isGenerating, activeModel, inline]);
 
   function revertPhotoEdit(turn: ConversationTurn) {
     const previous = turn.editHistory?.at(-1);
@@ -892,8 +891,12 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
                 onPromptTextChange={setPromptText}
                 editingAsset={isEditMode ? activeAsset : null}
                 onClearEditing={() => {
+                  if (isGenerating) return;
+                  const editButton = inline ? imageStudioDialog.current?.querySelector<HTMLButtonElement>('[data-editing="true"] button[data-edit-image]') : null;
                   setIsEditMode(false);
                   setPromptText("");
+                  setErrorMsg(null);
+                  if(editButton)requestAnimationFrame(()=>editButton.focus({preventScroll:true}));
                 }}
                 dishType={dishType}
                 onModeSwitch={handleModeSwitch}
@@ -971,7 +974,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
               </div></details>
               <button ref={imageStudioClose} type="button" aria-label="Close photo creator" onClick={()=>{setActiveDrawer(null);focusPhotoLauncher()}} className="grid size-10 shrink-0 place-items-center rounded-full text-text-secondary hover:bg-background-warm focus-visible:outline focus-visible:outline-primary"><X size={18}/></button>
             </div>
-            <div className="flex min-h-[25rem] min-w-0 flex-col h-[min(72dvh,46rem)]" aria-label="Photo conversation">
+            <div className="flex min-h-[25rem] min-w-0 flex-col h-[min(72dvh,46rem)]" aria-label="Photo conversation" data-photo-editor={isEditMode?"editing":"viewing"}>
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-6" role="log" aria-label="Photo generation conversation" aria-live="polite">
                 <div className="mx-auto flex w-full max-w-[48rem] min-w-0 flex-col gap-5">
                   {!turns.length&&!briefMessages.length&&<div className="mx-auto max-w-md py-5 text-center"><span className="mx-auto mb-3 grid size-11 place-items-center rounded-xl bg-primary-soft text-primary"><Camera size={24}/></span><h3 className="text-lg font-semibold text-brand-navy">Create your dish photo</h3><p className="mt-2 text-sm leading-relaxed text-text-secondary">Your dish details are prefilled. Describe the photo or ask for an adjustment.{STUDIO_DEMO?" This local review uses sample images.":""}</p></div>}
@@ -984,7 +987,9 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
                     const current=turn.primaryAsset;
                     const active=activeTurnId===turn.id&&activeAsset?.id===current.id;
                     const matchedCurrent=edits.some(m=>m.status==="done"&&(m.asset?.id===current.id||m.imageUrl===API_BASE+current.image_url));
-                    const photo=(asset:SessionAsset,label:string,editable:boolean,selected=false)=><InlinePhotoMessage key={asset.id} asset={asset} label={label} active={selected} editable={editable} busy={isGenerating} onEdit={()=>chooseOption(turn,asset,true)} onSave={()=>savePhoto(asset)} onUse={()=>{usePhoto(asset);focusPhotoLauncher()}}/>;
+                    const photo=(asset:SessionAsset,label:string,editable:boolean,selected=false)=><InlinePhotoMessage key={asset.id} asset={asset} label={label} active={selected} editing={Boolean(isEditMode&&activeTurnId===turn.id&&activeAsset?.id===asset.id)} editable={editable} busy={isGenerating}
+                      suggestions={STUDIO_DEMO?["Brighter","More space","Softer colors"]:["Brighter","Warmer","More space","Crisper"]}
+                      onSuggestion={text=>{setPromptText(text);requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>('[aria-label="Image edit"]')?.focus({preventScroll:true}))}} onEdit={()=>chooseOption(turn,asset,true)} onSave={()=>savePhoto(asset)} onUse={()=>{usePhoto(asset);focusPhotoLauncher()}}/>;
                     return <section key={turn.id} className="min-w-0 space-y-4">
                       {!!turn.briefing?.length?<BriefMessages messages={turn.briefing}/>:<BriefMessages messages={[{author:"user",text:turn.userPrompt}]}/>}
                       <PhotoAssistantMessage><p className="text-sm leading-relaxed text-text-secondary">{assets.length===1?"Your photo is ready. Refine it here, or use it on the draft.":`${assets.length} image variations ready. Choose one to refine or use.`}</p>

@@ -208,3 +208,6 @@
   [data-photo-conversation-open="true"] nav[aria-label="Creation progress"] ol { flex:1; padding-inline:8px; }
   [data-photo-conversation-open="true"] nav[aria-label="Creation progress"] li button { min-height:40px; }
 }
+
+/* Explicit photo refinement has its own persistent accent, including focus. */
+[data-edit-composer="true"].ui-composer-surface:hover, [data-edit-composer="true"].ui-composer-surface:focus-within { border-color:var(--color-accent-button); outline:2px solid var(--color-accent-button); outline-offset:-2px; }
