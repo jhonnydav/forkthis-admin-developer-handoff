@@ -95,11 +95,11 @@ export default function FoodCardPreview({
 
       {/* Title & Short Description */}
       <div>
-        <h3 className="text-[18px] font-bold text-brand-navy leading-tight tracking-tight">
+        <h3 className="truncate text-[18px] font-bold text-brand-navy leading-tight tracking-tight" title={title || "Untitled Dish"}>
           {title || "Untitled Dish"}
         </h3>
         {description && (
-          <p className="text-[11.5px] text-slate-500 mt-1 leading-relaxed line-clamp-2">
+          <p className="text-[11.5px] text-slate-500 mt-1 leading-relaxed line-clamp-2 break-words" title={description}>
             {description}
           </p>
         )}

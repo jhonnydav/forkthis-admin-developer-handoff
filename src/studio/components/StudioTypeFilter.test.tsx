@@ -42,3 +42,14 @@ test('library type filtering preserves existing assets and distinguishes empty r
   await user.click(within(screen.getByRole('dialog',{name:'Filter library'})).getByRole('button',{name:'Done'}))
   expect(screen.getByText('Library photo')).toBeInTheDocument()
 })
+
+test('library food assets retain full text while titles use one line and notes use two', () => {
+  const title = 'Extra long grilled chicken and roasted vegetable bowl with fresh herbs'
+  const notes = 'A lengthy note describing the plate and its style in enough detail to extend over several lines.'
+  const item = {id:'long-asset',item_name:title,assignment_type:'recipe',image_url:'/x',category:'plate',created_at:'2026-12-26',notes} as LibraryItem
+  render(<LibraryView items={[item]} onEditInStudio={vi.fn()} onDelete={vi.fn()}/>)
+  expect(screen.getByRole('heading',{name:title})).toHaveClass('truncate')
+  expect(screen.getByRole('heading',{name:title})).toHaveAttribute('title',title)
+  expect(screen.getByText(notes)).toHaveClass('line-clamp-2')
+  expect(screen.getByText(notes)).toHaveAttribute('title',notes)
+})

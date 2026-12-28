@@ -693,7 +693,7 @@ export default function CardStudioView({
                         alt={item.item_name}
                         className="aspect-square w-full object-contain"
                       />
-                      <div className="text-[10px] font-medium truncate mt-1">
+                      <div className="text-[10px] font-medium truncate mt-1" title={item.assigned_title || item.item_name}>
                         {item.assigned_title || item.item_name}
                       </div>
                     </button>
@@ -728,7 +728,7 @@ export default function CardStudioView({
                         alt={rec.item_name}
                         className="aspect-square w-full object-contain"
                       />
-                      <div className="text-[10px] font-medium truncate mt-1">
+                      <div className="text-[10px] font-medium truncate mt-1" title={rec.chain_name}>
                         {rec.chain_name}
                       </div>
                     </button>

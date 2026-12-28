@@ -106,15 +106,15 @@ export default function LibraryView({
                 </div>
 
                 <div className="mt-3 space-y-1">
-                  <h3 className="text-sm font-bold text-brand-navy truncate">
+                  <h3 className="text-sm font-bold text-brand-navy truncate" title={item.assigned_title || item.item_name}>
                     {item.assigned_title || item.item_name}
                   </h3>
-                  <div className="text-[11px] font-mono text-[#4B5563] truncate">
+                  <div className="text-[11px] font-mono text-[#4B5563] truncate" title={item.category + " · " + item.created_at}>
                     {item.category} · {item.created_at}
                   </div>
                   {item.notes && (
                     <p className="text-xs text-[#4B5563] bg-[#F8FAF9] border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 mt-1.5">
-                      {item.notes}
+                      <span className="line-clamp-2 break-words" title={item.notes}>{item.notes}</span>
                     </p>
                   )}
                 </div>

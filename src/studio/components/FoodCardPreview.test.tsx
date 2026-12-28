@@ -21,3 +21,17 @@ describe('live card photo',()=>{
     expect(screen.getByRole('img',{name:'Sample dish'})).toHaveAttribute('src','/new.webp')
   })
 })
+
+describe('food card text limits', () => {
+  it('keeps the complete accessible title and description while capping their visual line count', () => {
+    const title = 'Extra long grilled chicken grain bowl with roasted vegetables and crispy toppings'
+    const description = 'A long food description with a second sentence and plenty of additional details for the full dish.'
+    render(<FoodCardPreview {...base} title={title} description={description} imageSrc="" />)
+    const heading = screen.getByRole('heading', { name: title })
+    expect(heading).toHaveClass('truncate')
+    expect(heading).toHaveAttribute('title', title)
+    const subtext = screen.getByText(description)
+    expect(subtext).toHaveClass('line-clamp-2')
+    expect(subtext).toHaveAttribute('title', description)
+  })
+})

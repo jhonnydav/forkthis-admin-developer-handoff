@@ -177,19 +177,19 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
           {matches.length ? `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}` : catalogStatus !== 'loading' ? 'No matches. Try a dish, ingredient, or location.' : ''}
         </p>
         {matches.length > 0 && <ul aria-label="Matching templates" className="grid max-h-80 min-w-0 gap-2 overflow-y-auto rounded-xl p-0.5 sm:grid-cols-2">
-          {matches.map(result => <li className="min-w-0" key={result.id}>
+          {matches.map(result => {
+            const subtitle = displayType(result.type) + (result.location ? " · " + result.location : "") + ("starter" in result ? " · Quick template" : result.source.publishedCatalog ? " · Published" : "");
+            return <li className="min-w-0" key={result.id}>
             <button type="button" aria-label={'Use ' + result.title + ' as a template'}
               onClick={() => 'source' in result ? onCatalogTemplate(result.source) : onTemplate(result.starter)}
               className={`flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl border border-border-default bg-white p-2.5 text-left hover:border-brand-navy ${FOCUS}`}>
               {result.image && <img src={result.image} alt="" loading="lazy" width="44" height="44" className="size-11 shrink-0 rounded-lg bg-white object-contain" />}
               <span className="min-w-0 flex-1">
-                <span className="block break-words text-sm font-semibold text-brand-navy">{result.title}</span>
-                <span className="mt-0.5 block break-words text-xs text-text-secondary">
-                  {displayType(result.type)}{result.location ? ' · ' + result.location : ''}{'starter' in result ? ' · Quick template' : result.source.publishedCatalog ? ' · Published' : ''}
-                </span>
+                <span className="block truncate text-sm font-semibold text-brand-navy" title={result.title}>{result.title}</span>
+                <span className="mt-0.5 line-clamp-2 break-words text-xs text-text-secondary" title={subtitle}>{subtitle}</span>
               </span>
               <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-brand-navy" />
-            </button></li>)}
+            </button></li>})}
         </ul>}
       </>}
     </section>
@@ -216,9 +216,9 @@ export function CreateEntry({ onChoose, onTemplate, onCatalogTemplate, catalog, 
             onMouseDown={copy === 1 ? undefined : event => event.preventDefault()}
             className={`flex w-[calc((100%-.625rem)/2)] shrink-0 flex-col overflow-hidden rounded-xl border border-border-default bg-white p-2 text-left transition-colors hover:border-primary sm:w-[calc((100%-1.5rem)/3)] lg:w-[calc((100%-2.25rem)/4)] ${FOCUS}`}>
             <img src={template.img} alt="" loading={copy === 1 ? 'eager' : 'lazy'} width="640" height="640" className="h-24 w-full object-contain sm:h-28" />
-            <span className="min-w-0 px-1 pb-1 pt-2">
-              <span className="block break-words text-xs font-semibold leading-snug text-brand-navy sm:text-sm">{template.title}</span>
-              <span className="mt-0.5 block text-[11px] font-medium text-[#4E5C72]">{template.chain || 'Home Recipe'}</span>
+            <span className="w-full min-w-0 px-1 pb-1 pt-2">
+              <span className="block truncate text-xs font-semibold leading-snug text-brand-navy sm:text-sm" title={template.title}>{template.title}</span>
+              <span className="mt-0.5 line-clamp-2 break-words text-[11px] font-medium text-[#4E5C72]" title={template.chain || 'Home Recipe'}>{template.chain || 'Home Recipe'}</span>
             </span>
           </button>))}
       </div>

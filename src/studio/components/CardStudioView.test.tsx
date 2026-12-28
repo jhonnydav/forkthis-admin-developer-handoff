@@ -245,3 +245,28 @@ describe('admin-authored tags in the proposed editor', () => {
     expect(screen.getByRole('button',{name:'Remove House Favorite'})).toBeVisible()
   })
 })
+
+describe('template food card text limits', () => {
+  it('keeps a full accessible long template title and location while clamping display text', async () => {
+    const user = userEvent.setup()
+    const title = 'Extra long grilled chicken grain bowl with fresh herbs and roasted vegetables'
+    const location = 'A very long restaurant location name with multiple branches and delivery options'
+    render(<CardStudioView {...settings} proposed catalog={[{...base,id:'long-template',title,chain_or_prep:location}]} />)
+    await user.type(screen.getByRole('searchbox'), 'Extra long grilled')
+    const result = screen.getByRole('button',{name:'Use '+title+' as a template'})
+    expect(within(result).getByText(title)).toHaveClass('truncate')
+    expect(within(result).getByText(title)).toHaveAttribute('title',title)
+    const subtext = within(result).getByText(new RegExp(location))
+    expect(subtext).toHaveClass('line-clamp-2')
+    expect(subtext).toHaveAttribute('title',expect.stringContaining(location))
+  })
+  it('clamps the quick-template food titles and secondary text without changing their accessible names', () => {
+    render(<CardStudioView {...settings} proposed />)
+    const rail = screen.getByTestId('quick-templates-rail')
+    const template = within(rail).getByRole('button',{name:/Double Carnitas Bowl.*Chipotle/})
+    expect(within(template).getByText('Double Carnitas Bowl')).toHaveClass('truncate')
+    expect(within(template).getByText('Double Carnitas Bowl')).toHaveAttribute('title','Double Carnitas Bowl')
+    expect(within(template).getByText('Chipotle')).toHaveClass('line-clamp-2')
+    expect(within(template).getByText('Chipotle')).toHaveAttribute('title','Chipotle')
+  })
+})
