@@ -312,7 +312,7 @@ export function AdminShell() {
             element's scrolling ancestor while the window did the scrolling, so
             nothing inside a screen could stick. */}
         <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 px-4 py-6 lg:px-6">
-          {hostedReviewAllowed() && <p className="mb-3 rounded-xl border border-border-divider bg-surface-card px-3 py-2 text-xs text-text-secondary" role="note">Design review · sample data · changes stay in this browser. No production service is connected.</p>}
+          {hostedReviewAllowed() && <p data-hosted-review-note className="mb-3 rounded-xl border border-border-divider bg-surface-card px-3 py-2 text-xs text-text-secondary" role="note">Design review · sample data · changes stay in this browser. No production service is connected.</p>}
           {storageFailing && (
             <Notice tone="error" title="Changes are not being saved" className="mb-4">
               This browser's storage is full or blocked. Keep this tab open: your work is only held here.

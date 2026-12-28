@@ -28,6 +28,7 @@ interface CardStudioViewProps {
   selectionChat?: ReactNode;
   existingAdminTags?: string[];
   onLocationSaved?: () => void;
+  onFlowType?: (type:"food_hack"|"recipe"|null)=>void;
   libraryItems: LibraryItem[];
   catalog: readonly CatalogTemplate[];
   catalogStatus: "loading" | "ready" | "unavailable";
@@ -71,7 +72,7 @@ const RECIPE_TAGS = [
 ];
 
 export default function CardStudioView({
-  proposed = false, imageEditor, selectionCanvas, selectionChat, onLocationSaved, existingAdminTags=[],
+  proposed = false, imageEditor, selectionCanvas, selectionChat, onLocationSaved, onFlowType, existingAdminTags=[],
   libraryItems,
   catalog,
   catalogStatus,
@@ -120,6 +121,7 @@ export default function CardStudioView({
 
   // Step 1: Food Details
   const [cardType, setCardType] = useState<"food_hack" | "recipe">("food_hack");
+  useEffect(()=>onFlowType?.(hasChosenType?cardType:null),[onFlowType,hasChosenType,cardType]);
   const [title, setTitle] = useState("");
   const [chainOrPrep, setChainOrPrep] = useState("");
   const [recipeTags, setRecipeTags] = useState<string[]>(["High-Protein"]);
@@ -215,7 +217,7 @@ export default function CardStudioView({
 
   useEffect(() => {
     if (!hasChosenType || !focusDishName.current) return;
-    dishNameInput.current?.focus();
+    dishNameInput.current?.focus({preventScroll:true});
     focusDishName.current = false;
   }, [hasChosenType]);
 

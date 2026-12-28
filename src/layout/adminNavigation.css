@@ -11,6 +11,7 @@
 /* Keep the compact navigation rail available during creation; mobile keeps
    its drawer trigger. The duplicated workspace tabs, search and breadcrumb
    can remain quiet without removing access to the rest of Admin. */
+.admin-shell:has([data-focused-creator="true"]) [data-hosted-review-note],
 .admin-shell:has([data-focused-creator="true"]) [data-content-workspace-tabs],
 .admin-shell:has([data-focused-creator="true"]) nav[aria-label="Breadcrumb"] {
   display:none;

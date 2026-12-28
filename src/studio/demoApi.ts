@@ -78,13 +78,13 @@ function rows<T>(name: string, initial: T[]): T[] {
 function write<T>(name: string, entries: T[]) { localStorage.setItem(store + name, JSON.stringify(entries)) }
 
 let nextVariant = 0
-function choosePhoto(title: string, category: string, dishType: string): string {
+function choosePhoto(title: string, category: string, dishType: string, cameraAngle: string): string {
   if (dishType === 'restaurant' && category !== 'fast_food_wrap' && Object.hasOwn(config.restaurants, category)) return category
   if (/salmon|fish/i.test(title)) return 'salmon'
   if (/salad|greens/i.test(title)) return 'salad'
   if (/soup|lentil/i.test(title)) return 'soup'
   if (/yogurt|breakfast/i.test(title)) return 'yogurt'
-  if (/sandwich|wrap/i.test(title)) return 'wrap'
+  if (/sandwich|wrap/i.test(title) || cameraAngle === 'eye_level_0deg') return 'wrap'
   return 'grains'
 }
 
@@ -114,7 +114,7 @@ export async function studioFetch(input: string, init?: RequestInit): Promise<Re
       const req = json()
       const title = String(req.item_name ?? '')
       const source = /^([a-z]+)-(?:square|portrait)-[0-3]\.webp$/.exec(String(req.source_filename ?? ''))
-      const key = source?.[1] ?? choosePhoto(title, String(req.category ?? ''), String(req.dish_type ?? ''))
+      const key = source?.[1] ?? choosePhoto(title, String(req.category ?? ''), String(req.dish_type ?? ''), String(req.camera_angle ?? ''))
       const ratio = req.aspect_ratio === '4:5' ? 'portrait' : 'square'
       const instruction = String(req.instruction ?? '')
       const variant = route === '/api/edit'

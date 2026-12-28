@@ -10,6 +10,30 @@ function Fixture({initial=emptyLocation(),onUse=vi.fn()}:{initial?:LocationBrief
   return <LocationSetup draft={draft} onChange={setDraft} onUse={onUse} onUseExisting={()=>{}} onCancel={()=>{}} options={[]} />
 }
 describe('Restaurant conversation controls',()=>{
+  it('keeps desktop preview visible, updates its selected form, and leaves choices in stable order',async()=>{
+    const user=userEvent.setup()
+    vi.stubGlobal('matchMedia',vi.fn().mockReturnValue({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}))
+    try {
+      render(<Fixture initial={{...emptyLocation(),name:'North Fork Test',dish:'Chicken bowl'}}/>)
+      const group=screen.getByRole('group',{name:'Suggested food types'})
+      const order=within(group).getAllByRole('button').map(button=>button.textContent)
+      const profile=screen.getByRole('complementary',{name:'Restaurant profile preview'})
+      expect(within(profile).getByText(/Bowl · Overhead/)).toBeVisible()
+      expect(screen.queryByRole('button',{name:'Show profile'})).not.toBeInTheDocument()
+      const wrap=within(group).getByRole('button',{name:'Wrap'})
+      await user.click(wrap)
+      expect(wrap).toHaveAttribute('aria-pressed','true')
+      expect(wrap).toHaveClass('bg-accent-button','text-on-accent-button')
+      expect(within(group).getByRole('button',{name:'Bowl'})).toHaveAttribute('aria-pressed','false')
+      expect(within(group).getAllByRole('button').map(button=>button.textContent)).toEqual(order)
+      expect(within(profile).getByText(/Wrap · Low three-quarter/)).toBeVisible()
+      expect(within(profile).getByText('Suggested packaging · not yet accepted')).toBeVisible()
+      expect(within(profile).getByText(/Plain unmarked greaseproof wrap/)).toBeVisible()
+      await user.click(within(profile).getByRole('button',{name:'Edit food type'}))
+      expect(within(profile).getByText(/Wrap · Low three-quarter/)).toBeVisible()
+    } finally {vi.unstubAllGlobals()}
+  })
+
   beforeEach(()=>localStorage.clear())
   afterEach(()=>localStorage.clear())
   it('moves focus from the keyboard reply to required food type choices, then back to the composer and finally Save',async()=>{

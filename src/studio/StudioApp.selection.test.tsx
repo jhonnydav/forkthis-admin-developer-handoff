@@ -53,6 +53,20 @@ describe("Image Studio selected-photo flow", () => {
     expect(screen.getByRole("button",{name:"Restaurant prompts"})).toBeInTheDocument()
   })
 
+  it("sets a prominent contextual creator title for each type and retains step/back navigation",async()=>{
+    const user=userEvent.setup()
+    render(<ForkThisStudioPage/>)
+    await user.click(screen.getByRole("button",{name:"Create Content"}))
+    expect(screen.getByRole("heading",{level:1,name:"Create content"})).toBeVisible()
+    await user.click(screen.getAllByRole("button",{name:/Home Recipe/})[0])
+    expect(await screen.findByRole("heading",{level:1,name:"Create recipe"})).toBeVisible()
+    expect(screen.getByRole("navigation",{name:"Creation progress"})).toBeVisible()
+    await user.click(screen.getByRole("button",{name:"Back to Content"}))
+    await user.click(screen.getByRole("button",{name:"Create Content"}))
+    await user.click(screen.getAllByRole("button",{name:/Fast-Food Hack/})[0])
+    expect(await screen.findByRole("heading",{level:1,name:"Create Fast Hack"})).toBeVisible()
+    expect(screen.getByRole("navigation",{name:"Creation progress"})).toBeVisible()
+  })
   it("does not overwrite an unreadable history record", async () => {
     const user = userEvent.setup();
     localStorage.setItem("forkthis-image-conversations-v1", "not-json");
@@ -150,6 +164,10 @@ describe("Image Studio selected-photo flow", () => {
       await user.type(composer,kind==="Home Recipe"?"Chicken rice bowl with rice and carrots{Enter}":"Chipotle chicken rice bowl with chicken and carrots{Enter}");
       const thread=screen.getByRole("log",{name:"Photo generation conversation"});
       const use=await within(thread).findByRole("button",{name:"Use photo"});
+      expect(use).toHaveClass("w-full","border-t","bg-white","text-brand-navy");
+      expect(use).not.toHaveClass("bg-primary");
+      expect(use.parentElement).toHaveAttribute("data-inline-photo-message");
+
       expect(screen.queryByRole("region",{name:"Photo results"})).not.toBeInTheDocument();
       expect(screen.queryByRole("textbox",{name:"Image edit"})).not.toBeInTheDocument();
       expect(within(thread).getByRole("article",{name:"Photo"})).not.toHaveAttribute("data-editing","true");
@@ -185,6 +203,31 @@ describe("Image Studio selected-photo flow", () => {
     },15000);
   }
 
+  it("shows a clear selected clarification choice and clears it when the composer changes",async()=>{
+    const user=userEvent.setup()
+    render(<ForkThisStudioPage/>)
+    await user.click(screen.getAllByRole("button",{name:"Image Studio"})[0])
+    await user.type(screen.getByRole("textbox",{name:"Describe your dish"}),"Chicken dinner{Enter}")
+    const group=screen.getByRole("group",{name:"Food form suggestions"})
+    const bowl=within(group).getByRole("button",{name:"Bowl or plate"})
+    const wrap=within(group).getByRole("button",{name:"Wrap or sandwich"})
+    expect(bowl).toHaveAttribute("aria-pressed","false")
+    await user.click(wrap)
+    expect(wrap).toHaveAttribute("aria-pressed","true")
+    expect(wrap).toHaveClass("bg-accent-button")
+    await user.click(bowl)
+    expect(wrap).toHaveAttribute("aria-pressed","false")
+    expect(bowl).toHaveAttribute("aria-pressed","true")
+    const input=screen.getByRole("textbox",{name:"Answer the question"})
+    await user.clear(input);await user.type(input,"A different bowl")
+    expect(bowl).toHaveAttribute("aria-pressed","false")
+    await user.click(wrap)
+    await user.click(screen.getByRole("button",{name:"Send answer"}))
+    const thread=screen.getByRole("log",{name:"Photo generation conversation"})
+    await within(thread).findByRole("article",{name:"Photo"})
+    expect(thread).toHaveTextContent("Wrap or sandwich")
+    expect(screen.queryByRole("group",{name:"Food form suggestions"})).not.toBeInTheDocument()
+  })
   it("uses the same inline conversation and explicit editing states in standalone Image Studio without a draft context", async () => {
     const user = userEvent.setup();
     render(<ForkThisStudioPage />);

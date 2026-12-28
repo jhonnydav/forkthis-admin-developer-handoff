@@ -19,15 +19,15 @@ export function CreatorProgress({ steps, complete, current, type, onSelect }: {
   onSelect: (step: Step) => void
 }) {
   const count = steps.length
-  return <nav aria-label="Creation progress" className="min-w-0 overflow-hidden rounded-2xl border border-border-default bg-surface-card shadow-[0_6px_22px_rgba(19,31,56,.045)]">
-    <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3 sm:px-5 sm:pt-4">
+  return <nav aria-label="Creation progress" className="min-w-0 overflow-hidden rounded-2xl border border-border-default bg-surface-card shadow-[0_6px_22px_rgba(19,31,56,.035)]">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold text-text-secondary">{type} setup</p>
-        <p className="mt-0.5 truncate text-base font-bold text-brand-navy sm:text-lg" title={steps[current-1]}>{steps[current-1]}</p>
+        <p className="sr-only">{type} setup</p>
+        <p className="truncate text-base font-bold text-brand-navy sm:text-lg" title={steps[current-1]}>{steps[current-1]}</p>
       </div>
       <span className="ml-auto shrink-0 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold tabular-nums text-accent-ink">Step {current} of {count}</span>
     </div>
-    <ol className={`grid gap-1 p-2 min-[450px]:gap-1.5 sm:p-3 ${count===5?'grid-cols-5': 'grid-cols-4'}`}>
+    <ol className={`grid gap-1.5 px-3 pb-3 min-[450px]:gap-2 sm:px-5 sm:pb-5 ${count===5?'grid-cols-5': 'grid-cols-4'}`}>
       {steps.map((name, i) => {
         const active = i + 1 === current
         const done = !active && complete[i]
