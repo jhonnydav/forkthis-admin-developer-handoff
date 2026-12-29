@@ -174,7 +174,7 @@ describe('ReviewDetail decisions', () => {
     three()
     renderAt('r1')
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Request changes' })).toBeInTheDocument()
     expect(screen.queryByText('Read-only — approving and rejecting are admin actions.')).toBeNull()
   })
 
@@ -183,7 +183,7 @@ describe('ReviewDetail decisions', () => {
     setRole('editor')
     renderAt('r1')
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull()
     expect(screen.getByText('Read-only — approving and rejecting are admin actions.')).toBeInTheDocument()
   })
 
@@ -266,7 +266,7 @@ describe('ReviewDetail decisions', () => {
   it('rejecting needs a reason, then sends the item back while preserving context', async () => {
     three()
     const router = renderAt('r1')
-    const reject = screen.getByRole('button', { name: 'Reject' })
+    const reject = screen.getByRole('button', { name: 'Request changes' })
     await userEvent.click(reject)
     const dialog = screen.getByRole('dialog', { name: `Send back to ${recipe.author}` })
 
@@ -290,11 +290,11 @@ describe('ReviewDetail decisions', () => {
   it('Escape closes the reject panel and returns focus to Reject', async () => {
     three()
     renderAt('r1')
-    await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Request changes' }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Reject' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Request changes' })).toHaveFocus()
   })
 
   describe('when another tab already moved the item', () => {
@@ -321,7 +321,7 @@ describe('ReviewDetail decisions', () => {
     it('rejecting lands on the next item in review and says it had moved on', async () => {
       three()
       const router = renderAt('r1')
-      await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Request changes' }))
       await userEvent.type(screen.getByLabelText('What needs to change?'), 'Needs a clearer photo')
       const spy = movedElsewhere()
       await userEvent.click(screen.getByRole('button', { name: 'Send back' }))

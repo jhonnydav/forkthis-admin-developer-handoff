@@ -36,19 +36,19 @@ export function QueueHeader({
     { label: 'need attention', value: summary.attention, tone: 'attention' },
   ]
   return (
-    <header className="mb-4 space-y-3">
+    <header className="mb-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.035em] text-brand-navy">Review</h1>
+        <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.035em] text-brand-navy">Review</h1>
         {onStart&&<Button variant="primary" icon="next" onClick={onStart}>{stage==='review'?'Start reviewing':'Open publishing checks'}</Button>}
       </div>
-      <p className="text-[13px] text-text-secondary">Review submitted items, then complete publishing checks.</p>
-      <div role="group" aria-label="Review status" className="grid grid-cols-2 gap-1 rounded-xl border border-border-default bg-background-warm p-1 sm:inline-grid">
+      <p className="text-[13px] text-text-secondary">Review submitted work and confirm it is ready before publishing.</p>
+      <div role="group" aria-label="Review status" className="grid grid-cols-2 gap-2 rounded-xl border border-border-default bg-surface-card p-1.5 sm:max-w-[520px]">
         {([{key:'review',label:'Ready for review',count:summary.waiting},{key:'publish',label:'Ready to publish',count:approvedCount}] as const).map(tab=>
-          <Button key={tab.key} variant="plain" aria-pressed={stage===tab.key} onClick={()=>onStage(tab.key)} className={`flex min-h-11 min-w-0 items-center justify-between gap-1 rounded-lg px-2.5 text-left text-xs font-semibold sm:min-w-48 sm:px-3 sm:text-sm ${stage===tab.key?'bg-surface-card text-brand-navy shadow-sm':'text-text-secondary hover:text-brand-navy'}`}><span className="min-w-0 whitespace-normal leading-tight">{tab.label}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${stage===tab.key?'bg-accent-soft text-accent-ink':'bg-surface-card text-text-secondary'}`}>{tab.count}</span></Button>)}
+          <Button key={tab.key} variant="plain" aria-pressed={stage===tab.key} onClick={()=>onStage(tab.key)} className={`flex min-h-11 min-w-0 items-center justify-between gap-1 rounded-lg px-2.5 text-left text-xs font-semibold sm:min-w-48 sm:px-3 sm:text-sm ${stage===tab.key?'bg-background-warm text-brand-navy ring-1 ring-border-default':'text-text-secondary hover:text-brand-navy'}`}><span className="min-w-0 whitespace-normal leading-tight">{tab.label}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${stage===tab.key?'bg-accent-soft text-accent-ink':'bg-surface-card text-text-secondary'}`}>{tab.count}</span></Button>)}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="space-y-3">
         <p className="text-[13px] text-text-secondary">Showing {shown}{shown !== (stage==='review'?summary.waiting:approvedCount) ? ` of ${stage==='review'?summary.waiting:approvedCount}` : ''}, {oldestFirst ? 'oldest' : 'newest'} first.</p>
-        {stage==='review'&&<ul aria-label="Backlog" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">{stats.map(s=><li key={s.label} className={s.tone==='attention'&&s.value>0?'text-status-review-text':undefined}><span className="font-semibold tabular-nums">{s.value}</span> {s.label}</li>)}</ul>}
+        {stage==='review'&&<ul aria-label="Backlog" className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">{stats.map(s=><li key={s.label} className={'rounded-xl border border-border-default bg-surface-card px-4 py-3 text-xs ' + (s.tone==='attention'&&s.value>0?'text-status-review-text':'text-text-secondary')}><span className="block text-[24px] font-semibold leading-tight tabular-nums">{s.value}</span> {s.label}</li>)}</ul>}
       </div>
     </header>
   )

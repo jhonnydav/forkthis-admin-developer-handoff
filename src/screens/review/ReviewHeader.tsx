@@ -24,28 +24,15 @@ export function ReviewHeader({
   title,
   role,
   position,
-  canDecide,
-  rejectOpen,
-  onApprove,
-  canPublish = false, onPublish, onReopen, onEditDraft,
-  onToggleReject,
+  onEditDraft,
   onGo,
-  children,
 }: {
   item: ContentItem
   title: string
   role: Role | null
   position: QueuePosition | null
-  canDecide: boolean
-  rejectOpen: boolean
-  onApprove: () => void
-  canPublish?: boolean
-  onPublish?: () => void
-  onReopen?: () => void
   onEditDraft?: () => void
-  onToggleReject: () => void
   onGo: (id: string) => void
-  children?: ReactNode
 }) {
   /**
    * Publishes this bar's height as `--editor-header-h` on the screen root,
@@ -77,7 +64,7 @@ export function ReviewHeader({
     <header
       ref={headerRef}
       data-editor-header
-      className="sticky top-0 z-20 -mx-4 -mt-6 border-b border-border-default bg-background-base/95 px-4 py-2 backdrop-blur sm:py-3 lg:-mx-8 lg:px-8"
+      className="sticky top-0 z-20 -mx-4 -mt-6 border-b border-border-default bg-background-base/95 px-4 py-3 backdrop-blur sm:py-4 lg:-mx-8 lg:px-8"
     >
       <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
         <div className="flex min-w-0 items-center gap-2 sm:flex-1 sm:basis-[260px]">
@@ -92,8 +79,8 @@ export function ReviewHeader({
             </span>
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[15px] font-bold leading-5 text-brand-navy sm:text-[17px] sm:leading-snug">{title}</h1>
-            <p className="truncate text-[12px] leading-4 text-text-tertiary">
+            <h1 className="truncate text-[17px] font-semibold leading-5 text-brand-navy sm:text-[21px] sm:leading-snug">{title}</h1>
+            <p className="truncate text-[12px] leading-4 text-text-secondary">
               {KIND_LABEL[item.kind]} · by {item.author}{item.status === 'in_review' ? ` · waiting ${days} day${days === 1 ? '' : 's'}` : ''}
             </p>
           </div>
@@ -141,40 +128,30 @@ export function ReviewHeader({
             </div>
           )}
 
-          {/* FR-45: absent for editors, not disabled. */}
-          {canDecide && (
-            <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
-              <Button variant="primary" size="sm" onClick={onApprove}>
-                Approve
-              </Button>
-              <Button
-                id={REJECT_BUTTON_ID}
-                variant="secondary"
-                size="sm"
-                aria-expanded={rejectOpen}
-                onClick={onToggleReject}
-              >
-                Reject
-              </Button>
-            </div>
-          )}
-
-          {role === 'admin' && item.status === 'approved' && <div className="flex flex-wrap gap-2"><Button variant="secondary" size="sm" onClick={onReopen}>Return to Draft</Button><Button variant="primary" size="sm" disabled={!canPublish} onClick={onPublish}>Publish</Button></div>}
-          {role === 'editor' && (
-            <p className="min-w-0 text-[12px] leading-4 text-text-tertiary">
-              Read-only — approving and rejecting are admin actions.
-            </p>
-          )}
+          {role === 'editor' && <p className="text-[12px] text-text-secondary">Read-only — approving and rejecting are admin actions.</p>}
         </div>
       </div>
 
-      {children && (
-        // Capped to the space under the header so Send back stays reachable
-        // on a short viewport; the sheet scrolls instead.
-        <div className="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--editor-header-h,64px)-1rem)] overflow-y-auto px-4 pt-2 sm:left-auto sm:right-4 sm:w-[420px] sm:px-0 lg:right-8">
-          {children}
-        </div>
-      )}
     </header>
   )
+}
+
+/** Exactly one review decision bar. Approval does not publish; the separate
+ * publishing action remains blocked until the shared readiness rules pass. */
+export function ReviewDecisionBar({item,role,canDecide,rejectOpen,onApprove,onToggleReject,canPublish,onPublish,onReopen,missingCount,children}: {
+  item:ContentItem;role:Role|null;canDecide:boolean;rejectOpen:boolean;onApprove:()=>void;onToggleReject:()=>void;canPublish:boolean;onPublish:()=>void;onReopen:()=>void;missingCount:number;children?:ReactNode
+}) {
+  if(role!=='admin'||(!canDecide&&item.status!=='approved'))return null
+  return <section aria-label="Review decision" className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-border-default bg-surface-card px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(27,58,107,.06)] lg:-mx-8 lg:px-8">
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-brand-navy">{canDecide?'Review decision':'Publishing decision'}</p>
+        <p className="mt-0.5 text-xs text-text-secondary">{canDecide?'Approve the submission or send specific changes back.':missingCount?`${missingCount} publishing check${missingCount===1?'':'s'} still need attention.`:'Approved. Publish only when you are ready.'}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+        {canDecide?<><Button id={REJECT_BUTTON_ID} variant="secondary" aria-expanded={rejectOpen} onClick={onToggleReject} className="min-h-11">Request changes</Button><Button variant="primary" onClick={onApprove} className="min-h-11">Approve</Button></>:<><Button variant="secondary" onClick={onReopen} className="min-h-11">Return to Draft</Button><Button variant="primary" disabled={!canPublish} onClick={onPublish} className="min-h-11">Publish</Button></>}
+      </div>
+    </div>
+    {children&&<div className="absolute inset-x-0 bottom-full max-h-[calc(100dvh-10rem)] overflow-y-auto px-4 pb-2 sm:left-auto sm:right-4 sm:w-[440px] sm:px-0 lg:right-8">{children}</div>}
+  </section>
 }

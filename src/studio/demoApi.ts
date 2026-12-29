@@ -80,8 +80,13 @@ function write<T>(name: string, entries: T[]) { localStorage.setItem(store + nam
 
 let nextVariant = 0
 const titleKey=(title:string)=>title.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
-function choosePhoto(title: string, category: string, dishType: string, cameraAngle: string): {family:string}|{mockup:string}|null {
+function choosePhoto(title: string, category: string, dishType: string, cameraAngle: string, visualDescription: string): {family:string}|{mockup:string}|null {
   const key=titleKey(title)
+  // The fictional creator preset uses the same lidless bowl as its preloaded card.
+  // Recover older demo conversations that still carry the generic wrap preset,
+  // without matching arbitrary restaurant dishes or claiming a new generation.
+  if(dishType==='restaurant'&&cameraAngle==='overhead_90deg'&&key==='carnitas black bean bowl'&&
+    (category==='juniper_taqueria_demo'||category==='fast_food_wrap'&&/fictional takeaway bowl/i.test(visualDescription)))return {family:'chipotle'}
   if(dishType==='restaurant'&&category!=='fast_food_wrap'){
     const alias=category==='chipotle'&&['high protein double carnitas burrito bowl','carnitas burrito bowl','double carnitas bowl'].includes(key)?'double carnitas burrito bowl':category==='chickfila'&&key==='crispy chicken deluxe'?'crispy chicken deluxe sandwich':key
     const match=INITIAL_QSR_RECORDS.find(record=>record.category===category&&titleKey(record.item_name)===alias)
@@ -122,7 +127,7 @@ export async function studioFetch(input: string, init?: RequestInit): Promise<Re
       const req = json()
       const title = String(req.item_name ?? '')
       const source = /^([a-z]+)-(?:square|portrait)-[0-3]\.webp$/.exec(String(req.source_filename ?? ''))
-      const picked=route==='/api/edit'?(source&&['grains','wrap'].includes(source[1])?{family:source[1]}:null):choosePhoto(title,String(req.category??''),String(req.dish_type??''),String(req.camera_angle??''))
+      const picked=route==='/api/edit'?(source&&['grains','wrap'].includes(source[1])?{family:source[1]}:null):choosePhoto(title,String(req.category??''),String(req.dish_type??''),String(req.camera_angle??''),String(req.visual_description??''))
       if(!picked)return unavailable(route==='/api/edit'?'No distinct pre-rendered edit exists for this example. Connect an image model to refine it.':'No matching pre-rendered food example is available for this dish and restaurant. Try a supported sample or attach a photo. No unrelated food will be substituted.')
       const key='family' in picked?picked.family:null
       const ratio = req.aspect_ratio === '4:5' ? 'portrait' : 'square'

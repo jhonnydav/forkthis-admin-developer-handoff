@@ -1348,7 +1348,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
   return (
     <div data-photo-conversation-open={inline&&activeDrawer==="image_studio"?"true":undefined} data-standalone-studio-open={standaloneStudioOpen?"true":undefined} data-focused-creator={(mainView==="studio"&&!onExitReviewEditor)||standaloneStudioOpen?"true":undefined} className="forkthis-studio flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col">
       {showRestaurantPrompts && <RestaurantPrompts onClose={() => { setShowRestaurantPrompts(false); setConfig(current => current && withPromptRestaurants(current)); }} />}
-      <header inert={standaloneStudioOpen||undefined} data-studio-page-header className={mainView==="overview"?"flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4":creatorType===null&&!onExitReviewEditor?"flex flex-col items-start":"flex flex-col items-start gap-2 border-b border-border-divider pb-3 sm:gap-4 sm:pb-5"}>
+      <header inert={standaloneStudioOpen||undefined} data-studio-page-header className={mainView==="overview"?"flex flex-wrap items-center justify-between gap-3 pb-1":creatorType===null&&!onExitReviewEditor?"flex flex-col items-start":"flex flex-col items-start gap-2 border-b border-border-divider pb-3 sm:gap-4 sm:pb-5"}>
         <div className="min-w-0">
           {mainView === "overview" ? (
             <div><h1 className="text-2xl font-bold tracking-tight text-brand-navy">Content</h1>{!STUDIO_DEMO&&<Button variant="ghost" size="sm" icon="glyphKey" onClick={()=>setShowApiModal(true)} className="mt-1 min-h-9 px-1 text-xs">API keys</Button>}</div>
@@ -1384,7 +1384,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         {[false, true].map(b => <button key={String(b)} type="button" aria-pressed={proposed === b} disabled={isGenerating} onClick={() => { setActiveDrawer(null); setProposed(b); }} className="rounded-full border border-border-default px-4 py-2 text-sm font-semibold aria-pressed:bg-brand-navy aria-pressed:text-white">{b ? "B · Proposed" : "A · Current"}</button>)}
       </nav>}
       <div id="studio-content" inert={standaloneStudioOpen||undefined} className="w-full min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-[1440px] py-4 sm:py-6">
+        <div className={`mx-auto w-full max-w-[1440px] ${mainView==="overview"?"pt-2 pb-4 sm:pt-3":"py-4 sm:py-6"}`}>
           {mainView === "overview" ? (
             <WorkspaceOverview
               cards={savedCards}

@@ -14,25 +14,25 @@ const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** A compact, explicit-select row. Only the title opens the item; the target
  * area around the checkbox selects it, rather than navigating implicitly. */
-export function QueueCard({item,flags,canBulk,checked,onToggle,publishBlocked}:{
-  item:ContentItem;flags:QueueFlag[];canBulk:boolean;checked:boolean;onToggle:()=>void;publishBlocked?:number
+export function QueueCard({item,flags,canBulk,checked,onToggle,publishBlocked,previewed,onPreview}:{
+  item:ContentItem;flags:QueueFlag[];canBulk:boolean;checked:boolean;onToggle:()=>void;publishBlocked?:number;previewed?:boolean;onPreview?:()=>void
 }) {
   const title=titleFor(item)
   const approved=item.status==='approved'
   const attention=needsAttention(flags)
   const days=Math.max(0,ageDays(approved?item.updatedAt:waitingSince(item)))
-  return <li className={clsx(
-    'grid min-w-0 items-center gap-x-3 gap-y-2 px-3 py-3 transition-colors motion-reduce:transition-none sm:px-4',
+  return <li onMouseEnter={onPreview} onFocus={onPreview} className={clsx(
+    'grid min-w-0 items-center gap-x-3 gap-y-2 px-3 py-4 transition-colors motion-reduce:transition-none sm:px-4',
     canBulk?'grid-cols-[40px_minmax(0,1fr)] md:grid-cols-[40px_minmax(0,2fr)_minmax(0,1.3fr)_6rem]':'grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem]',
-    checked?'bg-primary-soft':'hover:bg-background-warm/60',
+    checked?'bg-primary-soft':previewed?'bg-background-warm':'hover:bg-background-warm/60',
   )}>
     {canBulk&&<label className="grid size-10 cursor-pointer place-items-center rounded-lg hover:bg-background-warm">
       <Input unstyled type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${title}`} className="size-4 accent-control-on"/>
     </label>}
     <div className="flex min-w-0 items-center gap-2.5">
-      <AppImage foodArtwork={item.kind!=='restaurant'} src={thumbnailFor(item)??''} alt="" className="size-10 shrink-0 rounded-lg object-contain sm:size-11"/>
+      <AppImage foodArtwork={item.kind!=='restaurant'} src={thumbnailFor(item)??''} alt="" className="size-12 shrink-0 rounded-lg object-contain sm:size-14"/>
       <div className="min-w-0 flex-1">
-        <Link to={`/review/${encodeURIComponent(item.id)}`} data-queue-id={item.id} className="ui-action inline-flex max-w-full items-center gap-1.5 rounded text-[14px] font-semibold leading-snug text-brand-navy underline-offset-2 hover:underline" title={title}>
+        <Link to={`/review/${encodeURIComponent(item.id)}`} data-queue-id={item.id} className="ui-action inline-flex max-w-full items-center gap-1.5 rounded text-[15px] font-semibold leading-snug text-brand-navy underline-offset-2 hover:underline" title={title}>
           <span className="truncate">{title}</span><HugeiconsIcon icon={AppIcons.next} size={13} strokeWidth={1.8} aria-hidden className="shrink-0 text-text-secondary"/>
         </Link>
         <p className="mt-0.5 truncate text-xs text-text-secondary" title={`${capitalise(KIND_NOUN[item.kind])} · ${item.author}`}>{capitalise(KIND_NOUN[item.kind])} · {item.author}</p>

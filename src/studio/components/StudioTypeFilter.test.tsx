@@ -16,7 +16,7 @@ test('workspace filters remain hidden until needed and averages exclude unknown 
   render(<WorkspaceOverview {...props} cards={[card('Known meal','recipe',300,30,true),card('Explicit zero','recipe',0,0,true),card('Unknown macros','food_hack',0,0,false)]}/>)
   expect(screen.getByText('150',{exact:true})).toBeInTheDocument()
   expect(screen.getByText('15g',{exact:true})).toBeInTheDocument()
-  expect(screen.getByText('Not calculated')).toBeInTheDocument()
+  expect(screen.getByText(/Nutrition not calculated/)).toBeInTheDocument()
   expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
   await user.click(screen.getByRole('button',{name:'Filter food cards'}))
   const dialog=screen.getByRole('dialog',{name:'Filter food cards'})
@@ -52,4 +52,22 @@ test('library food assets retain full text while titles use one line and notes u
   expect(screen.getByRole('heading',{name:title})).toHaveAttribute('title',title)
   expect(screen.getByText(notes)).toHaveClass('line-clamp-2')
   expect(screen.getByText(notes)).toHaveAttribute('title',notes)
+})
+
+test('quality filters distinguish incomplete content from not-reviewed content and preserve row actions',async()=>{
+  const user=userEvent.setup()
+  const complete={...card('Complete but unreviewed','recipe',300,30,true),subtitle:'Known dish',image_url:'/demo.png',totals:{calories:120,protein_g:30,carbs_g:0,fat_g:0,fiber_g:0}}
+  const incomplete={...card('Missing macro data','food_hack',0,0,false),subtitle:'Unknown nutrition',image_url:'/demo.png'}
+  const onEditCard=vi.fn(),onDeleteCard=vi.fn()
+  render(<WorkspaceOverview {...props} cards={[complete,incomplete]} onEditCard={onEditCard} onDeleteCard={onDeleteCard}/>)
+  expect(within(screen.getByRole('row',{name:/Complete but unreviewed/})).getByText('Not reviewed')).toBeInTheDocument()
+  expect(within(screen.getByRole('row',{name:/Missing macro data/})).getByText('Needs attention')).toBeInTheDocument()
+  await user.click(screen.getByRole('button',{name:/1 Needs attention/}))
+  expect(screen.queryByRole('row',{name:/Complete but unreviewed/})).not.toBeInTheDocument()
+  const row=screen.getByRole('row',{name:/Missing macro data/})
+  await user.click(within(row).getByRole('button',{name:'More actions for Missing macro data'}))
+  expect(within(row).getByRole('button',{name:'Export Missing macro data JSON'})).toBeInTheDocument()
+  await user.click(within(row).getByRole('button',{name:'Edit'}))
+  expect(onEditCard).toHaveBeenCalledWith(incomplete)
+  expect(onDeleteCard).not.toHaveBeenCalled()
 })

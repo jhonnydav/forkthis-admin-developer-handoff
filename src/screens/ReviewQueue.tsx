@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { canRoleDispatch, dispatchContent, useContentItems } from '@/state/contentStore'
-import { titleFor, KIND_LABEL } from '@/lib/contentDisplay'
+import { AppImage } from '@/components/AppImage'
+import { titleFor, thumbnailFor, KIND_LABEL } from '@/lib/contentDisplay'
 import { Input } from '@/components/ui/Field'
 import { useStudioReviews } from '@/state/studioReviews'
 import { publishBlockers } from '@/lib/publishReadiness'
@@ -37,6 +38,7 @@ export function ReviewQueue() {
   const location = useLocation()
   const caughtUp = asDecisionState(location.state).caughtUp === true
   const decidedNote = decisionNotice(location.state)
+  const [previewId,setPreviewId] = useState<string | undefined>()
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [approvedCount, setApprovedCount] = useState<number | null>(null)
   /** The content list already had bulk status change; the queue — where a
@@ -167,6 +169,7 @@ export function ReviewQueue() {
 
   const clearCuts = () => patch({ ...(stage==='review'?{age:null}:{}),source:null,image:null,q:null })
   const showBar = canBulk && selectedRows.length > 0
+  const previewItem = queue.find(item=>item.id===previewId) ?? queue[0]
 
   return (
     <div className="min-w-0 pb-6">
@@ -201,7 +204,7 @@ export function ReviewQueue() {
           onClearCatalogue={() => clearCatalogueCuts(CATALOGUE_KEYS.filter((k) => k !== 'status'))}
         />
       ) : (
-        <QueueList
+        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(260px,.8fr)]"><QueueList
           queue={queue}
           flagsById={flagsById}
           canBulk={canBulk}
@@ -210,7 +213,10 @@ export function ReviewQueue() {
           onToggleAll={toggleAllVisible}
           approved={stage==='publish'}
           publishBlockers={blockersById}
+          previewId={previewItem?.id}
+          onPreview={setPreviewId}
         />
+        {previewItem && <aside aria-label="Queue item preview" className="hidden overflow-hidden rounded-xl border border-border-default bg-surface-card xl:block"><div className="border-b border-border-divider px-4 py-3"><p className="text-xs font-semibold text-text-secondary">Item preview</p></div><AppImage foodArtwork={previewItem.kind!=='restaurant'} src={thumbnailFor(previewItem)??''} alt="" className="aspect-[4/3] w-full object-contain"/><div className="space-y-3 p-4"><p className="text-xs font-semibold text-text-secondary">{KIND_LABEL[previewItem.kind]}</p><h2 className="text-xl font-semibold leading-tight text-brand-navy">{titleFor(previewItem)}</h2><p className="text-sm text-text-secondary">Submitted by {previewItem.author}</p><p className="border-t border-border-divider pt-3 text-xs text-text-secondary">{(flagsById.get(previewItem.id)??[]).map(flag=>flag.label).join(' · ') || 'No review flags in queue'}</p><p className="text-xs text-text-secondary">Open the item to inspect every field and make a decision.</p></div></aside>}</div>
       )}
 
 

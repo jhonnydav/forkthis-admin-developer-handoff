@@ -45,12 +45,12 @@ export function ReviewSections({
           padding="md"
           id={sectionId(s.slug)}
           aria-labelledby={`${sectionId(s.slug)}-title`}
-          className="scroll-mt-[calc(var(--editor-header-h,64px)+1rem)] border-0 shadow-raised"
+          className="scroll-mt-[calc(var(--editor-header-h,64px)+1rem)] rounded-none border-0 border-b border-border-divider px-4 py-6 shadow-none last:border-b-0 sm:px-6"
         >
-          <h2 id={`${sectionId(s.slug)}-title`} className="text-[15px] font-bold text-brand-navy">
+          <h2 id={`${sectionId(s.slug)}-title`} className="text-[17px] font-semibold text-brand-navy">
             {s.title}
           </h2>
-          <p className="mb-4 mt-0.5 text-[12px] text-text-tertiary">{s.description}</p>
+          <p className="mb-5 mt-1 text-[13px] text-text-secondary">{s.description}</p>
           {body[s.slug]}
         </Panel>
       ))}
@@ -256,35 +256,13 @@ function Checks({ item, assets, missing }: { item: ContentItem; assets: Asset[];
   const hasImage = imageProvenanceOf(item, assets) !== 'none'
   return (
     <>
-      <h3 className="mb-1.5 text-[13px] font-bold text-text-primary">Image checks</h3>
-      {hasImage ? (
-        // A list, not tickboxes: nothing here is persisted, and a checkbox
-        // that resets on navigation looks like a record of what was checked
-        // while being nothing of the kind (see `checksFor`).
-        <ul className="flex flex-col gap-1.5">
-          {checksFor(item, assetOf(item, assets)).map((check) => (
-            <li key={check.label} className="text-[13px] leading-relaxed text-text-secondary">
-              <span className="font-semibold text-text-primary">{check.label}</span> — {check.detail}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-[13px]"><None>No image to check.</None></p>
-      )}
-
-      <SubHeading>Still needed before publishing</SubHeading>
-      {missing.length > 0 ? (
-        <ul aria-label="Still needed before publishing" className="flex list-disc flex-col gap-1 pl-5 text-[13px] text-text-primary">
-          {missing.map((m) => (
-            <li key={m.key}>{m.label}</li>
-          ))}
-        </ul>
-      ) : (
-        <p className="flex items-center gap-1.5 text-[13px] text-text-secondary">
-          <HugeiconsIcon icon={AppIcons.done} size={14} strokeWidth={1.8} aria-hidden className="text-positive-ink" />
-          Nothing — this can be published once approved.
-        </p>
-      )}
+      <div className="mb-5 rounded-lg border border-border-default bg-background-warm p-4">
+        <h3 className="mb-2 text-sm font-semibold text-brand-navy">Still needed before publishing</h3>
+        {missing.length>0?<><p className="mb-2 text-xs text-status-review-text">Resolve these required checks before publishing.</p><ul aria-label="Still needed before publishing" className="space-y-2">{missing.map(m=><li key={m.key} className="flex items-start gap-2 text-[13px] text-text-primary"><span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-status-review-fill font-semibold text-status-review-text">!</span><span>{m.label}</span></li>)}</ul></>:<p className="flex items-center gap-2 text-[13px] text-text-secondary"><HugeiconsIcon icon={AppIcons.done} size={16} aria-hidden className="text-positive-ink"/>Nothing — this can be published once approved.</p>}
+      </div>
+      <h3 className="mb-1 text-[13px] font-semibold text-brand-navy">Image checks</h3>
+      <p className="mb-3 text-xs text-text-secondary">Manual visual checks. These are review guidance, not confirmed passes.</p>
+      {hasImage?<ul className="divide-y divide-border-divider rounded-lg border border-border-default">{checksFor(item,assetOf(item,assets)).map(check=><li key={check.label} className="flex items-start gap-3 p-3"><span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-border-default text-text-secondary">○</span><div className="min-w-0 flex-1"><p className="text-[13px] font-semibold text-brand-navy">{check.label}</p><p className="mt-1 text-xs leading-relaxed text-text-secondary">{check.detail}</p></div><span className="shrink-0 rounded-full bg-background-warm px-2 py-1 text-[10px] font-semibold text-text-secondary">Inspect</span></li>)}</ul>:<p className="text-[13px]"><None>No image to check.</None></p>}
     </>
   )
 }

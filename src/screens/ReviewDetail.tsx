@@ -21,7 +21,7 @@ import { AppIcons } from '@/theme/icons'
 import { titleFor } from '@/lib/contentDisplay'
 import { nextAfterDecision, queuePosition } from '@/lib/reviewQueue'
 import type { ContentItem } from '@/models/content'
-import { REJECT_BUTTON_ID, ReviewHeader } from '@/screens/review/ReviewHeader'
+import { REJECT_BUTTON_ID, ReviewHeader, ReviewDecisionBar } from '@/screens/review/ReviewHeader'
 import { ReviewRail } from '@/screens/review/ReviewRail'
 import { ReviewSections } from '@/screens/review/ReviewSections'
 import { REASON_REQUIRED, RejectPanel } from '@/screens/review/RejectPanel'
@@ -64,7 +64,8 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
   // `items` is the whole store; only re-sort when it or this item changes.
   const position = useMemo(() => queuePosition(items, item.id), [items, item.id])
   const missing = publishBlockers(item, settings.requiredForPublish, reviews, assets)
-  const sections = reviewSectionsFor(item, assets, missing)
+  const definedSections = reviewSectionsFor(item, assets, missing)
+  const sections = [...definedSections.filter(s=>s.slug==='checks'), ...definedSections.filter(s=>s.slug!=='checks')]
   const [publishNotice, setPublishNotice] = useState(false)
   const [approvedNotice, setApprovedNotice] = useState(false)
   const [sentBackNotice, setSentBackNotice] = useState(false)
@@ -140,21 +141,10 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
         title={title}
         role={role}
         position={position}
-        canDecide={canDecide}
-        rejectOpen={rejectOpen}
-        onApprove={approve}
-        canPublish={canPublish}
-        onPublish={publish}
-        onReopen={reopen}
         onEditDraft={item.studioCardId && !correcting ? () => setCorrecting(true) : undefined}
-        onToggleReject={() => setRejectOpen((o) => !o)}
         onGo={(to) => navigate(`/review/${to}`)}
-      >
-        {canDecide && rejectOpen && (
-          <RejectPanel author={item.author} kind={item.kind} onSubmit={reject} onClose={closeReject} />
-        )}
-      </ReviewHeader>
-
+      />
+      
       <section aria-label="Creation and publishing workflow" className="mt-4 rounded-xl border border-border-default bg-surface-card p-3 sm:p-4">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">{location.state?.fromCreation ? 'Submitted for review' : 'Content workflow'}</p>
         <ol className="mt-2 grid grid-cols-3 gap-2 text-[12px] sm:text-[13px]">
@@ -226,26 +216,24 @@ function ReviewScreen({ item, items }: { item: ContentItem; items: ContentItem[]
         />
       </div>
 
-      <div className="mt-4 grid gap-6 xl:mt-6 xl:grid-cols-[148px_minmax(0,1fr)_minmax(270px,330px)]">
-        <ReviewRail sections={sections} />
-
-        <div className={showPreview ? 'hidden min-w-0 max-w-[760px] flex-col gap-4 xl:flex' : 'flex min-w-0 max-w-[760px] flex-col gap-4'}>
-          <ReviewSections item={item} assets={assets} missing={missing} sections={sections} />
+      <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
+        <div className={showPreview ? 'hidden min-w-0 flex-col gap-3 xl:flex' : 'flex min-w-0 flex-col gap-3'}>
+          <ReviewRail sections={sections} />
+          <div className="min-w-0 overflow-hidden rounded-xl border border-border-default bg-surface-card">
+            <ReviewSections item={item} assets={assets} missing={missing} sections={sections} />
+          </div>
         </div>
-
-        <aside className={showPreview ? '' : 'hidden xl:block'}>
+        <aside className={showPreview ? 'min-w-0' : 'hidden min-w-0 xl:block'}>
           <div className="xl:sticky xl:top-[calc(var(--editor-header-h,64px)+1rem)]">
-            <p className="mb-2 text-[12px] font-semibold text-text-secondary">As people see it in the app</p>
+            <div className="mb-3"><p className="text-[17px] font-semibold text-brand-navy">App preview</p><p className="text-xs text-text-secondary">As people see it in the app</p></div>
             <ContentCardPreview item={item} />
-            <div className="mt-3 rounded-xl bg-surface-card p-4 shadow-raised">
-              <p className="text-[13px] font-semibold text-text-primary">Before you decide</p>
-              <p className="mt-1 text-[12px] leading-relaxed text-text-secondary">{missing.length ? `${missing.length} ${missing.length === 1 ? 'field is' : 'fields are'} still needed before publishing.` : 'Required publishing fields are present.'} Check the image and details before approving.</p>
-              <a href="#section-checks" className="mt-2 inline-flex text-[12px] font-semibold text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-focus">See review checks →</a>
-            </div>
           </div>
         </aside>
       </div>
       </>}
+      <ReviewDecisionBar item={item} role={role} canDecide={canDecide} rejectOpen={rejectOpen} onApprove={approve} onToggleReject={()=>setRejectOpen(open=>!open)} canPublish={canPublish} onPublish={publish} onReopen={reopen} missingCount={missing.length}>
+        {canDecide && rejectOpen && <RejectPanel author={item.author} kind={item.kind} onSubmit={reject} onClose={closeReject} />}
+      </ReviewDecisionBar>
     </div>
   )
 }

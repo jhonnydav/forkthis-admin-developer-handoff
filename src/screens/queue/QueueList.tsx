@@ -21,7 +21,7 @@ export function QueueList({
   selected,
   onToggle,
   onToggleAll,
-  approved=false,publishBlockers,
+  approved=false,publishBlockers,previewId,onPreview,
 }: {
   queue: ContentItem[]
   flagsById: Map<string, QueueFlag[]>
@@ -31,6 +31,8 @@ export function QueueList({
   onToggleAll: () => void
   approved?:boolean
   publishBlockers?:Map<string,number>
+  previewId?:string
+  onPreview?:(id:string)=>void
 }) {
   const visibleSelected = queue.filter((i) => selected.has(i.id)).length
   const allRef = useRef<HTMLInputElement | null>(null)
@@ -79,6 +81,8 @@ export function QueueList({
               flags={flagsById.get(item.id) ?? []}
               canBulk={canBulk}
               publishBlocked={publishBlockers?.get(item.id)}
+              previewed={item.id===previewId}
+              onPreview={()=>onPreview?.(item.id)}
               checked={selected.has(item.id)}
               onToggle={() => onToggle(item.id)}
             />

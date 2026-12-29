@@ -139,7 +139,6 @@ export function RejectPanel({
         <Button variant="ghost" size="sm" onClick={onClose}>
           Cancel
         </Button>
-        <span className="ml-auto hidden text-[11px] text-text-tertiary sm:inline">Ctrl or ⌘ + Enter to send</span>
       </div>
     </div>
   )

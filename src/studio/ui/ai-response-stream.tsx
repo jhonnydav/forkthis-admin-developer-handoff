@@ -1216,7 +1216,7 @@ export function AiResponseStream({
                 disabled={selectDisabled} onChange={e => setEditText(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submitInlineEdit(); } }}
                 className="w-full resize-none rounded-xl border border-white/20 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70" />
-                <p className="mt-1 text-[11px] text-zinc-400">Press Enter to send · Shift + Enter for a new line</p></div>
+                </div>
               <button disabled={selectDisabled || !editText.trim()} type="submit" className="mb-4 min-h-10 rounded-full bg-white px-4 text-sm font-semibold text-zinc-900 disabled:opacity-40">Send</button>
             </form>
           </section>}

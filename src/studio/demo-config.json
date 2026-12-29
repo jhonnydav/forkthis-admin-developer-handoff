@@ -22,6 +22,16 @@
     "skillet_serve": "Rustic black cast iron mini skillet resting on a clean protective white surface"
   },
   "restaurants": {
+    "juniper_taqueria_demo": {
+      "display_name": "Juniper Taqueria (demo)",
+      "cuisine_type": "Fictional Mexican-style bowls",
+      "packaging_type": "Open plain unbranded moulded-fibre bowl, no lid",
+      "packaging_material": "Moulded unbleached fibre",
+      "packaging_color_signature": "Natural tan fibre",
+      "default_camera_angle": "overhead_90deg",
+      "negative_prompt": "logos, lettering, branding, lids, unrelated props or unlisted foods",
+      "style_instructions": "Illustrative demo only. Preserve the listed carnitas, black beans, rice, tomato and corn salsa, cheese and guacamole."
+    },
     "chipotle": {
       "display_name": "Chipotle Style",
       "cuisine_type": "Mexican & Bowls",

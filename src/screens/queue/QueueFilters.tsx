@@ -24,7 +24,7 @@ export function QueueFilters({
   cuts,
   counts,
   oldestFirst,
-  canBulk,
+  canBulk: _canBulk,
   onPatch,
   showAge=true,
 }: {
@@ -39,7 +39,7 @@ export function QueueFilters({
   const active = activeCutCount(cuts)
 
   return (
-    <div className="mb-4">
+    <div className="mb-1">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
@@ -91,9 +91,6 @@ export function QueueFilters({
         </footer>
       </Dialog>
 
-      <p className="mt-3 hidden text-[12px] text-text-tertiary md:block">
-        J/K to move · Enter to open{canBulk ? ' · X to select' : ''}
-      </p>
     </div>
   )
 }
