@@ -477,6 +477,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 item_name: derivedTitle,
+                ...(STUDIO_DEMO?{demo_preview:true,food_type:placement.foodType}:{}),
                 category,
                 visual_description: brief.visibleDetails || derivedTitle,
                 main_packaging: placement.mainPackaging,
@@ -500,7 +501,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
             const data = await res.json();
             const asset: SessionAsset = {
               ...data,
-              ...(STUDIO_DEMO ? { prompt_compiled: compileStudioPrompt(brief, index, aspectRatio) } : {}),
+              ...(STUDIO_DEMO && !data.demo_sample_title ? { prompt_compiled: compileStudioPrompt(brief, index, aspectRatio) } : {}),
               id: `${Date.now()}_${s}_${Math.random().toString(36).slice(2, 6)}`,
               item_name: derivedTitle,
               category,
@@ -529,7 +530,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         const media: AiSampleMedia[] = responses.map((r, idx) => ({
           id: r.id,
           imageUrl: `${API_BASE}${r.image_url}`,
-          alt: `${r.item_name} — ${STUDIO_DEMO?"Illustrative example":"Studio Render"} ${idx + 1}`,
+          alt: `${r.demo_sample_title??r.item_name} — ${r.demo_sample_title?"Demo placeholder":STUDIO_DEMO?"Illustrative example":"Studio Render"} ${idx + 1}`,
           caption: r.item_name,
           metadata: mediaMetadata(r, idx),
           filename: r.filename,
@@ -609,6 +610,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           source_filename: sourceAsset.filename,
+          ...(STUDIO_DEMO&&sourceAsset.demo_sample_title?{demo_sample_title:sourceAsset.demo_sample_title}:{}),
           instruction,
           item_name: sourceAsset.item_name,
           category: sourceAsset.category,
@@ -754,6 +756,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
       const expected=target?`card:${target}`:`unattached:${draftScope.current}`;
       if(conversationScope!==expected){showToast("This session belongs to a different draft. Resume it from its original dish.");return;}
       setSelectedPhoto({ image_url: asset.image_url, filename: asset.filename, nonce: Date.now() });
+      if(asset.demo_sample_title)showToast("Demo sample attached to this local draft. It does not depict the requested dish.");
     } else {
       draftScope.current=newConversationId();savedDraftId.current=null;setSelectedCard(null);setSelectedPhoto(null);
       setCardDraft({
@@ -1041,7 +1044,7 @@ export default function ForkThisStudioPage({onSubmittedToReview, editCardId, onE
                       onSuggestion={text=>{setPromptText(text);requestAnimationFrame(()=>imageStudioDialog.current?.querySelector<HTMLTextAreaElement>('[aria-label="Image edit"]')?.focus({preventScroll:true}))}} onEdit={()=>chooseOption(turn,asset,true)} onSave={()=>savePhoto(asset)} standalone={!inline} onUse={()=>{usePhoto(asset);if(inline)focusPhotoLauncher()}}/>;
                     return <section key={turn.id} className="min-w-0 space-y-4">
                       {!!turn.briefing?.length?<BriefMessages messages={turn.briefing}/>:<BriefMessages messages={[{author:"user",text:turn.userPrompt}]}/>}
-                      <PhotoAssistantMessage><p className="text-sm leading-relaxed text-text-secondary">{assets.length===1?(inline?"Your photo is ready. Refine it here, or use it on the draft.":"Your photo is ready. Refine it, save it to your library, or build a card."):`${assets.length} image variations ready. Choose one to refine or use.`}</p>
+                      <PhotoAssistantMessage><p className="text-sm leading-relaxed text-text-secondary">{assets.some(a=>a.demo_sample_title)?"Demo preview ready. This is a sample image for demonstrating the workflow, not a generated photo of the requested dish.":assets.length===1?(inline?"Your photo is ready. Refine it here, or use it on the draft.":"Your photo is ready. Refine it, save it to your library, or build a card."):`${assets.length} image variations ready. Choose one to refine or use.`}</p>
                         <div className={assets.length>1?"grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2":"space-y-3"}>
                           {assets.map((base,index)=>{const a=base.id===source&&hasSuccessfulEdit?initial:base.id===source?current:turn.variantEdits?.[base.id]?.asset??base;return photo(a,assets.length>1?`Image ${index+1}`:"Photo",!(base.id===source&&hasSuccessfulEdit),active&&a.id===current.id)})}
                         </div>

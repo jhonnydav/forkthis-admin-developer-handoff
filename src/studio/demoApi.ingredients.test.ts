@@ -51,3 +51,18 @@ it('generates the prefilled recipe and fictional Fast Hack without a live image 
   expect((await generate(hack.title, 'fast_food_wrap', 'restaurant', 'An unknown real restaurant order')).status).toBe(422)
   expect((await generate(hack.title, 'juniper_taqueria_demo', 'restaurant', hack.subtitle,'eye_level_0deg')).status).toBe(422)
 })
+
+it('returns clearly identified demo placeholders for unmatched valid prompts only when simulation is requested', async()=>{
+  vi.stubEnv('VITE_FORKTHIS_FLOW_DEMO','true')
+  vi.resetModules()
+  const {studioFetch}=await import('./demoApi')
+  const request = async (item_name:string, camera_angle:string, dish_type:string, food_type:string, demo_preview:boolean) => studioFetch('/review-studio-api/api/generate',{method:'POST',body:JSON.stringify({item_name,category:'fast_food_wrap',dish_type,camera_angle,food_type,aspect_ratio:'1:1',demo_preview,seed:1})})
+  expect((await request('Custom seafood bowl','overhead_90deg','restaurant','bowl',false)).status).toBe(422)
+  const bowl=await request('Custom seafood bowl','overhead_90deg','restaurant','bowl',true)
+  expect(bowl.status).toBe(200)
+  expect(await bowl.json()).toMatchObject({demo_sample_title:'Carnitas takeout bowl',image_url:expect.stringContaining('?demo_sample=1'),prompt_compiled:expect.stringContaining('not the requested dish')})
+  const burger=await request('Custom burger','eye_level_0deg','restaurant','burger',true)
+  expect(burger.status).toBe(200)
+  expect(await burger.json()).toMatchObject({demo_sample_title:expect.stringContaining('burger'),image_url:expect.stringContaining('?demo_sample=1')})
+  expect((await request('','overhead_90deg','restaurant','bowl',true)).status).toBe(422)
+})

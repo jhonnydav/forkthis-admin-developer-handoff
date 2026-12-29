@@ -101,6 +101,17 @@ function choosePhoto(title: string, category: string, dishType: string, cameraAn
   return null
 }
 
+/** Review-only stand-in artwork. It is never reported as an exact food match. */
+function demoPlaceholder(foodType: string, angle: string, dishType: string): {photo:{family:string}|{mockup:string}; title:string} {
+  if(foodType==='burger')return {photo:{mockup:'10_innout_double_double.png'},title:'Double cheeseburger'}
+  if(foodType==='salad')return {photo:{family:'salad'},title:'Grilled chicken garden salad'}
+  if(foodType==='soup')return {photo:{family:'soup'},title:'Red lentil soup'}
+  if(foodType==='dessert'||foodType==='yogurt')return {photo:{family:'yogurt'},title:'Greek yogurt with berries'}
+  if(angle==='eye_level_0deg')return {photo:{family:'wrap'},title:'Grilled chicken wrap'}
+  if(dishType==='restaurant')return {photo:{family:'chipotle'},title:'Carnitas takeout bowl'}
+  return {photo:{family:'grains'},title:'Grilled chicken and quinoa bowl'}
+}
+
 export async function studioFetch(input: string, init?: RequestInit): Promise<Response> {
   if (!STUDIO_DEMO) return fetch(input, init)
   const url = new URL(input, window.location.origin)
@@ -127,7 +138,10 @@ export async function studioFetch(input: string, init?: RequestInit): Promise<Re
       const req = json()
       const title = String(req.item_name ?? '')
       const source = /^([a-z]+)-(?:square|portrait)-[0-3]\.webp$/.exec(String(req.source_filename ?? ''))
-      const picked=route==='/api/edit'?(source&&['grains','wrap'].includes(source[1])?{family:source[1]}:null):choosePhoto(title,String(req.category??''),String(req.dish_type??''),String(req.camera_angle??''),String(req.visual_description??''))
+      const matched=route==='/api/edit'?(source&&['grains','wrap'].includes(source[1])?{family:source[1]}:null):choosePhoto(title,String(req.category??''),String(req.dish_type??''),String(req.camera_angle??''),String(req.visual_description??''))
+      const fallback=!matched&&route==='/api/generate'&&req.demo_preview===true&&title.trim()?demoPlaceholder(String(req.food_type??''),String(req.camera_angle??''),String(req.dish_type??'')):null
+      const picked=matched??fallback?.photo
+      const sampleTitle=fallback?.title??(route==='/api/edit'&&typeof req.demo_sample_title==='string'?req.demo_sample_title:undefined)
       if(!picked)return unavailable(route==='/api/edit'?'No distinct pre-rendered edit exists for this example. Connect an image model to refine it.':'No matching pre-rendered food example is available for this dish and restaurant. Try a supported sample or attach a photo. No unrelated food will be substituted.')
       const key='family' in picked?picked.family:null
       const ratio = req.aspect_ratio === '4:5' ? 'portrait' : 'square'
@@ -141,8 +155,9 @@ export async function studioFetch(input: string, init?: RequestInit): Promise<Re
       const filename=imageUrl.split('/').pop()!
       await new Promise(resolve => setTimeout(resolve, 350))
       return Response.json({
-        image_url: imageUrl, filename, white_edge_verified: false,
-        prompt_compiled: 'Illustrative pre-rendered sample, not a live generated photo or verified restaurant product.',
+        image_url: sampleTitle?`${imageUrl}?demo_sample=1`:imageUrl, filename, white_edge_verified: false,
+        ...(sampleTitle?{demo_sample_title:sampleTitle}:{}),
+        prompt_compiled: sampleTitle?`Simulated preview: ${sampleTitle}; not the requested dish. For demo purposes only.`:'Illustrative pre-rendered sample, not a live generated photo or verified restaurant product.',
         seed: Number.isFinite(req.seed) ? req.seed : variant, duration_ms: 350,
         metadata: { plate_reference_loaded: false, restaurant_reference_loaded: false, category: req.category, dish_type: req.dish_type, camera_angle: req.camera_angle, aspect_ratio: 'mockup' in picked?'1:1':ratio==='portrait'?'4:5':'1:1', resolution: 'Illustrative preview', output_format: 'mockup' in picked?'png':'webp' },
       })

@@ -31,6 +31,8 @@ export interface StudioConfig {
 }
 
 export interface GenerationResult {
+  /** Explicit review-only stand-in rather than a matched dish photo. */
+  demo_sample_title?: string;
   image_url: string;
   filename: string;
   white_edge_verified: boolean;
